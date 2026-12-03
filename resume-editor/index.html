@@ -76,6 +76,23 @@ input[type=range]{width:100%;accent-color:var(--brand)}
 .ent>.card-b{background:#fff;border-radius:0 0 8px 8px}
 .add{margin-top:10px}
 .lang-row{display:grid;grid-template-columns:1fr 1.5fr 28px;gap:6px;margin-top:8px;align-items:center}
+.tag-row{display:grid;grid-template-columns:32px minmax(0,1fr) 28px 28px 28px;gap:5px;margin-top:8px;align-items:center}
+.icon-btn{flex:none;width:32px;height:32px;border-radius:8px;border:1px solid #d6dae0;background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--brand);padding:0}
+.icon-btn:hover{border-color:var(--focus);background:#f3f7fb}
+.icon-btn svg{width:17px;height:17px}
+.card-h .icon-btn{width:30px;height:30px;border-color:#e1e4e8}
+.picker{position:fixed;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 44px rgba(16,24,40,.2);display:flex;flex-direction:column;overflow:hidden}
+.picker .pk-search{margin:10px 10px 4px;width:auto}
+.pk-body{overflow:auto;padding:4px 10px 12px}
+.pk-auto{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 8px;cursor:pointer;color:var(--text);font-size:12px;text-align:left}
+.pk-auto svg{width:18px;height:18px;color:var(--brand);flex:none}
+.pk-label{font-size:10.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:11px 0 5px}
+.pk-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.pk-i{aspect-ratio:1;border:0;background:transparent;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#2b3440;padding:0}
+.pk-i:hover{background:#eef2f6;color:var(--brand)}
+.pk-i.on,.pk-auto.on{background:#e3edf7;color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--focus)}
+.pk-i svg{width:19px;height:19px}
+.pk-empty{color:var(--muted);font-size:12px;padding:14px 2px}
 .addsec{display:flex;gap:8px;align-items:center;margin:4px 0 14px}
 .addsec select{flex:1}
 .swatches{display:flex;gap:6px;flex-wrap:wrap}
@@ -150,6 +167,8 @@ input[type=range]{width:100%;accent-color:var(--brand)}
 .sh{padding-top:calc(var(--sp) * 6mm);padding-bottom:calc(var(--sp) * 2.4mm)}
 .sh-in{display:flex;align-items:center;gap:2.6mm}
 .sh-bar{flex:none;width:1.15mm;height:1.05em;border-radius:.4mm;background:var(--accent2)}
+.sh-ic{flex:none;width:1.95em;height:1.95em;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 12%,#fff);color:var(--accent)}
+.sh-ic svg{width:1.12em;height:1.12em;stroke-width:2}
 .sh-t{font-size:1.14em;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);line-height:1.2}
 .sh-line{flex:1;height:0;border-top:.3mm solid color-mix(in srgb,var(--accent) 22%,#fff);margin-left:1.4mm}
 /* entries */
@@ -175,6 +194,9 @@ input[type=range]{width:100%;accent-color:var(--brand)}
 .chips.plain{display:block}
 .chips.plain .chip{display:inline;background:none;color:inherit;padding:0;font-size:1em}
 .chips.plain .chip+.chip::before{content:"\00b7";color:var(--accent2);margin:0 .5em;font-weight:700}
+.ilist{display:flex;flex-wrap:wrap;gap:2.2mm 7mm}
+.ii{display:inline-flex;align-items:center;gap:1.7mm}
+.ii svg{flex:none;width:1.38em;height:1.38em;color:var(--accent);stroke-width:1.8}
 /* languages */
 .langs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.4mm 6mm}
 .lang-n{font-weight:700}
@@ -249,6 +271,9 @@ input[type=range]{width:100%;accent-color:var(--brand)}
 
 /* ---------- constants ---------- */
 const DEFAULT_DATA = null;
+const ICONS = {"wrench":"<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\"/>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","heart":"<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/>","languages":"<path d=\"m5 8 6 6\"/><path d=\"m4 14 6-6 2-3\"/><path d=\"M2 5h12\"/><path d=\"M7 2h1\"/><path d=\"m22 22-5-10-5 10\"/><path d=\"M14 18h6\"/>","car":"<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>","id-card":"<path d=\"M13 19a4 4 0 0 0-8 0\"/><path d=\"M16 10h2\"/><path d=\"M16 14h2\"/><circle cx=\"9\" cy=\"12\" r=\"3\"/><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/>","book-open":"<path d=\"M12 5v16\"/><path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\"/>","newspaper":"<path d=\"M15 18h-5\"/><path d=\"M18 14h-8\"/><path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2\"/><rect width=\"8\" height=\"4\" x=\"10\" y=\"6\" rx=\"1\"/>","folder-kanban":"<path d=\"M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2\"/><path d=\"M8 10v4\"/><path d=\"M12 10v2\"/><path d=\"M16 10v6\"/>","layers":"<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>","award":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\"/><circle cx=\"12\" cy=\"8\" r=\"6\"/>","badge-check":"<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76\"/><path d=\"m16 9-5.5 5.5L8 12\"/>","trophy":"<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\"/><path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\"/><path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\"/><path d=\"M4 22h16\"/><path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\"/><path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\"/>","medal":"<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/><path d=\"M11 12 5.12 2.2\"/><path d=\"m13 12 5.88-9.8\"/><path d=\"M8 7h8\"/><circle cx=\"12\" cy=\"17\" r=\"5\"/><path d=\"M12 18v-2h-.5\"/>","hand-heart":"<path d=\"M11 14h2a2 2 0 0 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m14.45 13.39 5.05-4.694C20.196 8 21 6.85 21 5.75a2.75 2.75 0 0 0-4.797-1.837.276.276 0 0 1-.406 0A2.75 2.75 0 0 0 11 5.75c0 1.2.802 2.248 1.5 2.946L16 11.95\"/><path d=\"m2 15 6 6\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a1 1 0 0 0-2.75-2.91\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","presentation":"<path d=\"M2 3h20\"/><path d=\"M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3\"/><path d=\"m7 21 5-5 5 5\"/>","school":"<path d=\"M14 21v-3a2 2 0 0 0-4 0v3\"/><path d=\"M18 4.933V21\"/><path d=\"m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6\"/><path d=\"m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11\"/><path d=\"M6 4.933V21\"/><circle cx=\"12\" cy=\"9\" r=\"2\"/>","microscope":"<path d=\"M6 18h8\"/><path d=\"M3 22h18\"/><path d=\"M14 22a7 7 0 1 0 0-14h-1\"/><path d=\"M9 14h2\"/><path d=\"M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z\"/><path d=\"M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3\"/>","file-text":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","bookmark":"<path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>","list":"<path d=\"M3 5h.01\"/><path d=\"M3 12h.01\"/><path d=\"M3 19h.01\"/><path d=\"M8 5h13\"/><path d=\"M8 12h13\"/><path d=\"M8 19h13\"/>","tags":"<path d=\"M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z\"/><path d=\"M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193\"/><circle cx=\"10.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>","calendar":"<path d=\"M8 2v3\"/><path d=\"M16 2v3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 9h18\"/>","lightbulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\"/>","sparkles":"<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/>","flag":"<path d=\"M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528\"/>","contact":"<path d=\"M16 2v2\"/><path d=\"M7 21v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2\"/><path d=\"M8 2v2\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/>","drafting-compass":"<path d=\"m12.99 6.74 1.93 3.44\"/><path d=\"M19.136 12a10 10 0 0 1-14.271 0\"/><path d=\"m21 21-2.16-3.84\"/><path d=\"m3 21 8.02-14.26\"/><circle cx=\"12\" cy=\"5\" r=\"2\"/>","pencil-ruler":"<path d=\"M13 7 8.7 2.7a2.41 2.41 0 0 0-3.4 0L2.7 5.3a2.41 2.41 0 0 0 0 3.4L7 13\"/><path d=\"m8 6 2-2\"/><path d=\"m18 16 2-2\"/><path d=\"m17 11 4.3 4.3c.94.94.94 2.46 0 3.4l-2.6 2.6c-.94.94-2.46.94-3.4 0L11 17\"/><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","ruler":"<path d=\"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z\"/><path d=\"m14.5 12.5 2-2\"/><path d=\"m11.5 9.5 2-2\"/><path d=\"m8.5 6.5 2-2\"/><path d=\"m17.5 15.5 2-2\"/>","cog":"<path d=\"M11 10.27 7 3.34\"/><path d=\"m11 13.73-4 6.93\"/><path d=\"M12 22v-2\"/><path d=\"M12 2v2\"/><path d=\"M14 12h8\"/><path d=\"m17 20.66-1-1.73\"/><path d=\"m17 3.34-1 1.73\"/><path d=\"M2 12h2\"/><path d=\"m20.66 17-1.73-1\"/><path d=\"m20.66 7-1.73 1\"/><path d=\"m3.34 17 1.73-1\"/><path d=\"m3.34 7 1.73 1\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"8\"/>","hammer":"<path d=\"m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9\"/><path d=\"m18 15 4-4\"/><path d=\"m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5\"/>","drill":"<path d=\"M10 18a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a3 3 0 0 1-3-3 1 1 0 0 1 1-1z\"/><path d=\"M13 10H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1l-.81 3.242a1 1 0 0 1-.97.758H8\"/><path d=\"M14 4h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-3\"/><path d=\"M18 6h4\"/><path d=\"m5 10-2 8\"/><path d=\"m7 18 2-8\"/>","hard-hat":"<path d=\"M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5\"/><path d=\"M14 6a6 6 0 0 1 6 6v3\"/><path d=\"M4 15v-3a6 6 0 0 1 6-6\"/><rect x=\"2\" y=\"15\" width=\"20\" height=\"4\" rx=\"1\"/>","factory":"<path d=\"M12 16h.01\"/><path d=\"M16 16h.01\"/><path d=\"M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M8 16h.01\"/>","cuboid":"<path d=\"M10 22v-8\"/><path d=\"M2.336 8.89 10 14l11.715-7.029\"/><path d=\"M22 14a2 2 0 0 1-.971 1.715l-10 6a2 2 0 0 1-2.138-.05l-6-4A2 2 0 0 1 2 16v-6a2 2 0 0 1 .971-1.715l10-6a2 2 0 0 1 2.138.05l6 4A2 2 0 0 1 22 8z\"/>","box":"<path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/>","boxes":"<path d=\"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z\"/><path d=\"m7 16.5-4.74-2.85\"/><path d=\"m7 16.5 5-3\"/><path d=\"M7 16.5v5.17\"/><path d=\"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z\"/><path d=\"m17 16.5-5-3\"/><path d=\"m17 16.5 4.74-2.85\"/><path d=\"M17 16.5v5.17\"/><path d=\"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z\"/><path d=\"M12 8 7.26 5.15\"/><path d=\"m12 8 4.74-2.85\"/><path d=\"M12 13.5V8\"/>","axis-3d":"<path d=\"M13.5 10.5 15 9\"/><path d=\"M4 4v15a1 1 0 0 0 1 1h15\"/><path d=\"M4.293 19.707 6 18\"/><path d=\"m9 15 1.5-1.5\"/>","rotate-3d":"<path d=\"m15.194 13.707 3.814 1.86-1.86 3.814\"/><path d=\"M16.472 7.528A5 10 0 1 0 13 21.798\"/><path d=\"M21.798 11A10 5 0 1 0 19 15.57\"/>","shapes":"<path d=\"M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><circle cx=\"17.5\" cy=\"17.5\" r=\"3.5\"/>","component":"<path d=\"M15.536 11.293a1 1 0 0 0 0 1.414l2.376 2.377a1 1 0 0 0 1.414 0l2.377-2.377a1 1 0 0 0 0-1.414l-2.377-2.377a1 1 0 0 0-1.414 0z\"/><path d=\"M2.297 11.293a1 1 0 0 0 0 1.414l2.377 2.377a1 1 0 0 0 1.414 0l2.377-2.377a1 1 0 0 0 0-1.414L6.088 8.916a1 1 0 0 0-1.414 0z\"/><path d=\"M8.916 17.912a1 1 0 0 0 0 1.415l2.377 2.376a1 1 0 0 0 1.414 0l2.377-2.376a1 1 0 0 0 0-1.415l-2.377-2.376a1 1 0 0 0-1.414 0z\"/><path d=\"M8.916 4.674a1 1 0 0 0 0 1.414l2.377 2.376a1 1 0 0 0 1.414 0l2.377-2.376a1 1 0 0 0 0-1.414l-2.377-2.377a1 1 0 0 0-1.414 0z\"/>","blocks":"<path d=\"M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2\"/><rect x=\"14\" y=\"2\" width=\"8\" height=\"8\" rx=\"1\"/>","printer":"<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"/><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"/><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"/>","cpu":"<path d=\"M12 20v2\"/><path d=\"M12 2v2\"/><path d=\"M17 20v2\"/><path d=\"M17 2v2\"/><path d=\"M2 12h2\"/><path d=\"M2 17h2\"/><path d=\"M2 7h2\"/><path d=\"M20 12h2\"/><path d=\"M20 17h2\"/><path d=\"M20 7h2\"/><path d=\"M7 20v2\"/><path d=\"M7 2v2\"/><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\"/>","circuit-board":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M11 9h4a2 2 0 0 0 2-2V3\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"M7 21v-4a2 2 0 0 1 2-2h4\"/><circle cx=\"15\" cy=\"15\" r=\"2\"/>","brain-circuit":"<path d=\"M12 13h4\"/><path d=\"M12 18h6a2 2 0 0 1 2 2v1\"/><path d=\"M12 8h8\"/><path d=\"M12 9a4.17 4.17 0 0 1-3 4\"/><path d=\"M16 8V5a2 2 0 0 1 2-2\"/><path d=\"M6 18a4 4 0 0 1-2-7.465\"/><path d=\"M6.004 5.125a4 4 0 0 0-2.526 5.77\"/><path d=\"M6.294 6.294A3 3 0 1 1 12 5v13a4 4 0 1 1-7.967-.518\"/><circle cx=\"16\" cy=\"13\" r=\".5\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"3\" r=\".5\" fill=\"currentColor\"/><circle cx=\"20\" cy=\"21\" r=\".5\" fill=\"currentColor\"/><circle cx=\"20\" cy=\"8\" r=\".5\" fill=\"currentColor\"/>","bot":"<path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2\"/><path d=\"M20 14h2\"/><path d=\"M15 13v2\"/><path d=\"M9 13v2\"/>","code":"<path d=\"m16 18 6-6-6-6\"/><path d=\"m8 6-6 6 6 6\"/>","database":"<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5v14a9 3 0 0 0 18 0V5\"/><path d=\"M3 12a9 3 0 0 0 18 0\"/>","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>","network":"<rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\"/><path d=\"M12 12V8\"/>","laptop":"<path d=\"M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z\"/><path d=\"M20.054 15.987H3.946\"/>","binary":"<rect x=\"14\" y=\"14\" width=\"4\" height=\"6\" rx=\"2\"/><rect x=\"6\" y=\"4\" width=\"4\" height=\"6\" rx=\"2\"/><path d=\"M6 20h4\"/><path d=\"M14 10h4\"/><path d=\"M6 14h2v6\"/><path d=\"M14 4h2v6\"/>","sigma":"<path d=\"M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2\"/>","atom":"<circle cx=\"12\" cy=\"12\" r=\"1\"/><path d=\"M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5\"/><path d=\"M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5\"/>","flask-conical":"<path d=\"M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2\"/><path d=\"M6.453 15h11.094\"/><path d=\"M8.5 2h7\"/>","dna":"<path d=\"m10 16 1.5 1.5\"/><path d=\"m14 8-1.5-1.5\"/><path d=\"M15 2c-1.798 1.998-2.518 3.995-2.807 5.993\"/><path d=\"m16.5 10.5 1 1\"/><path d=\"m17 6-2.891-2.891\"/><path d=\"M2 15c6.667-6 13.333 0 20-6\"/><path d=\"m20 9 .891.891\"/><path d=\"M3.109 14.109 4 15\"/><path d=\"m6.5 12.5 1 1\"/><path d=\"m7 18 2.891 2.891\"/><path d=\"M9 22c1.798-1.998 2.518-3.995 2.807-5.993\"/>","telescope":"<path d=\"m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44\"/><path d=\"m13.56 11.747 4.332-.924\"/><path d=\"m16 21-3.105-6.21\"/><path d=\"M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z\"/><path d=\"m6.158 8.633 1.114 4.456\"/><path d=\"m8 21 3.105-6.21\"/><circle cx=\"12\" cy=\"13\" r=\"2\"/>","orbit":"<path d=\"M20.341 6.484A10 10 0 0 1 10.266 21.85\"/><path d=\"M3.659 17.516A10 10 0 0 1 13.74 2.152\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><circle cx=\"19\" cy=\"5\" r=\"2\"/><circle cx=\"5\" cy=\"19\" r=\"2\"/>","rocket":"<path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/><path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09\"/><path d=\"M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z\"/><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05\"/>","zap":"<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\"/>","leaf":"<path d=\"M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20\"/><path d=\"M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13\"/>","sprout":"<path d=\"M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3\"/><path d=\"M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4\"/><path d=\"M5 21h14\"/>","trees":"<path d=\"M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0\"/><path d=\"M7 16v6\"/><path d=\"M13 19v3\"/><path d=\"M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5\"/>","wind":"<path d=\"M12.8 19.6A2 2 0 1 0 14 16H2\"/><path d=\"M17.5 8a2.5 2.5 0 1 1 2 4H2\"/><path d=\"M9.8 4.4A2 2 0 1 1 11 8H2\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>","solar-panel":"<path d=\"M11 2h2\"/><path d=\"m14.28 14-4.56 8\"/><path d=\"m21 22-1.558-4H4.558\"/><path d=\"M3 10v2\"/><path d=\"M6.245 15.04A2 2 0 0 1 8 14h12a1 1 0 0 1 .864 1.505l-3.11 5.457A2 2 0 0 1 16 22H4a1 1 0 0 1-.863-1.506z\"/><path d=\"M7 2a4 4 0 0 1-4 4\"/><path d=\"m8.66 7.66 1.41 1.41\"/>","battery-charging":"<path d=\"m11 7-3 5h4l-3 5\"/><path d=\"M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935\"/><path d=\"M22 14v-4\"/><path d=\"M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936\"/>","recycle":"<path d=\"M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.79 1.79 0 0 1-.004-1.784L7.196 9.5\"/><path d=\"M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.78 1.78 0 0 0 0-1.775l-1.226-2.12\"/><path d=\"m14 16-3 3 3 3\"/><path d=\"M8.293 13.596 7.196 9.5 3.1 10.598\"/><path d=\"m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.78 1.78 0 0 1 1.546.888l3.943 6.843\"/><path d=\"m13.378 9.633 4.096 1.098 1.097-4.096\"/>","waves":"<path d=\"M2 12q2.5 2 5 0t5 0 5 0 5 0\"/><path d=\"M2 19q2.5 2 5 0t5 0 5 0 5 0\"/><path d=\"M2 5q2.5 2 5 0t5 0 5 0 5 0\"/>","droplets":"<path d=\"M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05\"/><path d=\"M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97\"/>","flame":"<path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\"/>","snowflake":"<path d=\"m10 20-1.25-2.5L6 18\"/><path d=\"M10 4 8.75 6.5 6 6\"/><path d=\"m14 20 1.25-2.5L18 18\"/><path d=\"m14 4 1.25 2.5L18 6\"/><path d=\"m17 21-3-6h-4\"/><path d=\"m17 3-3 6 1.5 3\"/><path d=\"M2 12h6.5L10 9\"/><path d=\"m20 10-1.5 2 1.5 2\"/><path d=\"M22 12h-6.5L14 15\"/><path d=\"m4 10 1.5 2L4 14\"/><path d=\"m7 21 3-6-1.5-3\"/><path d=\"m7 3 3 6h4\"/>","earth":"<path d=\"M21.54 15H17a2 2 0 0 0-2 2v4.54\"/><path d=\"M7 3.34V5a3 3 0 0 0 3 3 2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17\"/><path d=\"M11 21.95V18a2 2 0 0 0-2-2 2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","mountain":"<path d=\"m8 3 4 8 5-5 5 15H2z\"/>","mountain-snow":"<path d=\"m8 3 4 8 5-5 5 15H2z\"/><path d=\"M4.14 15.08q3.93-2.355 7.86.42c2.74 1.94 5.49 2 8.23.19\"/>","music":"<path d=\"M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/><circle cx=\"6\" cy=\"19\" r=\"3\"/>","guitar":"<path d=\"m11.9 12.1 4.514-4.514\"/><path d=\"M20.1 2.3a1 1 0 0 0-1.4 0l-1.114 1.114A2 2 0 0 0 17 4.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 17.828 7h1.344a2 2 0 0 0 1.414-.586L21.7 5.3a1 1 0 0 0 0-1.4z\"/><path d=\"m6 16 2 2\"/><path d=\"M8.23 9.85A3 3 0 0 1 11 8a5 5 0 0 1 5 5 3 3 0 0 1-1.85 2.77l-.92.38A2 2 0 0 0 12 18a4 4 0 0 1-4 4 6 6 0 0 1-6-6 4 4 0 0 1 4-4 2 2 0 0 0 1.85-1.23z\"/>","headphones":"<path d=\"M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3\"/>","mic":"<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>","podcast":"<path d=\"M12 17v4\"/><path d=\"M18 11a6 6 0 0 0-3-5.197\"/><path d=\"M2 11a10 10 0 0 1 5-8.662\"/><path d=\"M22 11a10 10 0 0 0-5-8.662\"/><path d=\"M6 11a6 6 0 0 1 3-5.197\"/><path d=\"M9 21h6\"/><rect x=\"10\" y=\"9\" width=\"4\" height=\"8\" rx=\"2\"/>","camera":"<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","film":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M7 3v18\"/><path d=\"M3 7.5h4\"/><path d=\"M3 12h18\"/><path d=\"M3 16.5h4\"/><path d=\"M17 3v18\"/><path d=\"M17 7.5h4\"/><path d=\"M17 16.5h4\"/>","drama":"<path d=\"M10 11h.01\"/><path d=\"M14 6h.01\"/><path d=\"M18 6h.01\"/><path d=\"M6.5 13.1h.01\"/><path d=\"M22 5c0 9-4 12-6 12s-6-3-6-12q0-3 6-3c6 0 6 1 6 3\"/><path d=\"M17.4 9.9c-.8.8-2 .8-2.8 0\"/><path d=\"M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7\"/><path d=\"M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4\"/>","palette":"<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>","brush":"<path d=\"m11 10 3 3\"/><path d=\"M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z\"/><path d=\"M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031\"/>","pen-line":"<path d=\"M13 21h8\"/><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/>","notebook-pen":"<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>","book":"<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>","library":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","chef-hat":"<path d=\"M10 11v5\"/><path d=\"M14 11v5\"/><path d=\"M6 12.65c0-.457-.316-.844-.727-1.041A4 4 0 0 1 7.52 4.034a1.53 1.53 0 0 0 1.367-.547 4 4 0 0 1 6.225 0 1.53 1.53 0 0 0 1.367.547 4 4 0 0 1 2.248 7.575c-.411.197-.727.584-.727 1.04V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z\"/><path d=\"M6 16h12\"/>","coffee":"<path d=\"M10 2v2\"/><path d=\"M14 2v2\"/><path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\"/><path d=\"M6 2v2\"/>","utensils":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7\"/>","plane":"<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2\"/>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/>","compass":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/>","tent":"<path d=\"M3.5 21 14 3\"/><path d=\"M20.5 21 10 3\"/><path d=\"M15.5 21 12 15l-3.5 6\"/><path d=\"M2 21h20\"/>","sailboat":"<path d=\"M10 2v15\"/><path d=\"M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4z\"/><path d=\"M9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z\"/>","anchor":"<path d=\"M12 6v16\"/><path d=\"m19 13 2-1a9 9 0 0 1-18 0l2 1\"/><path d=\"M9 11h6\"/><circle cx=\"12\" cy=\"4\" r=\"2\"/>","bike":"<path d=\"M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17\"/><circle cx=\"16\" cy=\"5\" r=\"1\" fill=\"currentColor\"/><circle cx=\"18.5\" cy=\"17.5\" r=\"3.5\"/><circle cx=\"5.5\" cy=\"17.5\" r=\"3.5\"/>","footprints":"<path d=\"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0\"/><path d=\"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0\"/><path d=\"M16 17h4\"/><path d=\"M4 13h4\"/>","dumbbell":"<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\"/><path d=\"m2.5 21.5 1.4-1.4\"/><path d=\"m20.1 3.9 1.4-1.4\"/><path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\"/><path d=\"m9.6 14.4 4.8-4.8\"/>","heart-pulse":"<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/><path d=\"M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","person-standing":"<path d=\"M12 8v6\"/><path d=\"m16 21-.59-1.27A32.6 32.6 0 0 0 12 14a32.6 32.6 0 0 0-3.41 5.73L8 21\"/><path d=\"M5 6s3.5 2 7 2 7-2 7-2\"/><circle cx=\"12\" cy=\"4\" r=\"1\" fill=\"currentColor\"/>","volleyball":"<path d=\"M11 7a16 16 20 0 1 10.98 4.362\"/><path d=\"M12 12a13 13 0 0 1-8.66 5\"/><path d=\"M16.83 13.634a16 16 0 0 1-9.267 7.328\"/><path d=\"M20.66 17A13 13 0 0 0 12 12a13 13 0 0 1 0-10\"/><path d=\"M8.17 15.366a16 16 0 0 1-1.713-11.69\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","football":"<path d=\"m12 7.055-4.703 3.417-2.905-.944\"/><path d=\"m15.651 21.312 1.051-2.84-1.795-2.471 1.797-5.53L12 7.056V4\"/><path d=\"m16.702 18.472 3.026-.122\"/><path d=\"m16.704 10.472 2.905-.944.819-2.915\"/><path d=\"m19.609 9.528 2.376 1.877\"/><path d=\"m3.573 6.612.819 2.916-2.376 1.877\"/><path d=\"M7.297 10.472 9.094 16h5.813\"/><path d=\"m8.35 21.312-1.052-2.84-3.026-.122\"/><path d=\"m9.094 16-1.796 2.472\"/><path d=\"M9.48 2.32 12 4l2.52-1.68\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","basketball":"<path d=\"M19 4.9 5 19.1\"/><path d=\"M2 12A10 10 0 0 0 12 2\"/><path d=\"M22 12a10 10 0 0 0-10 10\"/><path d=\"m5 4.9 14 14.2\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","tennis-ball":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M2 12A10 10 0 0 0 12 2\"/><path d=\"M22 12a10 10 0 0 0-10 10\"/>","gamepad-2":"<line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\"/><line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\"/><line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\"/><line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\"/><path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5\"/>","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\"/><path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\"/><path d=\"M6 18h.01\"/><path d=\"M10 14h.01\"/><path d=\"M15 6h.01\"/><path d=\"M18 9h.01\"/>","puzzle":"<path d=\"M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z\"/>","chess-knight":"<path d=\"M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z\"/><path d=\"M16.5 18c1-2 2.5-5 2.5-9a7 7 0 0 0-7-7H6.635a1 1 0 0 0-.768 1.64L7 5l-2.32 5.802a2 2 0 0 0 .95 2.526l2.87 1.456\"/><path d=\"m15 5 1.425-1.425\"/><path d=\"m17 8 1.53-1.53\"/><path d=\"M9.713 12.185 7 18\"/>","origami":"<path d=\"M12 12V4a1 1 0 0 1 1-1h6.297a1 1 0 0 1 .651 1.759l-4.696 4.025\"/><path d=\"m12 21-7.414-7.414A2 2 0 0 1 4 12.172V6.415a1.002 1.002 0 0 1 1.707-.707L20 20.009\"/><path d=\"m12.214 3.381 8.414 14.966a1 1 0 0 1-.167 1.199l-1.168 1.163a1 1 0 0 1-.706.291H6.351a1 1 0 0 1-.625-.219L3.25 18.8a1 1 0 0 1 .631-1.781l4.165.027\"/>","paw-print":"<circle cx=\"11\" cy=\"4\" r=\"2\"/><circle cx=\"18\" cy=\"8\" r=\"2\"/><circle cx=\"20\" cy=\"16\" r=\"2\"/><path d=\"M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z\"/>","fish":"<path d=\"M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6\"/><path d=\"M18 12v.5\"/><path d=\"M16 17.93a9.77 9.77 0 0 1 0-11.86\"/><path d=\"M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33\"/><path d=\"M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4\"/><path d=\"m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98\"/>","flower-2":"<path d=\"M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><path d=\"M12 10v12\"/><path d=\"M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5\"/><path d=\"M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5\"/>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/><path d=\"m21 3 1 11h-2\"/><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/><path d=\"M3 4h8\"/>","heart-handshake":"<path d=\"M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762\"/>","message-circle":"<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>","megaphone":"<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\"/><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\"/><path d=\"M8 6v8\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","mail":"<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/>","smartphone":"<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>","link":"<path d=\"m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13\"/><path d=\"m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11\"/><path d=\"m9 15 6-6\"/>"};               // Lucide icons (ISC licence), inner SVG markup by name
+const ICON_GROUPS = [["Sections",["wrench","briefcase","graduation-cap","heart","languages","car","id-card","book-open","newspaper","folder-kanban","layers","award","badge-check","trophy","medal","hand-heart","users","user","presentation","school","microscope","file-text","bookmark","list","tags","target","calendar","lightbulb","star","sparkles","flag","contact"]],["Engineering and tech",["drafting-compass","pencil-ruler","ruler","cog","hammer","drill","hard-hat","factory","cuboid","box","boxes","axis-3d","rotate-3d","shapes","component","blocks","printer","cpu","circuit-board","brain-circuit","bot","code","database","chart-line","network","laptop","binary","sigma","atom","flask-conical","dna","telescope","orbit","rocket","zap"]],["Nature and energy",["leaf","sprout","trees","wind","sun","solar-panel","battery-charging","recycle","waves","droplets","flame","snowflake","earth","globe","mountain","mountain-snow"]],["Hobbies and sport",["music","guitar","headphones","mic","podcast","camera","film","drama","palette","brush","pen-line","notebook-pen","book","library","chef-hat","coffee","utensils","plane","map","compass","tent","sailboat","anchor","bike","footprints","dumbbell","heart-pulse","person-standing","volleyball","football","basketball","tennis-ball","gamepad-2","dices","puzzle","chess-knight","origami","paw-print","fish","flower-2"]],["People",["handshake","heart-handshake","message-circle","megaphone","house"]]];
+const ICON_KEYWORDS = {"wrench":"account settings spanner diy toolbox build construction skills tools","briefcase":"work bag baggage folder job career employment hiring experience work job experience career","graduation-cap":"school university learn study mortarboard education ceremony academic hat diploma bachelor's master's doctorate skill skills expertise education study degree","heart":"favorite favourite like love save wishlist reaction health emotion suit playing cards","languages":"alphabet character text font typography translate translate språk","car":"vehicle drive trip journey driving licence körkort","id-card":"card badge identity authentication secure licence körkort","book-open":"reading paperback booklet magazine leaflet pamphlet tome library writing written writer author story script fiction novel information knowledge education high school university college academy student study learning homework research documentation pages screenplay revealed blank plain reading books literature publications","newspaper":"text typography typesetting formatting writing lines paragraph news feed home magazine article headline publications articles","folder-kanban":"directory projects manage overview board tickets issues roadmap plan intentions productivity work agile code coding project root","layers":"stack pile pages sheets paperwork copies copy","award":"achievement badge rosette prize winner skill skills expertise","badge-check":"seal emblem rosette insignia sticker stamp label award achievement certification official status starburst scalloped shape checkmark done completed finished successful confirmed verified validated approved accepted correct valid ticked task todo selected okay ok enabled premium vip exclusive pro guarantee warranty","trophy":"prize sports winner achievement award champion celebration victory competition tournament leaderboard ranking success reward cup first gold result","medal":"prize sports winner trophy award achievement sport achievement","hand-heart":"favorite favourite like love save wishlist reaction health emotion volunteering charity","users":"user people identity individual personal person account contact profile member client participant guest customer username group","user":"user people identity individual personal person account contact profile member client participant guest customer username","presentation":"screen whiteboard marker pens markers blackboard chalk easel school learning lesson office meeting project planning ppt pptx powerpoint slides conference talks speaking","school":"building education childhood university learning campus scholar student lecture degree course academia study knowledge classroom research diploma graduation professor tutorial homework assignment exam teaching education","microscope":"medical education science imaging research research science","file-text":"document text typography typesetting formatting writing lines paragraph data txt pdf doc docx word docs","bookmark":"save favorite favourite mark label attachment file stick pin read clip marker tag","list":"text typography typesetting formatting writing lines paragraph options","tags":"labels badges tickets marks copy multiple","target":"logo bullseye deadline projects overview work productivity result outcome objective okr","calendar":"day date month year timestamp event birthday birthdate","lightbulb":"idea bright lights suggest suggestion ideas innovation","star":"starred featured favorite favourite save wishlist bookmark highlight important priority rating review score quality award achievement excellence like","sparkles":"sparkle magic ai stars glitter shimmer twinkle shine shiny enchantment polish sanitize artificial intelligence smart assistant automation generate enhancement effect filter night","flag":"report marker notification warning milestone goal notice signal attention banner","contact":"user person family friend acquaintance listing networking","drafting-compass":"geometry trigonometry radius diameter circumference calculate measure arc curve draw sketch design engineering","pencil-ruler":"edit modify update revise amend create change write writer writing pencil compose draft author annotate comment note draw sketch doodle rename customize rubber stationery artist measurements centimeters cm millimeters mm metre foot feet inches units size length width height dimensions depth breadth extent design engineering drawing","ruler":"measurements centimeters cm millimeters mm metre foot feet inches units size length width height dimensions depth breadth extent stationery","cog":"cog cogwheel gear pinion sprocket settings configuration preferences options customization controls control panel edit tools computing fixed build construction parts","hammer":"mallet nails diy toolbox build construction","drill":"power bit head hole diy toolbox build construction","hard-hat":"helmet construction safety","factory":"building business energy industry manufacture sector manufacturing production industry","cuboid":"brick block box 3d solid volume container storage shipping carton geometry rectangular hexahedron butter tofu soap cheese package parcel crate cad 3d modelling","box":"cube package container storage geometry 3d isometric","boxes":"cubes packages parts group units collection cluster geometry","axis-3d":"gizmo coordinates model cad 3d modelling simulation","rotate-3d":"gizmo transform orientation orbit axis cad 3d","shapes":"triangle equilateral square circle classification different collection toy blocks learning","component":"design element group module part symbol","blocks":"addon plugin integration extension package build stack toys kids children learning squares corner","printer":"fax office device","cpu":"processor cores technology computer chip circuit memory ram specs gigahertz ghz computing hardware electronics","circuit-board":"computing electricity electronics","brain-circuit":"medical mind mental intellect cerebral consciousness genius artificial intelligence ai think thought insight intelligent smart deep learning machine learning computing skill skills expertise ai ml machine learning","bot":"robot ai chat assistant chatbot automation machine-learning ai-assistant intelligent-assistant agent robotics ai","code":"coding programming development developer dev source html xml","database":"storage memory container tin pot bytes servers sql db query sqlite mysql backup export import dump restore migration schema records tables snapshot archive server attachment artifact log relational dataset dbms structured data data source data","chart-line":"diagram graph visualization data analytics analysis statistics presentation reporting data visualisation visualisation analyze kpi metrics insights","network":"network nodes edges links connections relationships structure topology tree","laptop":"computer screen remote","binary":"digit number numeral numeric numerical code digits computer zero one boolean","sigma":"alphabet character text font typography sum calculate formula math enumeration enumerate","atom":"atomic nuclear physics particle element molecule electricity energy chemistry","flask-conical":"beaker erlenmeyer lab chemistry experiment test science research chemistry lab","dna":"gene gmo helix heredity chromosome nucleic acid","telescope":"astronomy space discovery exploration explore vision perspective focus stargazing observe view","orbit":"planet space physics satellites moons","rocket":"release boost launch space version deploy deployment space startup innovation","zap":"flash camera lightning electricity energy power quick thunder thunderbolt energy electricity","leaf":"sustainability nature energy plant autumn green sustainability environment","sprout":"eco green growth leaf nature plant seed spring sustainability gardening growth","trees":"tree forest park nature nature forest outdoors","wind":"weather air blow wind energy","sun":"brightness weather light summer","solar-panel":"solar panel solar panel sun energy electricity light solar energy","battery-charging":"power electricity energy accumulator charge","recycle":"sustainability salvage arrows sustainability circular","waves":"swimming ocean sea surfing diving","droplets":"water weather liquid fluid wet moisture damp bead globule","flame":"heat burn light glow ignite passion ember fire lit burning spark embers smoke firefighter fireman department brigade station emergency","snowflake":"cold weather freeze snow winter","earth":"world browser language translate globe www http https website","globe":"world browser language translate location country coverage publish connection global earth globe internet planet network www http https website","mountain":"climb hike rock hiking climbing outdoors","mountain-snow":"alpine climb snow skiing hiking","music":"singing songs","guitar":"acoustic instrument strings riff rock band country concert performance play lead loud music audio sound noise music","headphones":"music audio sound","mic":"record sound listen radio podcast microphone speaking podcast singing","camera":"photography lens focus capture shot visual image device equipment photo webcam video photography photos","film":"movie video reel camera cinema entertainment movies cinema","drama":"drama masks theater theatre entertainment show","palette":"colors colours theme scheme paint watercolor watercolour artist art painting drawing","brush":"clean sweep refactor remove draw paint color artist art painting","pen-line":"edit modify update revise amend create change write writer writing pencil compose draft author annotate comment note draw sketch doodle rename customize biro ink marker felt tip stationery artist writing blogging","notebook-pen":"notepad notes stationery sketchbook moleskine closure strap band elastic organizer organiser planner diary journal writing written writer reading high school university college academy student study homework research edit modify update revise amend create change write pencil compose draft author annotate comment note draw sketch doodle rename customize noted eraser rubber writing journaling","book":"reading paperback booklet magazine leaflet pamphlet tome library writing written writer author story script fiction novel information knowledge education high school university college academy student study learning homework research documentation reading books","library":"books reading written authors stories fiction novels information knowledge education high school university college academy learning study research collection vinyl records albums music package wiki knowledge base reading books","chef-hat":"toque blanche culinary cap cooking baking culinary gastronomy food kitchen restaurant cuisine catering meal dining gourmet apron uniform menu toque cook baker cookery headwear headgear cap kitchen staff culinary professional food service hospitality cooking baking food","coffee":"drink cup mug tea cafe hot beverage coffee tea","utensils":"fork knife cutlery flatware tableware silverware food restaurant meal breakfast dinner supper food cooking","plane":"plane trip airplane travel flight","map":"location navigation travel travel","compass":"direction north east south west browser","tent":"tipi teepee wigwam lodge camping campsite holiday retreat nomadic native american indian wilderness outdoors camping outdoors","sailboat":"ship boat harbor harbour dock sailing boat","anchor":"ship","bike":"cycling biking","footprints":"steps walking foot feet trail shoe running walking hiking jogging","dumbbell":"barbell weight workout gym gym fitness training workout","heart-pulse":"heartbeat pulse health medical blood pressure cardiac systole diastole fitness running cardio health","person-standing":"dance dancing yoga","volleyball":"beach sand net holiday vacation summer soccer football futbol kick pitch goal score bounce leather wool yarn knitting sewing thread embroidery textile sport","football":"soccer futbol kick pitch goal score bounce soccer sport","basketball":"bounce hoop netball court dribble slam dunk alley-oop team score nba sport","tennis-ball":"court racquet racket net deuce love bounce tennis padel sport","gamepad-2":"console gaming video games","dices":"dice random tabletop board game board games","puzzle":"component module part piece","chess-knight":"piece horse board game chess board games","origami":"paper bird","paw-print":"pets vets veterinarian domesticated cat dog bear pets dogs cats animals","fish":"dish restaurant course meal seafood pet sea marine","flower-2":"sustainability nature plant spring yoga meditation garden","handshake":"agreement partnership deal business assistance cooperation friendship union terms","heart-handshake":"agreement charity help deal terms emotion together handshake insurance volunteering community","message-circle":"comment chat conversation dialog feedback speech bubble","megaphone":"advertisement announcement attention alert loudspeaker megaphone notification","house":"home living building residence architecture homepage","mail":"email message letter unread","smartphone":"phone cellphone device mobile screen display touchscreen portable responsive","map-pin":"location waypoint marker drop","link":"chain url www http https website hyperlink web address"};
 const STORE_KEY = 'resume-editor:v1';
 const PUBLIC = !DEFAULT_DATA;   // web version: ships without personal content
 const PAPER = { A4:{w:210,h:297,css:'A4'}, Letter:{w:215.9,h:279.4,css:'letter'} };
@@ -266,15 +291,17 @@ const PRESETS = [
   {name:'Burgundy & grey', a1:'#6B1E2E', a2:'#6B7178'},
   {name:'Charcoal & blue', a1:'#2B2F36', a2:'#2E6DB4'}
 ];
-const SECTION_TYPES = {
+const REAL_TYPES = ['entries', 'tags', 'languages', 'list', 'text'];
+const ADD_OPTIONS = {
   entries:  'Entries (experience, education, projects)',
   list:     'Bullet list (publications, certificates, awards)',
-  tags:     'Tags (skills, tools, interests)',
+  tags:     'Tags (skills, tools)',
+  iconlist: 'Icon list (interests, hobbies)',
   languages:'Languages',
   text:     'Text'
 };
 const TYPE_BADGE = {entries:'Entries', tags:'Tags', languages:'Languages', list:'List', text:'Text'};
-const DEFAULT_SETTINGS = {accent:'#1B4F77', accent2:'#608031', font:'ubuntu', fs:10, letterFs:10.5, sp:1, paper:'A4',
+const DEFAULT_SETTINGS = {accent:'#1B4F77', accent2:'#608031', font:'ubuntu', fs:10, letterFs:10.5, sp:1, paper:'A4', headingStyle:'icon',
   showPhoto:true, letterPhoto:false, letterTitle:true, pageNumbers:true};
 const BULLET_HINT = 'Each line becomes a point. Start a line with two spaces to make it a sub-point. Use **bold** and *italic*.';
 
@@ -293,14 +320,79 @@ const IC = {
   pdf:  sv('<path d="M6 9V3h12v6"/><path d="M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/>')
 };
 /* contact icons used inside the document */
-const DI = {
-  mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="m3.8 7 8.2 6.2L20.2 7"/></svg>',
-  phone:'<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><path d="M10.5 18h3"/></svg>',
-  pin:  '<svg viewBox="0 0 24 24"><path d="M12 21.2s-6.6-6-6.6-11.1a6.6 6.6 0 0 1 13.2 0c0 5.1-6.6 11.1-6.6 11.1z"/><circle cx="12" cy="10" r="2.4"/></svg>',
-  link: '<svg viewBox="0 0 24 24"><path d="M9.8 14.2a4.3 4.3 0 0 0 6.1 0l3-3a4.3 4.3 0 0 0-6.1-6.1l-1.3 1.3"/><path d="M14.2 9.8a4.3 4.3 0 0 0-6.1 0l-3 3a4.3 4.3 0 0 0 6.1 6.1l1.3-1.3"/></svg>',
-  globe:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.7 5.5 3.7 9s-1.3 6.5-3.7 9c-2.4-2.5-3.7-5.5-3.7-9S9.6 5.5 12 3z"/></svg>'
-};
-
+const CONTACT_ICON = {mail:'mail', phone:'smartphone', pin:'map-pin', link:'link', globe:'globe'};
+/* automatic icon choice from a section title (English and Swedish) */
+const SEC_RULES = [
+  [/skill|competenc|expertise|tool|software|färdighet|kompetens|verktyg/, 'wrench'],
+  [/work|experience|employment|career|erfarenhet|arbetsliv|anställning/, 'briefcase'],
+  [/educat|stud(y|ies)|academic|degree|utbildning|studier/, 'graduation-cap'],
+  [/interest|hobb|intresse|fritid/, 'heart'],
+  [/language|språk/, 'languages'],
+  [/driv|licen[cs]e|körkort|korkort/, 'car'],
+  [/publication|paper|article|publikation/, 'book-open'],
+  [/project|projekt/, 'folder-kanban'],
+  [/certif|course|training|kurs/, 'award'],
+  [/award|honou?r|achievement|prize|utmärkelse|merit/, 'trophy'],
+  [/volunt|ideell/, 'hand-heart'],
+  [/referen/, 'users'],
+  [/summary|profile|about|profil|om mig/, 'user'],
+  [/conference|talk|presentation|konferens/, 'presentation'],
+  [/teach|undervis/, 'school'],
+  [/research|forskning/, 'microscope'],
+  [/contact|kontakt/, 'contact']
+];
+const TYPE_ICON = {entries:'bookmark', tags:'tags', languages:'languages', list:'list', text:'file-text'};
+/* automatic icon choice from an interest or hobby */
+const ITEM_RULES = [
+  [/\bai\b|\bml\b|machine learn|artificial|neural|deep learn|data science/, 'brain-circuit'],
+  [/\bcad\b|\b3d\b|modell?ing|simulat|\bfem\b|\bfea\b/, 'cuboid'],
+  [/design|draft|sketch/, 'drafting-compass'],
+  [/energy|green|sustain|renewable|climate|environment|energi|hållbar/, 'leaf'],
+  [/robot/, 'bot'],
+  [/electronic|circuit|arduino|embedded/, 'circuit-board'],
+  [/code|coding|program|software|develop/, 'code'],
+  [/manufactur|factory|industr|production/, 'factory'],
+  [/tool|mechanic|repair|diy/, 'wrench'],
+  [/science|research|physics|chemistry|lab/, 'flask-conical'],
+  [/space|astronom/, 'rocket'],
+  [/innovat|idea|entrepreneur|startup/, 'lightbulb'],
+  [/music|sing|band|choir/, 'music'],
+  [/guitar/, 'guitar'],
+  [/podcast/, 'podcast'],
+  [/photo|camera/, 'camera'],
+  [/film|movie|cinema/, 'film'],
+  [/theat|drama|acting/, 'drama'],
+  [/\bart\b|paint|drawing|illustrat/, 'palette'],
+  [/writ|blog|poetry/, 'pen-line'],
+  [/read|book|literature/, 'book-open'],
+  [/cook|bak|food|culinar/, 'chef-hat'],
+  [/coffee|tea\b/, 'coffee'],
+  [/travel|trip/, 'plane'],
+  [/hik|mountain|trek|climb/, 'mountain'],
+  [/camp/, 'tent'],
+  [/sail|boat/, 'sailboat'],
+  [/swim|ocean|sea\b|surf|dive|diving/, 'waves'],
+  [/cycl|bike|biking/, 'bike'],
+  [/run|marathon|jog|walk/, 'footprints'],
+  [/fitness|gym|workout|strength|weight/, 'dumbbell'],
+  [/yoga|meditat|mindful/, 'flower-2'],
+  [/dance|dancing/, 'person-standing'],
+  [/football|soccer/, 'football'],
+  [/basket/, 'basketball'],
+  [/tennis|badminton|padel|squash/, 'tennis-ball'],
+  [/volley/, 'volleyball'],
+  [/chess/, 'chess-knight'],
+  [/game|gaming/, 'gamepad-2'],
+  [/puzzle/, 'puzzle'],
+  [/garden|plant/, 'sprout'],
+  [/nature|forest|outdoor/, 'trees'],
+  [/pet|dog|cat\b/, 'paw-print'],
+  [/fish/, 'fish'],
+  [/volunt|charity|communit/, 'hand-heart'],
+  [/teach|mentor|tutor/, 'school'],
+  [/language|lingu/, 'languages'],
+  [/sport/, 'medal']
+];
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -317,6 +409,22 @@ function setPath(o, path, v){ const ks = path.split('.'); let a = o; for (let i 
 function move(arr, i, d){ const j = i + d; if (j < 0 || j >= arr.length) return; const t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
 function toUrl(s){ s = (s || '').trim(); if (!s) return ''; if (/^(https?:|mailto:)/i.test(s)) return s; return 'https://' + s.replace(/^\/+/, ''); }
 function fileBase(){ return ((state.profile.name || 'Resume').trim().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '')) || 'Resume'; }
+function iconSvg(name, cls){
+  const inner = ICONS[name] || ICONS.star || '';
+  return `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+function autoSecIcon(sec){
+  const t = String((sec && sec.title) || '').toLowerCase();
+  for (const [re, name] of SEC_RULES) if (re.test(t)) return name;
+  return TYPE_ICON[sec && sec.type] || 'bookmark';
+}
+function autoItemIcon(text){
+  const t = String(text || '').toLowerCase();
+  for (const [re, name] of ITEM_RULES) if (re.test(t)) return name;
+  return 'star';
+}
+function secIcon(sec){ return sec.icon && ICONS[sec.icon] ? sec.icon : autoSecIcon(sec); }
+function itemIcon(it){ return it.icon && ICONS[it.icon] ? it.icon : autoItemIcon(it.text); }
 function blankEntry(){ return {id:uid(), title:'', org:'', desc:'', start:'', end:'', location:'', subhead:'', bullets:'', footLabel:'', footText:''}; }
 
 const EMPTY_DATA = {version:1, settings:clone(DEFAULT_SETTINGS),
@@ -325,6 +433,7 @@ const EMPTY_DATA = {version:1, settings:clone(DEFAULT_SETTINGS),
     {id:'skills', type:'tags', title:'Skills', style:'filled', items:[]},
     {id:'work', type:'entries', title:'Work Experience', entries:[]},
     {id:'edu', type:'entries', title:'Education', entries:[]},
+    {id:'interests', type:'tags', title:'Interests', style:'icons', items:[]},
     {id:'langs', type:'languages', title:'Languages', items:[]}
   ],
   letter:{toLabel:'To', recipient:'', recipientDetails:'', date:'', subject:'', salutation:'Dear Hiring Manager,', body:'', closing:'Sincerely,', signature:''}};
@@ -332,22 +441,28 @@ const EMPTY_DATA = {version:1, settings:clone(DEFAULT_SETTINGS),
 function valid(d){ return d && typeof d === 'object' && d.profile && typeof d.profile === 'object' && Array.isArray(d.sections); }
 function migrate(d){
   d = d || {};
-  d.version = 1;
+  const from = +d.version || 1;
   d.settings = Object.assign({}, DEFAULT_SETTINGS, d.settings || {});
   if (!FONTS[d.settings.font]) d.settings.font = 'ubuntu';
   if (!PAPER[d.settings.paper]) d.settings.paper = 'A4';
   d.profile = Object.assign({name:'', title:'', summary:'', photo:'', email:'', phone:'', location:'', linkedin:'', website:''}, d.profile || {});
-  d.sections = (Array.isArray(d.sections) ? d.sections : []).filter(s => s && SECTION_TYPES[s.type]);
+  d.sections = (Array.isArray(d.sections) ? d.sections : []).filter(s => s && REAL_TYPES.includes(s.type));
   d.sections.forEach(s => {
     s.id = s.id || uid();
     if (s.title == null) s.title = '';
+    if (typeof s.icon !== 'string') s.icon = '';
     if (s.type === 'entries') s.entries = (Array.isArray(s.entries) ? s.entries : []).map(e => Object.assign(blankEntry(), e));
-    if (s.type === 'tags') { s.items = Array.isArray(s.items) ? s.items.map(String) : []; s.style = s.style || 'filled'; }
+    if (s.type === 'tags') {
+      s.items = (Array.isArray(s.items) ? s.items : []).map(x => typeof x === 'string' ? {text:x, icon:''} : Object.assign({text:'', icon:''}, x));
+      s.style = s.style || 'filled';
+      if (from < 2 && /interest|hobb|intresse|fritid/i.test(s.title)) s.style = 'icons';   // v2: interests get icons
+    }
     if (s.type === 'languages') s.items = (Array.isArray(s.items) ? s.items : []).map(x => Object.assign({name:'', level:''}, x));
     if (s.type === 'list') s.bullets = s.bullets || '';
     if (s.type === 'text') s.text = s.text || '';
   });
   d.letter = Object.assign({toLabel:'To', recipient:'', recipientDetails:'', date:'', subject:'', salutation:'', body:'', closing:'', signature:''}, d.letter || {});
+  d.version = 2;
   return d;
 }
 
@@ -414,7 +529,8 @@ function contactHtml(p){
   const it = [];
   const add = (icon, text, href) => {
     if (!text || !text.trim()) return;
-    it.push(href ? `<a class="ci" href="${esc(href)}">${DI[icon]}<span>${esc(text)}</span></a>` : `<span class="ci">${DI[icon]}<span>${esc(text)}</span></span>`);
+    const svg = iconSvg(CONTACT_ICON[icon]);
+    it.push(href ? `<a class="ci" href="${esc(href)}">${svg}<span>${esc(text)}</span></a>` : `<span class="ci">${svg}<span>${esc(text)}</span></span>`);
   };
   add('mail', p.email, p.email ? 'mailto:' + p.email.trim() : '');
   add('phone', p.phone, p.phone ? 'tel:' + p.phone.replace(/[^+\d]/g, '') : '');
@@ -433,7 +549,11 @@ function headerCard(withSummary, showPhoto, showTitle, small){
     (withSummary && p.summary ? `<p class="r-summary">${fmt(p.summary)}</p>` : '') +
     `</div></div>${contacts}</div>`;
 }
-function secHead(title){ return `<div class="sh-in"><span class="sh-bar"></span><span class="sh-t">${esc(title)}</span><span class="sh-line"></span></div>`; }
+function secHead(sec){
+  const hs = state.settings.headingStyle;
+  const lead = hs === 'icon' ? `<span class="sh-ic">${iconSvg(secIcon(sec))}</span>` : hs === 'bar' ? '<span class="sh-bar"></span>' : '';
+  return `<div class="sh-in">${lead}<span class="sh-t">${esc(sec.title)}</span><span class="sh-line"></span></div>`;
+}
 
 function sectionBlocks(sec){
   const out = [];
@@ -456,8 +576,11 @@ function sectionBlocks(sec){
       if (hasFoot) out.push({cls:'e-foot', html: (e.footLabel ? `<b>${esc(e.footLabel)}:</b> ` : '') + fmt(e.footText)});
     });
   } else if (sec.type === 'tags') {
-    const items = (sec.items || []).map(x => String(x).trim()).filter(Boolean);
-    if (items.length) out.push({cls:'tags', html:`<div class="chips ${esc(sec.style || 'filled')}">${items.map(x => `<span class="chip">${fmt(x)}</span>`).join('')}</div>`});
+    const items = (sec.items || []).filter(x => String(x.text || '').trim());
+    if (items.length && sec.style === 'icons')
+      out.push({cls:'tags', html:`<div class="ilist">${items.map(x => `<span class="ii">${iconSvg(itemIcon(x))}<span>${fmt(x.text)}</span></span>`).join('')}</div>`});
+    else if (items.length)
+      out.push({cls:'tags', html:`<div class="chips ${esc(sec.style || 'filled')}">${items.map(x => `<span class="chip">${fmt(x.text)}</span>`).join('')}</div>`});
   } else if (sec.type === 'languages') {
     const items = (sec.items || []).filter(x => (x.name || '').trim() || (x.level || '').trim());
     if (items.length) out.push({cls:'langs-b', html:`<div class="langs">${items.map(x => `<div><div class="lang-n">${esc(x.name)}</div>${x.level ? `<div class="lang-l">${esc(x.level)}</div>` : ''}</div>`).join('')}</div>`});
@@ -478,7 +601,7 @@ function resumeBlocks(){
     if (sec.hidden) return;
     const content = sectionBlocks(sec);
     if (!content.length) return;
-    B.push({cls:'sh', keep:true, html: secHead(sec.title)});
+    B.push({cls:'sh', keep:true, html: secHead(sec)});
     B.push(...content);
   });
   return B;
@@ -634,6 +757,9 @@ function designCard(){
     `<div class="colors"><label><input type="color" data-bind="settings.accent" value="${esc(S.accent)}"> Main colour</label><label><input type="color" data-bind="settings.accent2" value="${esc(S.accent2)}"> Accent colour</label></div></div>` +
     `<div class="row2"><label class="fld"><span>Font</span><select data-bind="settings.font">${Object.keys(FONTS).map(f => `<option value="${f}" ${S.font === f ? 'selected' : ''}>${FONTS[f].label}</option>`).join('')}</select></label>` +
     `<label class="fld"><span>Paper</span><select data-bind="settings.paper"><option value="A4" ${S.paper === 'A4' ? 'selected' : ''}>A4</option><option value="Letter" ${S.paper === 'Letter' ? 'selected' : ''}>US Letter</option></select></label></div>` +
+    (isR ? `<div class="row2"><label class="fld"><span>Section headings</span><select data-bind="settings.headingStyle">` +
+      [['icon', 'With icon'], ['bar', 'Accent bar'], ['none', 'Plain']].map(([v, l]) => `<option value="${v}" ${S.headingStyle === v ? 'selected' : ''}>${l}</option>`).join('') +
+      `</select></label></div>` : '') +
     `<label class="fld"><span>Text size (${isR ? 'resume' : 'cover letter'})<output id="o_fs">${S[k]} pt</output></span><input type="range" min="8.5" max="11.5" step="0.1" data-bind="settings.${k}" data-kind="num" data-out="o_fs" data-unit=" pt" value="${S[k]}"></label>` +
     `<label class="fld"><span>Spacing<output id="o_sp">${Math.round(S.sp * 100)}%</output></span><input type="range" min="0.6" max="1.4" step="0.05" data-bind="settings.sp" data-kind="num" data-out="o_sp" data-pct="1" value="${S.sp}"></label>` +
     `<div class="fitrow">` + (isR ? `<button class="btn sm" data-act="fit" data-n="1">Fit to 1 page</button><button class="btn sm" data-act="fit" data-n="2">Fit to 2 pages</button>` : `<button class="btn sm" data-act="fit" data-n="1">Fit to 1 page</button>`) + `</div>` +
@@ -682,22 +808,34 @@ function entryCard(e, i, j, n){
 function sectionCard(s, i){
   const n = state.sections.length, base = `sections.${i}`;
   const tools =
-    `<span class="badge">${TYPE_BADGE[s.type] || s.type}</span>` +
+    `<span class="badge">${s.type === 'tags' && s.style === 'icons' ? 'Icon list' : (TYPE_BADGE[s.type] || s.type)}</span>` +
     `<button class="ibtn" data-act="sec-up" data-i="${i}" title="Move section up" ${i === 0 ? 'disabled' : ''}>${IC.up}</button>` +
     `<button class="ibtn" data-act="sec-down" data-i="${i}" title="Move section down" ${i === n - 1 ? 'disabled' : ''}>${IC.down}</button>` +
     `<button class="ibtn" data-act="sec-hide" data-i="${i}" title="${s.hidden ? 'Show on resume' : 'Hide from resume'}">${s.hidden ? IC.eyeOff : IC.eye}</button>` +
     `<button class="ibtn danger" data-act="sec-del" data-i="${i}" title="Delete section">${IC.trash}</button>`;
-  const head = `<input class="sec-title" type="text" data-bind="${base}.title" value="${esc(s.title)}" placeholder="Section title">`;
+  const head = `<button class="icon-btn" data-act="pick-icon" data-path="${base}.icon" data-kind="section" title="Choose the section icon">${iconSvg(secIcon(s))}</button>` +
+    `<input class="sec-title" type="text" data-bind="${base}.title" value="${esc(s.title)}" placeholder="Section title">`;
   let body = '';
   if (s.type === 'entries') {
     body = s.entries.map((e, j) => entryCard(e, i, j, s.entries.length)).join('') +
       `<button class="btn sm add" data-act="ent-add" data-i="${i}">${IC.plus} Add entry</button>`;
   } else if (s.type === 'tags') {
-    body = `<div class="row2"><label class="fld"><span>Style</span><select data-bind="${base}.style">` +
-      `<option value="filled" ${s.style === 'filled' ? 'selected' : ''}>Filled tags</option>` +
-      `<option value="outline" ${s.style === 'outline' ? 'selected' : ''}>Outlined tags</option>` +
-      `<option value="plain" ${s.style === 'plain' ? 'selected' : ''}>Plain text</option></select></label></div>` +
-      `<label class="fld"><span>Items, one per line</span><textarea data-bind="${base}.items" data-kind="lines" rows="4">${esc((s.items || []).join('\n'))}</textarea></label>`;
+    body = `<div class="row2"><label class="fld"><span>Style</span><select data-bind="${base}.style" data-rerender="1">` +
+      [['filled', 'Filled tags'], ['outline', 'Outlined tags'], ['icons', 'Icon + text'], ['plain', 'Plain text']].map(([v, l]) => `<option value="${v}" ${s.style === v ? 'selected' : ''}>${l}</option>`).join('') +
+      `</select></label></div>`;
+    if (s.style === 'icons') {
+      const m = s.items.length;
+      body += s.items.map((x, j) => `<div class="tag-row" data-path="${base}.items.${j}">` +
+          `<button class="icon-btn" data-act="pick-icon" data-path="${base}.items.${j}.icon" data-kind="item" title="Choose an icon">${iconSvg(itemIcon(x))}</button>` +
+          `<input class="inp" type="text" data-bind="${base}.items.${j}.text" value="${esc(x.text)}" placeholder="e.g. Hiking">` +
+          `<button class="ibtn" data-act="item-up" data-i="${i}" data-j="${j}" title="Move up" ${j === 0 ? 'disabled' : ''}>${IC.up}</button>` +
+          `<button class="ibtn" data-act="item-down" data-i="${i}" data-j="${j}" title="Move down" ${j === m - 1 ? 'disabled' : ''}>${IC.down}</button>` +
+          `<button class="ibtn danger" data-act="item-del" data-i="${i}" data-j="${j}" title="Remove">${IC.trash}</button></div>`).join('') +
+        `<button class="btn sm add" data-act="item-add" data-i="${i}">${IC.plus} Add item</button>` +
+        `<p class="hint">An icon is picked from each name automatically. Click it to choose another.</p>`;
+    } else {
+      body += `<label class="fld"><span>Items, one per line</span><textarea data-bind="${base}.items" data-kind="tagitems" rows="4">${esc((s.items || []).map(x => x.text).join('\n'))}</textarea></label>`;
+    }
   } else if (s.type === 'languages') {
     body = (s.items || []).map((x, j) => `<div class="lang-row"><input class="inp" type="text" data-bind="${base}.items.${j}.name" value="${esc(x.name)}" placeholder="Language"><input class="inp" type="text" data-bind="${base}.items.${j}.level" value="${esc(x.level)}" placeholder="Level"><button class="ibtn danger" data-act="lang-del" data-i="${i}" data-j="${j}" title="Remove">${IC.trash}</button></div>`).join('') +
       `<button class="btn sm add" data-act="lang-add" data-i="${i}">${IC.plus} Add language</button>`;
@@ -731,7 +869,7 @@ function renderEditor(){
   let html = (showWelcome ? welcomeCard() : '') + designCard() + profileCard();
   if (activeDoc === 'resume') {
     html += state.sections.map(sectionCard).join('');
-    html += `<div class="addsec"><select id="newSecType" class="inp">${Object.keys(SECTION_TYPES).map(k => `<option value="${k}">${SECTION_TYPES[k]}</option>`).join('')}</select>` +
+    html += `<div class="addsec"><select id="newSecType" class="inp">${Object.keys(ADD_OPTIONS).map(k => `<option value="${k}">${ADD_OPTIONS[k]}</option>`).join('')}</select>` +
       `<button class="btn sm" data-act="add-sec">${IC.plus} Add section</button></div>`;
   } else {
     html += letterCard();
@@ -750,11 +888,12 @@ function autosizeIn(root){ root.querySelectorAll('textarea').forEach(autosize); 
 
 function newSection(type){
   const id = uid();
-  if (type === 'entries') return {id, type, title:'Projects', entries:[blankEntry()]};
-  if (type === 'tags') return {id, type, title:'Tools', style:'filled', items:[]};
-  if (type === 'languages') return {id, type, title:'Languages', items:[{name:'', level:''}]};
-  if (type === 'list') return {id, type, title:'Selected Publications', bullets:''};
-  return {id, type:'text', title:'Additional Information', text:''};
+  if (type === 'entries') return {id, type, icon:'', title:'Projects', entries:[blankEntry()]};
+  if (type === 'tags') return {id, type, title:'Tools', icon:'', style:'filled', items:[]};
+  if (type === 'iconlist') return {id, type:'tags', title:'Interests', icon:'', style:'icons', items:[{text:'', icon:''}]};
+  if (type === 'languages') return {id, type, icon:'', title:'Languages', items:[{name:'', level:''}]};
+  if (type === 'list') return {id, type, icon:'', title:'Selected Publications', bullets:''};
+  return {id, type:'text', icon:'', title:'Additional Information', text:''};
 }
 
 function fitTo(n){
@@ -773,6 +912,13 @@ function handleBind(t){
   const kind = t.dataset.kind;
   let v;
   if (kind === 'lines') v = t.value.split('\n').map(x => x.trim()).filter(Boolean);
+  else if (kind === 'tagitems') {
+    const pool = (getPath(state, path) || []).slice();   // keep chosen icons for lines that still exist
+    v = t.value.split('\n').map(x => x.trim()).filter(Boolean).map(text => {
+      const k = pool.findIndex(o => o.text === text);
+      return k >= 0 ? pool.splice(k, 1)[0] : {text, icon:''};
+    });
+  }
   else if (kind === 'num') { v = parseFloat(t.value); if (isNaN(v)) return; }
   else if (kind === 'bool') v = t.checked;
   else v = t.value;
@@ -781,6 +927,12 @@ function handleBind(t){
   if (t.dataset.out) { const o = document.getElementById(t.dataset.out); if (o) o.textContent = t.dataset.pct ? Math.round(v * 100) + '%' : v + (t.dataset.unit || ''); }
   const ent = t.closest('.ent');
   if (ent) { const s = ent.querySelector(':scope > .card-h .ent-sum'); const e = getPath(state, ent.dataset.path); if (s && e) s.textContent = entrySummary(e); }
+  // automatic icons follow the text they are derived from
+  const row = t.closest('.tag-row');
+  if (row && /\.text$/.test(path)) { const it = getPath(state, row.dataset.path), b = row.querySelector('.icon-btn'); if (it && b && !it.icon) b.innerHTML = iconSvg(itemIcon(it)); }
+  const tm = path.match(/^sections\.(\d+)\.title$/);
+  if (tm) { const sec = state.sections[+tm[1]], h = t.closest('.card-h'), b = h && h.querySelector('.icon-btn'); if (sec && b && !sec.icon) b.innerHTML = iconSvg(secIcon(sec)); }
+  if (t.dataset.rerender) renderEditor();
   onChange();
 }
 
@@ -804,6 +956,11 @@ function handleAct(el, ev){
     case 'ent-down': move(secs[i].entries, j, 1); break;
     case 'ent-dup': { const c = clone(secs[i].entries[j]); c.id = uid(); secs[i].entries.splice(j + 1, 0, c); open.add(c.id); break; }
     case 'ent-del': { const e = secs[i].entries[j]; if (!confirm(`Delete “${entrySummary(e)}”?`)) return; secs[i].entries.splice(j, 1); break; }
+    case 'pick-icon': togglePicker(el); return;
+    case 'item-add': secs[i].items.push({text:'', icon:''}); break;
+    case 'item-up': move(secs[i].items, j, -1); break;
+    case 'item-down': move(secs[i].items, j, 1); break;
+    case 'item-del': secs[i].items.splice(j, 1); break;
     case 'lang-add': secs[i].items.push({name:'', level:''}); break;
     case 'lang-del': secs[i].items.splice(j, 1); break;
     case 'add-sec': { const s = newSection($('#newSecType').value); secs.push(s); open.add(s.id); if (s.entries) open.add(s.entries[0].id); break; }
@@ -829,7 +986,54 @@ function handleAct(el, ev){
   }
   renderEditor(); onChange();
   if (act === 'add-sec') { const sb = $('#sidebar'); sb.scrollTop = sb.scrollHeight; }
+  if (act === 'item-add') { const ins = $('#sidebar').querySelectorAll(`.card[data-key="${secs[i].id}"] .tag-row input`); if (ins.length) ins[ins.length - 1].focus(); }
 }
+
+/* ---------- icon picker ---------- */
+let picker = null;
+function closePicker(){ if (picker) { picker.el.remove(); picker = null; } }
+function togglePicker(btn){
+  const path = btn.dataset.path;
+  if (picker && picker.path === path) { closePicker(); return; }
+  closePicker();
+  const owner = getPath(state, path.replace(/\.icon$/, ''));
+  if (!owner) return;
+  const cur = owner.icon || '';
+  const autoName = btn.dataset.kind === 'section' ? autoSecIcon(owner) : autoItemIcon(owner.text);
+  const el = document.createElement('div');
+  el.className = 'picker';
+  el.innerHTML = `<input class="inp pk-search" type="search" placeholder="Search icons, e.g. travel, music, energy">` +
+    `<div class="pk-body"><button class="pk-auto ${cur ? '' : 'on'}" data-name="">${iconSvg(autoName)}<span><b>Automatic</b> (chosen from the name)</span></button>` +
+    ICON_GROUPS.map(([label, names]) => `<div class="pk-group"><div class="pk-label">${esc(label)}</div><div class="pk-grid">` +
+      names.map(n => `<button class="pk-i ${cur === n ? 'on' : ''}" data-name="${n}" title="${esc(n.replace(/-/g, ' '))}">${iconSvg(n)}</button>`).join('') +
+      `</div></div>`).join('') + `<div class="pk-empty" hidden>No icons match. Try another word.</div></div>`;
+  document.body.appendChild(el);
+  const r = btn.getBoundingClientRect();
+  const W = Math.min(318, window.innerWidth - 24), H = 400;
+  const below = window.innerHeight - r.bottom - 18, above = r.top - 18;
+  el.style.width = W + 'px';
+  el.style.left = Math.max(12, Math.min(r.left, window.innerWidth - W - 12)) + 'px';
+  if (below >= Math.min(H, 300) || below >= above) { el.style.top = (r.bottom + 6) + 'px'; el.style.maxHeight = Math.min(H, below) + 'px'; }
+  else { el.style.bottom = (window.innerHeight - r.top + 6) + 'px'; el.style.maxHeight = Math.min(H, above) + 'px'; }   // grows upward from the button
+  picker = {el, path};
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-name]'); if (!b) return;
+    const o = getPath(state, path.replace(/\.icon$/, '')); if (o) o.icon = b.dataset.name;
+    closePicker(); renderEditor(); onChange();
+  });
+  const q = el.querySelector('.pk-search');
+  q.addEventListener('input', () => {
+    const v = q.value.trim().toLowerCase();
+    el.querySelectorAll('.pk-i').forEach(b => { const n = b.dataset.name; b.hidden = !!v && !n.includes(v) && !(ICON_KEYWORDS[n] || '').includes(v); });
+    let any = false;
+    el.querySelectorAll('.pk-group').forEach(g => { const vis = [...g.querySelectorAll('.pk-i')].some(b => !b.hidden); g.hidden = !vis; any = any || vis; });
+    el.querySelector('.pk-auto').hidden = !!v;
+    el.querySelector('.pk-empty').hidden = any;
+  });
+  setTimeout(() => q.focus(), 0);
+}
+document.addEventListener('mousedown', e => { if (picker && !picker.el.contains(e.target) && !e.target.closest('[data-act="pick-icon"]')) closePicker(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
 
 /* ---------- files ---------- */
 function download(name, text, type){
@@ -863,6 +1067,7 @@ function init(){
   sb.addEventListener('input', e => handleBind(e.target));
   sb.addEventListener('change', e => { if (e.target.matches('select,input[type=checkbox]')) handleBind(e.target); });
   sb.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && sb.contains(el)) handleAct(el, e); });
+  sb.addEventListener('scroll', () => closePicker());
   document.querySelectorAll('#docSeg button').forEach(b => b.addEventListener('click', () => setDoc(b.dataset.doc)));
   document.querySelectorAll('#viewSeg button').forEach(b => b.addEventListener('click', () => {
     $('#app').dataset.view = b.dataset.view;
@@ -905,7 +1110,7 @@ function init(){
   $('#zOut').addEventListener('click', () => { zoomVal = Math.max(0.25, updateStage() / 1.15); zoomMode = 'manual'; updateStage(); });
   $('#zFit').addEventListener('click', () => { zoomMode = 'fit'; updateStage(); });
   let rsT = 0;
-  window.addEventListener('resize', () => { updateStage(); clearTimeout(rsT); rsT = setTimeout(() => autosizeIn(sb), 150); });
+  window.addEventListener('resize', () => { closePicker(); updateStage(); clearTimeout(rsT); rsT = setTimeout(() => autosizeIn(sb), 150); });
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); }
   });
@@ -920,10 +1125,160 @@ function init(){
     Promise.all(want.map(f => document.fonts.load(f).catch(() => null))).then(() => paint(activeDoc));
     if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => scheduleRender());
   }
-  window.ResumeEditor = { get state(){ return state; }, paint: () => paint(activeDoc), setDoc, pages: () => lastPages };
+  window.ResumeEditor = { get state(){ return state; }, paint: () => paint(activeDoc), setDoc, pages: () => lastPages,
+    _icons: { ICONS, SEC_RULES, ITEM_RULES, TYPE_ICON, CONTACT_ICON, ICON_GROUPS } };
 }
 init();
 })();
 </script>
 </body>
+<!--
+Third-party components bundled in this file
+
+1. Ubuntu font (embedded above), Copyright 2010-2011 Canonical Ltd., distributed under the Ubuntu Font Licence 1.0:
+
+===============================
+UBUNTU FONT LICENCE Version 1.0
+===============================
+
+PREAMBLE
+This licence allows the licensed fonts to be used, studied, modified and
+redistributed freely. The fonts, including any derivative works, can be
+bundled, embedded, and redistributed provided the terms of this licence
+are met. The fonts and derivatives, however, cannot be released under
+any other licence. The requirement for fonts to remain under this
+licence does not require any document created using the fonts or their
+derivatives to be published under this licence, as long as the primary
+purpose of the document is not to be a vehicle for the distribution of
+the fonts.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this licence and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Original Version" refers to the collection of Font Software components
+as received under this licence.
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting == in part or in whole == any of the components of the
+Original Version, by changing formats or by porting the Font Software to
+a new environment.
+
+"Copyright Holder(s)" refers to all individuals and companies who have a
+copyright ownership of the Font Software.
+
+"Substantially Changed" refers to Modified Versions which can be easily
+identified as dissimilar to the Font Software by users of the Font
+Software comparing the Original Version with the Modified Version.
+
+To "Propagate" a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy. Propagation includes copying,
+distribution (with or without modification and with or without charging
+a redistribution fee), making available to the public, and in some
+countries other activities as well.
+
+PERMISSION & CONDITIONS
+This licence does not grant any rights under trademark law and all such
+rights are reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of the Font Software, to propagate the Font Software, subject to
+the below conditions:
+
+1) Each copy of the Font Software must contain the above copyright
+notice and this licence. These can be included either as stand-alone
+text files, human-readable headers or in the appropriate machine-
+readable metadata fields within text or binary files as long as those
+fields can be easily viewed by the user.
+
+2) The font name complies with the following:
+(a) The Original Version must retain its name, unmodified.
+(b) Modified Versions which are Substantially Changed must be renamed to
+avoid use of the name of the Original Version or similar names entirely.
+(c) Modified Versions which are not Substantially Changed must be
+renamed to both (i) retain the name of the Original Version and (ii) add
+additional naming elements to distinguish the Modified Version from the
+Original Version. The name of such Modified Versions must be the name of
+the Original Version, with "derivative X" where X represents the name of
+the new work, appended to that name.
+
+3) The name(s) of the Copyright Holder(s) and any contributor to the
+Font Software shall not be used to promote, endorse or advertise any
+Modified Version, except (i) as required by this licence, (ii) to
+acknowledge the contribution(s) of the Copyright Holder(s) or (iii) with
+their explicit written permission.
+
+4) The Font Software, modified or unmodified, in part or in whole, must
+be distributed entirely under this licence, and must not be distributed
+under any other licence. The requirement for fonts to remain under this
+licence does not affect any document created using the Font Software,
+except any version of the Font Software extracted from a document
+created using the Font Software may only be distributed under this
+licence.
+
+TERMINATION
+This licence becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER
+DEALINGS IN THE FONT SOFTWARE.
+
+2. Lucide icons (https://lucide.dev), distributed under the ISC License:
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+===
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
 </html>
