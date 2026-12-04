@@ -7,7 +7,7 @@
  *   appId    – the Google Cloud project number
  */
 window.VECKOPENG_GOOGLE = {
-  clientId: '',
-  apiKey: '',
-  appId: ''
+  clientId: '806821434688-jhc30voqjeib63u6v6ftuuqudtaa8uaa.apps.googleusercontent.com',
+  apiKey: 'AIzaSyAvbNnSSfII2QEbdDbW7CEs2obVrBPuPnQ',
+  appId: '806821434688'
 };
