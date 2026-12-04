@@ -149,7 +149,7 @@
       info, tab: first.title, extra: new Set(prev ? prev.tabs.slice(1).map(t => t.title) : []), wide: {},
       headerRow: prevTab ? prev.tabs[0].headerRow : (first.header ? first.header.headerRow : 0),
       cols: Object.assign({}, prevTab ? prev.tabs[0].cols : (first.header ? first.header.cols : {})),
-      currency: prev ? prev.currency : D.guessCurrency(info.timeZone, info.locale),
+      currency: prev ? prev.currency : D.guessCurrency(info.timeZone, info.locale, first.sample.map(r => r.join(' ')).join(' ')),
       aim: prev ? prev.aim : D.findAim(first.sample),
       weekStart: prev ? prev.weekStart : D.guessWeekStart(info.timeZone, info.locale),
       dateOrder: prev && prev.dateOrder ? prev.dateOrder : (/_(US|PH)$/.test(loc) ? 'mdy' : 'dmy'), decimalComma,
