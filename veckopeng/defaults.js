@@ -108,16 +108,34 @@
     'Europe/Berlin': 'DE', 'Europe/Paris': 'FR', 'Europe/Madrid': 'ES', 'Europe/Rome': 'IT', 'Europe/Amsterdam': 'NL', 'Europe/Brussels': 'BE', 'Europe/Vienna': 'AT', 'Europe/Helsinki': 'FI', 'Europe/Dublin': 'IE', 'Europe/Lisbon': 'PT', 'Europe/Athens': 'GR', 'Europe/Tallinn': 'EE', 'Europe/Riga': 'LV', 'Europe/Vilnius': 'LT', 'Europe/Bratislava': 'SK', 'Europe/Ljubljana': 'SI', 'Europe/Luxembourg': 'LU', 'Europe/Malta': 'MT', 'Asia/Nicosia': 'CY', 'Europe/Zagreb': 'HR'
   };
 
-  // Best guess at a currency: the sheet's time zone, then its locale, then the browser.
-  function guessCurrency(timeZone, locale) {
+  function regionOf(timeZone, locale) {
     let region = TZ_REGION[timeZone];
     if (!region && /^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit)|Pacific\/Honolulu)/.test(timeZone || '')) region = 'US';
     if (!region && /^Australia\//.test(timeZone || '')) region = 'AU';
     if (!region && locale) region = String(locale).split(/[-_]/)[1];
-    if (!region && typeof navigator !== 'undefined') {
-      try { region = (Intl.DateTimeFormat().resolvedOptions().timeZone && TZ_REGION[Intl.DateTimeFormat().resolvedOptions().timeZone]) || (navigator.language || '').split('-')[1]; } catch (e) { /* ignore */ }
-    }
-    return REGION_CURRENCY[(region || '').toUpperCase()] || 'EUR';
+    return (region || '').toUpperCase();
+  }
+  function browserRegion() {
+    try { return regionOf(Intl.DateTimeFormat().resolvedOptions().timeZone, typeof navigator !== 'undefined' ? navigator.language : ''); } catch (e) { return ''; }
+  }
+  // Currency written in the sheet itself: "120 kr", "€12", "SEK", "$4".
+  function currencyFromText(text, region) {
+    const t = String(text || '');
+    if (/€|\bEUR\b/.test(t)) return 'EUR';
+    if (/£|\bGBP\b/.test(t)) return 'GBP';
+    if (/₹|\bINR\b/.test(t)) return 'INR';
+    const code = t.match(/\b(SEK|NOK|DKK|ISK|USD|CAD|AUD|NZD|CHF|PLN|CZK|HUF|JPY|CNY|SGD|AED|BRL|MXN|ZAR|TRY|KRW)\b/);
+    if (code) return code[1];
+    if (/\d\s?kr\b|\bkr\s?-?\d/i.test(t)) return { NO: 'NOK', DK: 'DKK', IS: 'ISK' }[region] || 'SEK';
+    if (/\$\s?\d|\d\s?\$/.test(t)) return { CA: 'CAD', AU: 'AUD', NZ: 'NZD', SG: 'SGD', MX: 'MXN' }[region] || 'USD';
+    return null;
+  }
+  // Best guess at a currency: what the sheet itself shows, then where you are now,
+  // then the sheet's own time zone and locale (often left at a default).
+  function guessCurrency(timeZone, locale, text) {
+    const here = browserRegion();
+    const sheet = regionOf(timeZone, locale);
+    return currencyFromText(text, here || sheet) || REGION_CURRENCY[here] || REGION_CURRENCY[sheet] || 'EUR';
   }
 
   // Weeks start on Sunday in a handful of countries; elsewhere on Monday.
@@ -264,7 +282,7 @@
 
   const api = {
     TYPES, CONCEPTS, STARTER_CATEGORIES, INSTALMENT_WORDS, TRANSFER_WORDS, CURRENCIES,
-    guessCurrency, guessWeekStart, moneyFormatter, fold, splitWords, keywordMatcher, ruleMatcher, withinOne,
+    guessCurrency, currencyFromText, guessWeekStart, moneyFormatter, fold, splitWords, keywordMatcher, ruleMatcher, withinOne,
     conceptMap, seedKeywords, guessType, detectColumns, findAim
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
