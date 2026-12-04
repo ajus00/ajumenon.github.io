@@ -146,15 +146,22 @@
   // ---------------------------------------------------------------- reading
   // Spreadsheet title, tabs with detected columns, and any saved Veckopeng settings.
   async function inspect(id) {
-    const meta = await call('GET', '/' + id + '?fields=' + encodeURIComponent('spreadsheetId,properties(title,locale,timeZone),sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount))),developerMetadata(metadataId,metadataKey,metadataValue)'));
-    const tabs = (meta.sheets || []).map(s => s.properties).slice(0, 40);
-    const samples = await batchGet(id, tabs.map(t => quote(t.title) + '!A1:Z15'), true);
+    const meta = await call('GET', '/' + id + '?fields=' + encodeURIComponent('spreadsheetId,properties(title,locale,timeZone),sheets(properties(sheetId,title,index,sheetType,gridProperties(rowCount,columnCount))),developerMetadata(metadataId,metadataKey,metadataValue)'));
+    // Chart sheets and connected data sources have no cells to read; skip them.
+    const tabs = (meta.sheets || []).map(s => s.properties).filter(t => !t.sheetType || t.sheetType === 'GRID').slice(0, 40);
+    let samples;
+    try { samples = await batchGet(id, tabs.map(t => quote(t.title) + '!A1:Z15'), true); }
+    catch (e) {
+      if (e.code !== 'api') throw e;
+      samples = [];
+      for (const t of tabs) { try { samples.push((await batchGet(id, [quote(t.title) + '!A1:Z15'], true))[0]); } catch (e2) { samples.push([]); } }
+    }
     let saved = null;
     const md = (meta.developerMetadata || []).find(m => m.metadataKey === META_KEY);
     if (md) { try { saved = { metadataId: md.metadataId, config: JSON.parse(md.metadataValue) }; } catch (e) { saved = { metadataId: md.metadataId, config: null }; } }
     return {
       id, title: meta.properties.title, locale: meta.properties.locale, timeZone: meta.properties.timeZone, saved,
-      tabs: tabs.map((t, i) => ({ title: t.title, sheetId: t.sheetId, rowCount: t.gridProperties.rowCount, sample: samples[i] || [], header: D.detectColumns(samples[i] || []) }))
+      tabs: tabs.map((t, i) => ({ title: t.title, sheetId: t.sheetId, rowCount: (t.gridProperties || {}).rowCount || 0, sample: samples[i] || [], header: D.detectColumns(samples[i] || []) }))
     };
   }
 
