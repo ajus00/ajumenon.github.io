@@ -1,39 +1,56 @@
 # Veckopeng
 
-A personal expense app that reads and writes an existing Google Sheet without changing its layout, and learns a weekly budget per category from past spending.
+A weekly budget that learns from your own spending. Your expenses stay in a Google Sheet you own; Veckopeng adds to it, sorts expenses into categories and forecasts what a normal week costs.
 
-Live: https://ajumenon.com/veckopeng/ (shows invented demo data until you connect your own sheet).
+Live: https://ajumenon.com/veckopeng/ (try the demo, or connect a sheet).
+
+## Using it
+
+Open the page and choose one of:
+
+- **Create a new sheet**: pick a currency and, optionally, a monthly aim. Veckopeng creates an expense sheet in your Google Drive with starter categories.
+- **Use a sheet I already have**: pick it in Google’s file picker. Veckopeng finds the header row and the Date, Description, Amount, Category and Paid-with columns, guesses the currency from the sheet’s time zone, and finds a monthly aim if the sheet has one. You check the result on one screen and press Start.
+
+That is all the setup. There is no script to install and nothing to deploy.
 
 ## What it does
 
-- **Add expenses** from phone or desktop. The category is suggested while you type, by a classifier trained on your own past rows.
-- **This week**: for each category, the likely range for the week, a suggested budget, and what you have spent so far.
-- **Learns every week**: each time the app loads, it rebuilds the forecast from all completed weeks. For every category it replays the history week by week, lets 11 simple forecasting methods (moving averages, medians, weighted averages, a short trend line) predict each week from the weeks before it, and keeps whichever was most accurate recently. A finished week is one more test point, so the choice of method and its numbers update weekly.
-- **Leaves out what is not a normal week**: investments, transfers between your own accounts and card pay-offs, Klarna / Riverty / Avarda instalments, trip categories, income and refunds, and purchases far above your usual spend in that category (robust median + MAD rule). Monthly passes and memberships are recognised and counted as fixed costs. You can flip any item, or a whole merchant, and the forecast relearns at once.
-- **Budget against your monthly aim**: fixed costs (bills, subscriptions) come off the aim first; the rest is shared across day-to-day categories and scaled down if your usual pace is over the aim.
-- **Fills empty categories**: rows without a category get a suggestion that you can write back to the sheet in one go.
+- **Add expenses** from phone or desktop. The category is suggested while you type, from your own past choices, or from the shop name before there is any history.
+- **This week**: for each day-to-day category, the likely range for the week, a suggested budget and what you have spent so far. On the last day of the week it plans the next one.
+- **Learns every week**: each time it opens, it rebuilds the forecast from all completed weeks. For each category it replays the history week by week, lets 11 forecasting methods (moving averages, medians, weighted averages, a short trend line) predict each week from the weeks before it, and keeps whichever was closest recently.
+- **Your categories, your rules.** Each category counts as Day-to-day, Fixed costs, One-off (trips) or Not counted (savings, investments, or rent if your aim leaves it out). Categories, shop-name hints, currency, week start and aim are all editable.
+- **Leaves out what isn't a normal week**: transfers between your own accounts (matched amounts in and out, plus editable keywords), money coming in, buy-now-pay-later instalments if you use them (editable, typo-tolerant keywords), one-off categories, and purchases far above your usual spend in a category. Monthly passes and memberships are recognised as fixed costs. Any item, or a whole shop, can be counted back in.
+- **Suggests missing categories**: if many uncategorised rows look like, say, subscriptions and you have no such category, setup offers to add it.
 
-## Sheet format it expects
+## How it treats your sheet
 
-Any tab whose first row starts with `Date | Bank | Description | Category | Amount` (columns A–E). Everything from column F onwards, formulas and other tabs are left alone.
+- Only the mapped cells are written. Formulas, formatting, other columns and other tabs are left alone.
+- A new expense fills the empty row its date already has, if there is one. Otherwise one row is inserted inside that date's block, so weekly and monthly `SUM` ranges covering the date grow to include it.
+- Clearing an expense empties its description, category and amount but keeps the row, so formulas that point at it keep working.
+- Edits check first that the row still holds what the app loaded, so a sheet changed elsewhere is never overwritten by mistake.
+- Settings are stored invisibly in the spreadsheet as developer metadata.
 
-- A new expense goes into that date's empty row if there is one. Otherwise one row is inserted inside that day, so the weekly and monthly `SUM` ranges covering the date include it.
-- Clearing an expense empties C–E and keeps the row, so formulas that point at the row do not break.
+## Privacy
 
-## Connect your own sheet (about 5 minutes)
+Everything runs in the browser and talks straight to Google. The only Google permission is `drive.file`: access to the sheets Veckopeng creates or that you pick, never the rest of your Drive. See [privacy.html](privacy.html).
 
-1. Open the sheet, then **Extensions > Apps Script**. Add a file, paste in [`apps-script/Code.gs`](apps-script/Code.gs) and save. (Or create a standalone project at script.google.com and set `SPREADSHEET_ID`.)
-2. Select `setup` in the function list and press **Run**. Approve the permissions. The log prints your access token.
-3. **Deploy > New deployment > Web app**. Execute as: *Me*. Who has access: *Anyone*. Copy the URL ending in `/exec`.
-4. Open the app, go to **Settings**, paste the URL and token, and press **Save and connect**.
+## Hosting your own copy
 
-The URL and token are stored only in that browser's local storage. Anyone with both can read and write the sheet, so keep them private. Run `rotateToken` in the script to revoke access and get a new token. After editing the script, use **Deploy > Manage deployments > Edit > New version** so the URL stays the same.
+The site needs a Google Cloud project once (the site owner does this, not each user):
+
+1. Enable the **Google Sheets API**, **Google Drive API** and **Google Picker API**.
+2. In **Google Auth Platform**, set up the consent screen (External), add the `.../auth/drive.file` scope, and publish the app. `drive.file` is a non-sensitive scope, so no verification review is needed.
+3. Create an **OAuth client ID** (Web application) with your site as an authorised JavaScript origin.
+4. Create an **API key** restricted to the Google Picker API and Google Drive API, and to your site and `https://docs.google.com/*`.
+5. Put the client ID, API key and project number into `config.js`. They are public identifiers, not secrets.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | The interface |
-| `engine.js` | Parsing, classifier (naive Bayes), one-off detection, weekly forecaster. No DOM, also runs in Node. |
-| `demo.js` | Invented demo data for the public page |
-| `apps-script/Code.gs` | The JSON API that runs in your Google account |
+| `engine.js` | Parsing, naive Bayes classifier, one-off and transfer detection, weekly forecaster. No DOM; also runs in Node. |
+| `defaults.js` | Starter categories, international shop hints, currencies, column-name detection |
+| `sheets.js` | Google sign-in, Picker and Sheets API: reading, safe row placement, guarded edits, settings in metadata |
+| `demo.js` | Invented demo data |
+| `config.js` | Public Google identifiers for this site |

@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Veckopeng – weekly spending forecast</title>
-  <meta name="description" content="A personal expense tracker that writes to a Google Sheet and learns a weekly budget per category from past spending.">
+  <title>Veckopeng – a weekly budget that learns from your spending</title>
+  <meta name="description" content="Keep your expenses in a Google Sheet you own. Veckopeng adds expenses to it, sorts them into categories and learns what each week usually costs.">
   <meta name="theme-color" content="#E9EEF0">
-  <meta name="robots" content="noindex">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232D5B78'/%3E%3Crect x='6' y='14' width='20' height='6' rx='3' fill='%23D9A21B'/%3E%3Crect x='14' y='9' width='3' height='16' rx='1.5' fill='%23FBFCFC'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-view="loading">
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <div class="brand">
@@ -19,22 +18,17 @@
       <span class="name">Veckopeng</span>
     </div>
     <p class="week-label" id="weekLabel"></p>
-    <span class="mode-pill" id="modePill" hidden></span>
+    <span class="mode-pill" id="modePill" hidden>Demo data</span>
   </header>
 
   <nav class="tabs" aria-label="Sections">
-    <button class="tab" data-tab="week" aria-current="page">This week</button>
+    <button class="tab" data-tab="week">This week</button>
     <button class="tab" data-tab="forecast">How it learns</button>
     <button class="tab" data-tab="ledger">Ledger</button>
     <button class="tab" data-tab="settings">Settings</button>
   </nav>
 
-  <main id="main" tabindex="-1">
-    <section id="view-week" class="view"></section>
-    <section id="view-forecast" class="view" hidden></section>
-    <section id="view-ledger" class="view" hidden></section>
-    <section id="view-settings" class="view" hidden></section>
-  </main>
+  <main id="main" tabindex="-1"><section class="view" id="view"></section></main>
 
   <aside class="add-panel" id="addPanel" aria-labelledby="addTitle">
     <form id="addForm" autocomplete="off" novalidate>
@@ -43,7 +37,7 @@
         <label for="fAmount">Amount</label>
         <div class="amount-wrap">
           <input id="fAmount" name="amount" inputmode="decimal" placeholder="0" required>
-          <span>kr</span>
+          <span id="fCurrency"></span>
         </div>
         <div class="seg" role="radiogroup" aria-label="Direction">
           <label><input type="radio" name="dir" value="out" checked> Money out</label>
@@ -51,7 +45,7 @@
         </div>
       </div>
       <label for="fDesc">Description</label>
-      <input id="fDesc" name="desc" list="merchantList" placeholder="Lidl, Jibs lunch, JLT…" required>
+      <input id="fDesc" name="desc" list="merchantList" placeholder="Shop, place or what it was" required>
       <datalist id="merchantList"></datalist>
       <div class="row2">
         <div>
@@ -64,8 +58,11 @@
           <input id="fDate" name="date" type="date" required>
         </div>
       </div>
-      <label for="fBank">Paid with</label>
-      <select id="fBank" name="bank"></select>
+      <div id="accountField">
+        <label for="fAccount">Paid with</label>
+        <input id="fAccount" name="account" list="accountList" placeholder="Card or account">
+        <datalist id="accountList"></datalist>
+      </div>
       <button class="primary" type="submit" id="addBtn">Add to sheet</button>
       <p class="form-msg" id="addMsg" role="status"></p>
     </form>
@@ -80,7 +77,10 @@
   <div class="tip" id="tip" role="tooltip" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="config.js"></script>
+  <script src="defaults.js"></script>
   <script src="engine.js"></script>
+  <script src="sheets.js"></script>
   <script src="demo.js"></script>
   <script src="app.js"></script>
 </body>
