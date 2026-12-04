@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Aju Sukumaran Menon — Engineering Design Researcher</title>
-<meta name="description" content="Aju Sukumaran Menon, PhD researcher at Jönköping University. Knowledge reuse, case-based reasoning and machine learning for sheet metal forming tooling design.">
+<meta name="description" content="Aju Sukumaran Menon, PhD researcher at Jönköping University. Design knowledge reuse, case-based reasoning and machine learning for engineering design.">
 <meta property="og:title" content="Aju Sukumaran Menon — Engineering Design Researcher">
-<meta property="og:description" content="Knowledge reuse, case-based reasoning and machine learning for sheet metal forming tooling design.">
+<meta property="og:description" content="Design knowledge reuse, case-based reasoning and machine learning for engineering design.">
 <meta property="og:image" content="https://ajumenon.com/assets/aju.jpg">
 <meta property="og:url" content="https://ajumenon.com/">
 <meta name="theme-color" content="#f6f5f1">
@@ -94,6 +94,8 @@ section{scroll-margin-top:70px;border-bottom:1px solid var(--line)}
 .rail p{font-size:.82rem;color:var(--ink-3);margin-top:.5rem;line-height:1.5}
 .body>p{color:var(--ink-2);max-width:66ch;margin-bottom:1rem}
 .body>p strong{color:var(--ink);font-weight:500}
+.body>p a{color:var(--ink);text-decoration-color:var(--line-strong);text-underline-offset:3px}
+.body>p a:hover{text-decoration-color:var(--accent)}
 
 /* about facts */
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-top:1.8rem;overflow:hidden}
@@ -115,23 +117,41 @@ section{scroll-margin-top:70px;border-bottom:1px solid var(--line)}
 .news .what a{color:var(--ink);text-decoration-color:var(--line-strong);text-underline-offset:3px}
 .news .what a:hover{text-decoration-color:var(--accent)}
 
-/* research */
-.research{display:grid;gap:1rem}
-.r-item{display:grid;grid-template-columns:64px 1fr;gap:1.25rem;padding:1.4rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color .2s,transform .2s}
-.r-item:hover{border-color:var(--line-strong);transform:translateY(-2px)}
-.r-glyph{width:64px;height:64px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;color:var(--steel)}
-.r-glyph svg{width:38px;height:38px}
-.r-top{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin-bottom:.3rem}
-.r-item h3{font-family:var(--serif);font-weight:500;font-size:1.2rem;line-height:1.3}
+/* projects */
+.sub{font-family:var(--mono);font-size:.72rem;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-3);margin:0 0 1rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
+.proj+.sub{margin-top:2.75rem}
+.kicker{color:var(--accent);margin-bottom:.5rem}
 .badge{font-family:var(--mono);font-size:.68rem;padding:.12rem .5rem;border-radius:999px;border:1px solid var(--line-strong);color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
 .badge.now{border-color:var(--accent);color:var(--accent)}
-.r-item p{font-size:.92rem;color:var(--ink-2)}
-.r-item .meta{margin-top:.7rem;color:var(--ink-3)}
+.proj{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;transition:border-color .2s}
+.proj:hover{border-color:var(--line-strong)}
+.proj-head{padding:1.6rem 1.6rem 1.3rem}
+.proj h3{font-family:var(--serif);font-weight:500;font-size:1.4rem;line-height:1.25;margin-bottom:.55rem}
+.proj p{font-size:.93rem;color:var(--ink-2)}
+.partners{margin-top:.9rem;color:var(--ink-3)}
+.threads{list-style:none;border-top:1px solid var(--line)}
+.threads li{display:grid;grid-template-columns:48px 1fr;gap:1rem;padding:1.1rem 1.6rem;border-bottom:1px solid var(--line)}
+.th-glyph{width:48px;height:48px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;color:var(--steel)}
+.th-glyph svg{width:28px;height:28px}
+.th-top{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.th-top h4{font-weight:500;font-size:1rem;line-height:1.35}
+.threads p{font-size:.9rem;margin-top:.2rem}
+.proj-foot{display:flex;flex-wrap:wrap;gap:.4rem;padding:1rem 1.6rem;background:color-mix(in srgb,var(--bg) 55%,var(--surface))}
+.pp{display:grid;grid-template-columns:1.2fr 1fr}
+.pp .shot{display:flex;align-items:center;justify-content:center;padding:1.4rem;border-right:1px solid var(--line);text-decoration:none;background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+.win{width:100%;border-radius:10px;overflow:hidden;border:1px solid var(--line-strong);background:#fff;box-shadow:0 14px 34px -14px rgba(20,23,28,.35);transition:transform .3s ease,box-shadow .3s ease}
+.pp .shot:hover .win{transform:translateY(-3px);box-shadow:0 20px 40px -16px rgba(20,23,28,.4)}
+.win-bar{display:flex;align-items:center;gap:5px;height:24px;padding:0 10px;background:#eef0f3;border-bottom:1px solid #dde1e6}
+.win-bar i{width:7px;height:7px;border-radius:50%;background:#cdd2d8}
+.win-bar span{margin-left:8px;font-family:var(--mono);font-size:.62rem;color:#7a7e85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win img{display:block;width:100%;height:auto}
+.pp-body{padding:1.5rem 1.6rem;display:flex;flex-direction:column}
+.pp .tags{margin-top:1rem}
+.pp-acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:auto;padding-top:1.3rem}
 
 /* featured pub */
 .featured{display:grid;grid-template-columns:1fr 210px;gap:1.5rem;padding:1.6rem;border-radius:14px;background:var(--surface);border:1px solid var(--line);position:relative;overflow:hidden;margin-bottom:2rem}
 .featured::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
-.featured .kicker{color:var(--accent);margin-bottom:.5rem}
 .featured h3{font-family:var(--serif);font-weight:500;font-size:1.35rem;line-height:1.3;margin-bottom:.6rem}
 .featured h3 a{text-decoration:none}
 .featured h3 a:hover{text-decoration:underline;text-decoration-color:var(--accent)}
@@ -220,6 +240,8 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
   .featured{grid-template-columns:1fr}
   .featured svg{max-width:200px}
   .facts{grid-template-columns:1fr}
+  .pp{grid-template-columns:1fr}
+  .pp .shot{border-right:none;border-bottom:1px solid var(--line);padding:1.1rem}
   .fact{border-right:none;border-bottom:1px solid var(--line)}
   .fact:last-child{border-bottom:none}
   .menu-btn{display:grid}
@@ -234,9 +256,11 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
   .teach{grid-template-columns:1fr}
   .sk{grid-template-columns:1fr;gap:.2rem}
   .news li{grid-template-columns:1fr;gap:.1rem}
-  .r-item{grid-template-columns:1fr}
-  .r-glyph{width:48px;height:48px}
-  .r-glyph svg{width:28px;height:28px}
+  .threads li{grid-template-columns:40px 1fr;gap:.8rem;padding:1rem 1.2rem}
+  .th-glyph{width:40px;height:40px}
+  .th-glyph svg{width:24px;height:24px}
+  .proj-head{padding:1.3rem 1.2rem 1.1rem}
+  .proj-foot,.pp-body{padding-left:1.2rem;padding-right:1.2rem}
   .avatar{width:64px;height:64px}
 }
 @media print{.nav,.toast{display:none}.rv{opacity:1;transform:none}.hero::before{display:none}}
@@ -250,7 +274,7 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
     <ul class="nav-links" id="navlinks">
       <li><a href="#about">About</a></li>
       <li><a href="#news">News</a></li>
-      <li><a href="#research">Research</a></li>
+      <li><a href="#projects">Projects</a></li>
       <li><a href="#publications">Publications</a></li>
       <li><a href="#experience">Experience</a></li>
       <li><a href="#teaching">Teaching</a></li>
@@ -279,8 +303,8 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
         <div class="status mono"><i></i>Jönköping, Sweden</div>
       </div>
     </div>
-    <h1 class="headline rv">Turning the tacit <span class="nowrap">know-how</span> behind <em>sheet metal tooling</em> into reusable, <span class="nowrap">data-driven</span> design knowledge.</h1>
-    <p class="lede rv">I study how forming tools are designed in industry, and build case-based reasoning and machine-learning support that helps tool designers find, judge and reuse what has worked before.</p>
+    <h1 class="headline rv">Turning engineers’ <em class="nowrap">tacit know-how</em> into reusable, <span class="nowrap">data-driven</span> design knowledge.</h1>
+    <p class="lede rv">I research how engineering design knowledge can be captured and reused, and build case-based reasoning and machine-learning tools that help engineers find, judge and reuse what has worked before.</p>
     <div class="links rv">
       <a class="chip primary" href="mailto:aju.menon00@gmail.com">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email</a>
@@ -299,13 +323,12 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
   <div class="sec">
     <div class="rail"><div class="rail-in"><div class="num">01</div><h2>About</h2></div></div>
     <div class="body rv">
-      <p>I'm a PhD researcher in <strong>Product Development at Jönköping University</strong>, working in the Leaner Tools project together with Swedish manufacturers including Thule, Östrand &amp; Hansen, MP Bolagen and TDi.</p>
-      <p>Designing a progressive or forming tool still leans heavily on the experience of a few senior engineers. My research asks how that experience, and the data sitting in old CAD models, strip layouts and maintenance records, can be captured and reused. My <strong>licentiate thesis</strong> combined industrial studies with a <strong>case-based reasoning (CBR) framework</strong> that uses machine learning to retrieve similar past tools and estimate how difficult a new part will be to make.</p>
-      <p>In the PhD phase I'm extending that framework in two directions. Upstream, I'm working on recognising manufacturing features directly from neutral CAD formats such as STEP. Downstream, I'm looking at adapting tool design decisions such as station sequence.</p>
-      <p>Before Jönköping I designed wave energy hardware at <strong>Politecnico di Torino</strong> and <strong>KTH</strong>. I also teach CAD, SolidWorks API automation and applied AI for product development.</p>
+      <p>I'm a PhD researcher in <strong>Product Development at Jönköping University</strong>. My research is about <strong>design knowledge reuse</strong>: how the experience of senior engineers, and the data sitting in old CAD models, drawings and production records, can be captured and turned into support for new design decisions.</p>
+      <p>I combine industrial studies with <strong>case-based reasoning (CBR)</strong> and <strong>machine learning</strong>. My current research project, <a href="#projects">Leaner Tools</a>, applies this to sheet metal forming tooling together with Swedish manufacturers. For my licentiate thesis I built a CBR framework that retrieves similar past tools and estimates how difficult a new part will be to make.</p>
+      <p>Before Jönköping I designed wave energy hardware at <strong>Politecnico di Torino</strong> and <strong>KTH</strong>. I teach CAD, SolidWorks API automation and applied AI for product development, and I build small tools of my own, such as a <a href="#projects">resume editor</a>.</p>
       <div class="facts">
-        <div class="fact"><div class="k">Focus</div><div class="v">Sheet metal forming tooling · design knowledge reuse</div></div>
-        <div class="fact"><div class="k">Methods</div><div class="v">CBR · ML (RF, XGBoost) · action research</div></div>
+        <div class="fact"><div class="k">Focus</div><div class="v">Design knowledge reuse · decision support for engineering design</div></div>
+        <div class="fact"><div class="k">Methods</div><div class="v">Case-based reasoning · machine learning · action research</div></div>
         <div class="fact"><div class="k">Languages</div><div class="v">English <span>· fluent</span><br>Malayalam <span>· native</span><br>Swedish <span>· learning</span></div></div>
       </div>
       <div class="tags">
@@ -331,41 +354,62 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
   </div>
 </section>
 
-<!-- RESEARCH -->
-<section id="research">
+<!-- PROJECTS -->
+<section id="projects">
   <div class="sec">
-    <div class="rail"><div class="rail-in"><div class="num">03</div><h2>Research</h2><p>Three linked threads, from industry practice to decision support.</p></div></div>
+    <div class="rail"><div class="rail-in"><div class="num">03</div><h2>Projects</h2><p>Research and personal work.</p></div></div>
     <div class="body">
-      <div class="research">
-        <article class="r-item rv">
-          <div class="r-glyph" aria-hidden="true">
-            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="13"/><path d="M20 7v4M33 20h-4M20 33v-4M7 20h4"/><circle cx="20" cy="20" r="3.5" fill="currentColor" stroke="none"/></svg>
+      <h3 class="sub">Research project</h3>
+      <article class="proj rv">
+        <div class="proj-head">
+          <div class="kicker mono">Jönköping University · 2023 — present</div>
+          <h3>Leaner Tools: knowledge reuse in sheet metal forming tooling</h3>
+          <p>Forming tools are still designed largely from the experience of a few senior engineers. Together with Swedish manufacturers, I study how that experience, and the data held in past tools, can be captured and reused, and build decision support around it. The project is the basis of my licentiate and PhD research.</p>
+          <div class="partners mono">Partners · Thule · Östrand &amp; Hansen · MP Bolagen · TDi</div>
+        </div>
+        <ol class="threads">
+          <li><span class="th-glyph" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="13"/><path d="M20 7v4M33 20h-4M20 33v-4M7 20h4"/><circle cx="20" cy="20" r="3.5" fill="currentColor" stroke="none"/></svg></span><div>
+            <div class="th-top"><h4>Case-based reasoning framework</h4><span class="badge">Licentiate</span></div>
+            <p>Retrieves similar past tools, predicts how difficult a new part will be with a trained classifier, and brings in maintenance data from production.</p>
+          </div></li>
+          <li><span class="th-glyph" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 25 L18 32 L34 24 L21 17 Z"/><path d="M21 17 V5 L34 12 V24"/><ellipse cx="17" cy="24.6" rx="3" ry="1.6"/><ellipse cx="27.5" cy="13.4" rx="1.6" ry="2.8" transform="rotate(-28 27.5 13.4)"/></svg></span><div>
+            <div class="th-top"><h4>Features from neutral CAD</h4><span class="badge now">Now</span></div>
+            <p>Recognising sheet metal features and their tolerances directly from STEP files, with or without PMI, so retrieval works on the data companies actually receive.</p>
+          </div></li>
+          <li><span class="th-glyph" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="15" width="30" height="10" rx="1.5"/><path d="M11 15v10M17 15v10M23 15v10M29 15v10"/><path d="M8 10h24" opacity=".55"/><path d="m28 7 4 3-4 3"/></svg></span><div>
+            <div class="th-top"><h4>Adapting the tool design</h4><span class="badge now">Now</span></div>
+            <p>Using retrieved cases to inform strip layout, station order and other tooling decisions, and studying how engineers use that information.</p>
+          </div></li>
+        </ol>
+        <div class="proj-foot">
+          <a class="act" href="https://doi.org/10.3390/met16091043" target="_blank" rel="noopener">Metals 2026 paper ↗</a>
+          <a class="act" href="https://doi.org/10.6084/m9.figshare.32578311" target="_blank" rel="noopener">Framework on figshare ↗</a>
+          <a class="act" href="https://hj.diva-portal.org/smash/record.jsf?pid=diva2%3A2090277" target="_blank" rel="noopener">Licentiate thesis ↗</a>
+        </div>
+      </article>
+
+      <h3 class="sub">Personal project</h3>
+      <article class="proj pp rv">
+        <a class="shot" href="resume-editor/" aria-label="Open the Resume Editor">
+          <div class="win">
+            <div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span>ajumenon.com/resume-editor</span></div>
+            <img src="assets/resume-editor.jpg" alt="Resume Editor: style picker on the left, live A4 resume preview on the right" width="1200" height="750" loading="lazy">
           </div>
-          <div>
-            <div class="r-top"><h3>Case-based reasoning for tooling design</h3><span class="badge">Licentiate</span></div>
-            <p>A CBR framework that retrieves similar past tools and brings in what is known about them: how hard the part was to make, and how the tool performed in production. It combines a difficulty classifier, a similarity measure derived from the trained model, and maintenance data.</p>
-            <div class="meta mono"><a href="https://doi.org/10.6084/m9.figshare.32578311" target="_blank" rel="noopener">Framework on figshare ↗</a></div>
+        </a>
+        <div class="pp-body">
+          <div class="kicker mono">Web app · free · no sign-up</div>
+          <h3>Resume Editor</h3>
+          <p>A resume and cover-letter builder that runs entirely in the browser. Choose from seven layouts, set colours and fonts, fit the document to one or two pages, and save it as a PDF. Nothing is uploaded: your work stays in the browser, or in a file you keep.</p>
+          <div class="tags">
+            <span class="tag">Resume + cover letter</span><span class="tag">7 layouts</span><span class="tag">Fit to page</span><span class="tag">PDF export</span><span class="tag">Works offline</span>
           </div>
-        </article>
-        <article class="r-item rv">
-          <div class="r-glyph" aria-hidden="true">
-            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 25 L18 32 L34 24 L21 17 Z"/><path d="M21 17 V5 L34 12 V24"/><ellipse cx="17" cy="24.6" rx="3" ry="1.6"/><ellipse cx="27.5" cy="13.4" rx="1.6" ry="2.8" transform="rotate(-28 27.5 13.4)"/><path d="M3 34h6M3 34v-6" stroke-width="1.2" opacity=".55"/></svg>
+          <div class="pp-acts">
+            <a class="chip primary" href="resume-editor/">Open the editor <span aria-hidden="true">→</span></a>
+            <a class="chip" href="https://github.com/ajus00/ajumenon.github.io/tree/main/resume-editor" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>Source</a>
           </div>
-          <div>
-            <div class="r-top"><h3>Upstream: features from neutral CAD</h3><span class="badge now">Now</span></div>
-            <p>Incoming parts usually arrive as STEP files, with or without PMI, not as native feature trees. I'm developing ways to recognise sheet metal features, including process-driven ones, and their tolerances directly from these formats, so retrieval works on the data companies actually receive.</p>
-          </div>
-        </article>
-        <article class="r-item rv">
-          <div class="r-glyph" aria-hidden="true">
-            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="15" width="30" height="10" rx="1.5"/><path d="M11 15v10M17 15v10M23 15v10M29 15v10"/><path d="M8 10h24" opacity=".55"/><path d="m28 7 4 3-4 3"/></svg>
-          </div>
-          <div>
-            <div class="r-top"><h3>Downstream: adapting the tool design</h3><span class="badge now">Now</span></div>
-            <p>Retrieval is only useful if it changes decisions. This thread looks at how retrieved cases inform tooling design steps such as strip layout and station order, and how engineers actually use that information.</p>
-          </div>
-        </article>
-      </div>
+        </div>
+      </article>
     </div>
   </div>
 </section>
