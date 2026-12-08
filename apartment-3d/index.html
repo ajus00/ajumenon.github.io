@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>2 rok for two — walkable 3D apartment</title>
+<meta name="description" content="A measured 3D model of a 66.6 m² two-room apartment, furnished for two people with affordable IKEA and JYSK furniture.">
+<meta name="theme-color" content="#eef0ec">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231f5f5b%27/%3E%3Cpath d=%27M7 25V13l9-6 9 6v12h-6v-7h-6v7z%27 fill=%27white%27/%3E%3C/svg%3E">
+<style>
+  :root { --ink: #1f2a2c; --muted: #5b6466; --line: #dfe2dd; --bg: #ffffff; --accent: #1f5f5b; --warm: #e0703c; --r: 16px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #eef0ec; color: var(--ink);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: var(--accent); }
+
+  header { position: fixed; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
+    display: flex; align-items: center; gap: 10px; pointer-events: none; }
+  header > * { pointer-events: auto; }
+  .title { background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-radius: 14px; padding: 8px 12px; min-width: 0; flex: 1 1 auto;
+    box-shadow: 0 1px 8px rgba(0,0,0,.06); }
+  .title b { display: block; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg { display: flex; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-radius: 14px; padding: 4px; gap: 2px; flex: 0 0 auto;
+    box-shadow: 0 1px 8px rgba(0,0,0,.06); }
+  .seg button { border: 0; background: transparent; padding: 0 14px; height: 40px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #fff; }
+
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(env(safe-area-inset-bottom) + 12px);
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .dock > * { pointer-events: auto; }
+  .rooms { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .rooms::-webkit-scrollbar { display: none; }
+  .rooms button { flex: 0 0 auto; border: 0; height: 44px; padding: 0 14px; border-radius: 22px; background: rgba(255,255,255,.92);
+    font-size: 14px; font-weight: 500; box-shadow: 0 1px 6px rgba(0,0,0,.07); }
+  .rooms button.on { background: var(--ink); color: #fff; }
+  .actions { display: flex; gap: 8px; }
+  .actions button { flex: 1 1 0; height: 48px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+  .actions button.light { background: rgba(255,255,255,.95); color: var(--ink); box-shadow: 0 1px 6px rgba(0,0,0,.07); }
+  .actions small { font-weight: 500; opacity: .8; }
+
+  #hint { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 74px); transform: translate(-50%, -6px); max-width: min(92vw, 460px);
+    background: rgba(31,42,44,.88); color: #fff; font-size: 13px; line-height: 1.4; padding: 8px 14px; border-radius: 12px; text-align: center;
+    opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; }
+  #hint.show { opacity: 1; transform: translate(-50%, 0); }
+
+  #joy { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8);
+    background: rgba(31,42,44,.18); display: none; pointer-events: none; }
+  #joy.show { display: block; }
+  #joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.92); }
+
+  /* cards & sheets */
+  #card, .sheet { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); width: min(560px, calc(100vw - 24px));
+    transform: translate(-50%, calc(100% + 40px)); transition: transform .28s ease, visibility 0s linear .28s; visibility: hidden; background: var(--bg); border-radius: var(--r);
+    box-shadow: 0 10px 40px rgba(0,0,0,.18); z-index: 5; }
+  #card.show, .sheet.show { transform: translate(-50%, 0); visibility: visible; transition: transform .28s ease, visibility 0s; }
+  #card { padding: 16px 16px 14px; bottom: calc(env(safe-area-inset-bottom) + 132px); }
+  #card .store { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--warm); text-transform: uppercase; }
+  #card h3 { margin: 4px 36px 4px 0; font-size: 18px; line-height: 1.3; }
+  #card .detail, #card .who { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+  #card .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  #card .price { font-size: 20px; font-weight: 700; }
+  #card .size { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  #card a { display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 12px; background: var(--accent); color: #fff;
+    text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .x, .close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: transparent; border-radius: 12px; font-size: 22px; color: var(--muted); }
+
+  .sheet { max-height: min(78vh, 760px); display: flex; flex-direction: column; overflow: hidden; }
+  .sheet header { position: static; padding: 16px 56px 10px 16px; display: block; pointer-events: auto; border-bottom: 1px solid var(--line); }
+  .sheet header h2 { margin: 0; font-size: 18px; }
+  .sheet header p { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .sheet .body { overflow-y: auto; padding: 4px 16px 16px; -webkit-overflow-scrolling: touch; }
+  #listBody h4 { display: flex; justify-content: space-between; gap: 12px; margin: 16px 0 6px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: .04em; color: var(--accent); }
+  #listBody h4 .sub { text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  #listBody ul { list-style: none; margin: 0; padding: 0; }
+  #listBody li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  #listBody li[data-idx] { cursor: pointer; }
+  #listBody li b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; }
+  #listBody li small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+  #listBody .pr { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  #listBody .pr a { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; text-decoration: none; border-radius: 10px; }
+  .totalbar { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px; border-top: 1px solid var(--line); background: #f7f8f6; }
+  .totalbar b { font-size: 20px; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 14px 0 0; }
+  #plan img { width: 100%; height: auto; display: block; margin-top: 10px; border-radius: 10px; border: 1px solid var(--line); }
+
+  body.walking .title span { display: none; }
+  @media (min-width: 900px) {
+    .dock { flex-direction: row; align-items: center; justify-content: space-between; }
+    .actions { flex: 0 0 440px; }
+    #card { bottom: calc(env(safe-area-inset-bottom) + 80px); }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="3D model of the apartment" tabindex="0"></canvas>
+
+<header>
+  <div class="title"><b>2 rok · 66.6 m² — furnished for two</b><span>One sleeps in the bedroom, one in a curtained nook in the living room</span></div>
+  <div class="seg" role="group" aria-label="View">
+    <button data-mode="overview" class="on">Overview</button>
+    <button data-mode="walk">Walk</button>
+  </div>
+</header>
+
+<div id="hint" role="status" aria-live="polite"></div>
+<div id="joy" aria-hidden="true"><i></i></div>
+
+<div class="dock">
+  <nav class="rooms" aria-label="Go to room">
+    <button data-room="hall">Hall</button>
+    <button data-room="living">Living room</button>
+    <button data-room="kitchen">Kitchen</button>
+    <button data-room="bedroom">Bedroom</button>
+    <button data-room="wc">Bathroom</button>
+    <button data-room="klk">Closet</button>
+  </nav>
+  <div class="actions">
+    <button data-open="list">Shopping list <small id="totalBtn"></small></button>
+    <button class="light" data-open="plan">Floor plan</button>
+  </div>
+</div>
+
+<section id="card" aria-live="polite">
+  <button class="x" aria-label="Close">×</button>
+  <div class="store"></div>
+  <h3></h3>
+  <p class="detail"></p>
+  <p class="who"></p>
+  <div class="row">
+    <div><div class="price"></div><div class="size"></div></div>
+    <a target="_blank" rel="noopener"></a>
+  </div>
+</section>
+
+<section class="sheet" id="list" aria-label="Shopping list">
+  <header>
+    <h2>Shopping list</h2>
+    <p>Tap an item to find it in the model. Prices from ikea.com/se and jysk.se, checked 8 Dec 2026; they change, so check before buying.</p>
+  </header>
+  <button class="close" aria-label="Close">×</button>
+  <div class="body">
+    <div id="listBody"></div>
+    <p class="note">The JYSK GAULA bed is shown at its sale price (13 500 kr, normally 33 999 kr); its 8 legs are sold separately and not in the total.
+      Not included: bedding, lamps, rugs, plants and the TV shown for scale. Kitchen and bathroom fittings come with the flat.</p>
+  </div>
+  <div class="totalbar"><span>Total</span><b id="total"></b></div>
+</section>
+
+<section class="sheet" id="plan" aria-label="Floor plan">
+  <header>
+    <h2>Measured floor plan</h2>
+    <p>Traced from the landlord's sketch using its 5 m scale bar (44.7 px = 1 m). Inside dimensions in metres, about ±5 cm. Ceiling height is not on the plan; the model assumes 2.5 m.</p>
+  </header>
+  <button class="close" aria-label="Close">×</button>
+  <div class="body"><img src="plan.svg" alt="Dimensioned floor plan of the apartment" loading="lazy"></div>
+</section>
+
+<script type="module" src="app.min.js"></script>
+</body>
+</html>
