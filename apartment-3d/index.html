@@ -48,6 +48,11 @@
     opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; }
   #hint.show { opacity: 1; transform: translate(-50%, 0); }
 
+  #no3d { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); background: #fff; border-radius: 16px;
+    padding: 18px 20px; box-shadow: 0 6px 30px rgba(0,0,0,.1); text-align: center; line-height: 1.45; }
+  #no3d[hidden] { display: none; }
+  #no3d b { display: block; font-size: 16px; margin-bottom: 6px; }
+  #no3d small { display: block; font-size: 14px; color: var(--muted); }
   #joy { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8);
     background: rgba(31,42,44,.18); display: none; pointer-events: none; }
   #joy.show { display: block; }
@@ -108,6 +113,7 @@
   </div>
 </header>
 
+<div id="no3d" hidden><b>3D view isn't available in this browser</b><small>WebGL is turned off or unsupported here. Try Safari or Chrome on your phone. The shopping list and floor plan below still work.</small></div>
 <div id="hint" role="status" aria-live="polite"></div>
 <div id="joy" aria-hidden="true"><i></i></div>
 
