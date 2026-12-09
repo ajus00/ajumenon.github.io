@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sheet metal feature recognition from STEP files · Aju Sukumaran Menon</title>
-<meta name="description" content="A rule-based recognizer that finds walls, bends, hems, holes, slots and cutouts in STEP files and computes the flat blank. Runs in the browser with OpenCASCADE compiled to WebAssembly. Includes a BSc seminar and hands-on lab.">
+<meta name="description" content="Finds walls, bends, hems, holes, cutouts and drawn regions in STEP files of press-brake, stamped and deep-drawn parts, and estimates the flat blank. Runs in the browser with OpenCASCADE compiled to WebAssembly. Includes a BSc seminar and hands-on lab.">
 <meta property="og:title" content="Sheet metal feature recognition from STEP files">
-<meta property="og:description" content="Drop a STEP file, get its bends, holes, cutouts and flat blank. Runs entirely in your browser.">
+<meta property="og:description" content="Drop a STEP file, get its bends, holes, cutouts, drawn regions and flat blank. Press-brake and stamped parts. Runs entirely in your browser.">
 <meta property="og:image" content="https://ajumenon.com/assets/sheetmetal-fr.jpg">
 <meta property="og:url" content="https://ajumenon.com/feature-recognition/">
 <meta name="theme-color" content="#f6f5f1">
@@ -81,7 +81,7 @@ figcaption,.cap{font-size:.85rem;color:var(--ink-3);margin-top:.6rem}
 .stats b{display:block;font-family:var(--serif);font-weight:400;font-size:1.9rem;line-height:1.1}
 .stats span{font-size:.82rem;color:var(--ink-3)}
 
-section{padding-top:3.2rem}
+section{padding-top:3.2rem;scroll-margin-top:40px}
 .num{font-family:var(--mono);font-size:.75rem;color:var(--accent);letter-spacing:.06em}
 h2{font-family:var(--serif);font-weight:400;font-size:1.85rem;line-height:1.2;letter-spacing:-.01em;margin:.25rem 0 1rem}
 h3{font-size:1.02rem;font-weight:600;margin:1.6rem 0 .4rem}
@@ -150,6 +150,7 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
     <ul class="nav-links">
       <li><a href="#idea">Idea</a></li>
       <li><a href="#pipeline">How it works</a></li>
+      <li><a href="#formed">Drawn parts</a></li>
       <li><a href="#validation">Validation</a></li>
       <li><a href="#seminar">Seminar</a></li>
       <li><a href="#run">Run it</a></li>
@@ -165,7 +166,7 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
   <div class="hero-in">
     <div class="kicker mono">Personal project · Web app · Python · Teaching material</div>
     <h1>Sheet metal feature recognition <em>from STEP files</em></h1>
-    <p class="lead">Drop a STEP file and get the part back as a sheet metal engineer would describe it: thickness, walls, bends and hems, holes, slots and cutouts, plus bend allowance and the flat blank. Everything runs in your browser. The file is never uploaded.</p>
+    <p class="lead">Drop a STEP file and get the part back as a sheet metal engineer would describe it: thickness, walls, bends and hems, holes, slots and cutouts, drawn regions, plus bend allowance and the flat blank. It works on press-brake parts and on stamped or deep-drawn parts with free-form surfaces. Everything runs in your browser. The file is never uploaded.</p>
     <div class="acts">
       <a class="chip primary" href="/sheetmetal-fr/">Open the web app <span aria-hidden="true">→</span></a>
       <a class="chip" href="/sheetmetal-fr/seminar/">Seminar slides</a>
@@ -183,9 +184,9 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
   <p class="cap">The U-channel sample: 2 bends, 3 walls, a slot, a rectangular cutout and 2 holes, with a flat blank of 151.5 × 100 mm. Click the picture to open it live.</p>
 
   <div class="stats">
-    <div><b>9</b><span>steps from STEP file to feature list</span></div>
-    <div><b>~0.2 s</b><span>per sample part, in the browser</span></div>
-    <div><b>2</b><span>implementations that must agree: Python and JavaScript</span></div>
+    <div><b>2</b><span>analyses: rules for press-brake parts, a general one for drawn parts</span></div>
+    <div><b>&lt; 1 s</b><span>per sample part, in the browser</span></div>
+    <div><b>21</b><span>tests, plus a check that Python and the browser agree</span></div>
     <div><b>0</b><span>bytes uploaded: the part stays on your computer</span></div>
   </div>
 
@@ -194,6 +195,7 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
     <h2>A STEP file has geometry, not design intent</h2>
     <p>When a supplier receives a part as a STEP file, it is a list of surfaces, edges and points. Nowhere in the file does it say <em>bend</em>, <em>hole</em> or <em>thickness</em>. Yet that is exactly what manufacturing needs: the thickness picks the material and machine, the bends set up the press brake, the holes and cutouts become the laser program, and the flat blank drives nesting and cost.</p>
     <p><strong>Feature recognition</strong> rebuilds that intent from geometry alone. It sits behind instant quoting tools, design-for-manufacturing checks, CAM and process planning. This project does it with explicit, readable rules, so every result can be explained.</p>
+    <p>It runs two analyses. Rules on planes and cylinders handle press-brake parts quickly and exactly. When those rules cannot explain a part, as with a stamped bracket or a deep-drawn cup made of B-spline surfaces, a general analysis takes over that does not depend on how the surfaces are stored.</p>
   </section>
 
   <section id="idea">
@@ -220,13 +222,13 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
 
   <section id="pipeline">
     <div class="num">03 · HOW IT WORKS</div>
-    <h2>Nine steps, each one a small rule</h2>
+    <h2>Press-brake parts: nine steps, each one a small rule</h2>
     <p>The steps run in order. Each one labels some faces, and later steps work mostly on the faces nobody has claimed yet. Numbered circles in orange are the recognition rules; the others are geometry and bookkeeping.</p>
     <ol class="steps">
       <li><b>Read and index.</b> OpenCASCADE reads the STEP file into a solid, converts units to millimetres, and numbers every face and edge.</li>
       <li><b>Characterise faces.</b> Each face becomes a row of numbers: surface type, area, outward normal or axis, radius, and whether it is concave or convex. Convexity is a single dot product between the face normal and the direction away from the axis.</li>
       <li class="rule"><b>Thickness by voting.</b> Every plane looks for the nearest opposite, overlapping plane behind it, and votes for that distance with its area. The sheet faces win by a wide margin over the thin edge strips, so t is the heaviest vote.</li>
-      <li class="rule"><b>Walls.</b> Plane pairs exactly t apart are grouped into walls (union-find handles faces split by slots). The largest wall is the base. If walls and bends cover less than 70&nbsp;% of the surface, the part is rejected as not sheet metal.</li>
+      <li class="rule"><b>Walls.</b> Plane pairs exactly t apart are grouped into walls (union-find handles faces split by slots). The largest wall is the base. If walls and bends cover less than 70&nbsp;% of the surface, the rules cannot explain the part, and the general analysis below takes over.</li>
       <li class="rule"><b>Bends.</b> Concave and convex cylinders on the same axis whose radii differ by t become bends. How far they wrap decides the type: bend, hem (≥ 170°) or extruded hole (360°).</li>
       <li class="rule"><b>Cutouts.</b> Every inner loop of a wall face is an opening. The faces around it are flood-filled, so a countersink's cone and cylinder become one feature, then classified as a hole, slot, rectangle, polygon or irregular cutout.</li>
       <li class="rule"><b>Contour.</b> Leftover cylinders sit on the outline: concave ones are notches, convex ones are corner rounds, cones are chamfers.</li>
@@ -249,8 +251,29 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
     </ul>
   </section>
 
+  <section id="formed">
+    <div class="num">04 · STAMPED AND DRAWN PARTS</div>
+    <h2>When the surfaces are free-form: a general analysis</h2>
+    <p>The rules above assume flat walls and cylindrical bends. Real stamped and deep-drawn parts are made of B-spline and toroidal surfaces, and many CAD exports write even plain planes and cylinders as B-splines. On such a part the rules find only fragments. The first version of this tool failed on a real stamped bracket for exactly that reason.</p>
+    <p>The general analysis works on the triangulated surface and never asks what type a surface is. It asks how the sheet is shaped:</p>
+    <ol class="steps">
+      <li class="rule"><b>Skins and thickness.</b> From each face, rays are cast into the material. Faces whose rays leave it at the same depth are the two skins of the sheet, and that depth is t.</li>
+      <li><b>Two sides.</b> Neighbouring skins lie on the same side; a ray crosses to the other side. A 2-colouring splits the skins into side A and side B.</li>
+      <li class="rule"><b>Curvature from the Gauss map.</b> The surface normals of each face are compared. All equal means flat. All lying in one plane means bent in one direction only, which is a developable bend. Spread over an area means the sheet was stretched or drawn.</li>
+      <li class="rule"><b>Regions.</b> Neighbouring faces of one kind merge: flat faces into walls, single-curved faces into bends (axis, radius and angle from a circle fit), double-curved faces into drawn regions with their area, depth and minimum radius.</li>
+      <li class="rule"><b>Holes.</b> The boundary of side A splits into closed loops. The longest is the outer contour, and every other loop is a hole: round if a circle fits, otherwise a cutout with length and width.</li>
+      <li><b>Blank.</b> A drawn region cannot be unfolded, so there is no exact flat pattern. The tool says so and estimates the blank area as volume divided by t.</li>
+    </ol>
+    <figure class="shot" style="margin-top:1.4rem">
+      <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>ajumenon.com/sheetmetal-fr/?sample=drawn_cup</span></div>
+      <a href="/sheetmetal-fr/?sample=drawn_cup"><img src="img/drawn_cup.webp" width="1000" height="718" loading="lazy" alt="A deep-drawn cup with a square flange, its drawn region coloured purple, recognised by the general analysis"></a>
+    </figure>
+    <p class="cap">The drawn-cup sample, stored entirely as B-spline surfaces: t = 1 mm, one drawn region 23 mm deep, the flange and five holes. Click to open it live.</p>
+    <p>As a check, the general analysis is also run on the press-brake samples and must find the same bends and holes as the rules. It also recognises the L-bracket after it has been converted to B-spline surfaces, which the rules cannot.</p>
+  </section>
+
   <section id="maths">
-    <div class="num">04 · BEND MATHS</div>
+    <div class="num">05 · BEND MATHS</div>
     <h2>From a bent part to a flat blank</h2>
     <p>The neutral axis keeps its length when the sheet bends. It sits at R<sub>i</sub> + K·t from the inside, where the K-factor (typically 0.3 to 0.5) depends on material and tooling.</p>
     <div class="math">
@@ -263,14 +286,14 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
   </section>
 
   <section id="architecture">
-    <div class="num">05 · TWO IMPLEMENTATIONS</div>
+    <div class="num">06 · TWO IMPLEMENTATIONS</div>
     <h2>A Python reference, and the same rules in a browser</h2>
     <div class="two">
       <div class="card">
         <h3>Python package <code>smfr</code></h3>
         <ul>
           <li>OpenCASCADE through <code>cadquery-ocp</code>, pip-installable</li>
-          <li>About 900 lines of rules on top of the geometry kernel</li>
+          <li>Rules for press-brake parts, plus the general analysis for formed parts</li>
           <li>Command line for batch runs, JSON output, colour-coded plots</li>
           <li>The reference that the tests check</li>
         </ul>
@@ -288,16 +311,16 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
     <div class="arch" aria-label="Data flow in the web app">
       <div class="box"><b>STEP file</b>dropped on the page, never uploaded</div><div class="arr">→</div>
       <div class="box"><b>OpenCASCADE</b>WebAssembly, in a Web Worker</div><div class="arr">→</div>
-      <div class="box"><b>Recognizer</b>the nine steps, in JavaScript</div><div class="arr">→</div>
+      <div class="box"><b>Recognizer</b>the rules, or the general analysis, in JavaScript</div><div class="arr">→</div>
       <div class="box"><b>three.js viewer</b>and the feature list</div>
     </div>
     <p>Because there is no server, the site is just static files on GitHub Pages, and a confidential design never leaves the user's computer. The price is a one-time download of the 23 MB geometry kernel on first visit. To keep the two versions honest, GitHub Actions runs the Python tests on every push and then checks that the browser recognizer returns the same results on every sample part.</p>
   </section>
 
   <section id="validation">
-    <div class="num">06 · VALIDATION</div>
+    <div class="num">07 · VALIDATION</div>
     <h2>Test parts with known answers</h2>
-    <p>Each sample part is built in code from known dimensions, so the right answer is known exactly. 14 pytest tests check counts, dimensions, flat lengths, the rejection of a solid block, a STEP write-and-read round trip and a rotated copy.</p>
+    <p>Each sample part is built in code from known dimensions, so the right answer is known exactly. 21 pytest tests check counts, dimensions, flat lengths, the rejection of a solid block, a STEP write-and-read round trip, a rotated copy, and that both analyses agree on the press-brake parts. The general analysis has also been tried on one real stamped bracket, a SolidWorks export with 196 faces and B-spline skins, which is not published.</p>
     <div class="tbl"><table>
       <thead><tr><th>Part</th><th>What it exercises</th><th>Try it</th></tr></thead>
       <tbody>
@@ -307,6 +330,7 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
         <tr><td>Z-bracket</td><td>Up and down bends, offset, radius notch</td><td><a href="/sheetmetal-fr/?sample=z_bracket">open</a></td></tr>
         <tr><td>Hemmed bracket</td><td>A 45° bend followed by a 180° hem</td><td><a href="/sheetmetal-fr/?sample=hemmed_bracket">open</a></td></tr>
         <tr><td>Mixed features</td><td>Sharp bend, extruded hole, rounded rectangle, triangle</td><td><a href="/sheetmetal-fr/?sample=mixed_features">open</a></td></tr>
+        <tr><td>Drawn cup</td><td>A deep-drawn cup with a square flange, exported as B-spline surfaces</td><td><a href="/sheetmetal-fr/?sample=drawn_cup">open</a></td></tr>
         <tr><td>Block</td><td>A 50 × 30 × 20 block that must be rejected</td><td><a href="/sheetmetal-fr/?sample=block">open</a></td></tr>
       </tbody>
     </table></div>
@@ -317,7 +341,7 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
   </section>
 
   <section id="seminar">
-    <div class="num">07 · THE SEMINAR</div>
+    <div class="num">08 · THE SEMINAR</div>
     <h2>Teaching it: a 4½-hour seminar with a hands-on lab</h2>
     <p>The project doubles as teaching material for BSc mechanical engineering students. The seminar goes from sheet metal fundamentals and the inside of a STEP file to the full pipeline, then students build the core of the recognizer themselves in Python.</p>
     <div class="two">
@@ -352,7 +376,7 @@ footer .in{max-width:var(--w);margin:0 auto;padding:1.6rem 1.5rem 2.4rem;font-si
   </section>
 
   <section id="run">
-    <div class="num">08 · RUN IT YOURSELF</div>
+    <div class="num">09 · RUN IT YOURSELF</div>
     <h2>On your own computer, offline</h2>
     <pre><code><span class="c"># get the code</span>
 git clone https://github.com/ajus00/sheetmetal-fr.git
@@ -371,21 +395,21 @@ python lab/check.py</code></pre>
   </section>
 
   <section id="limits">
-    <div class="num">09 · LIMITATIONS</div>
+    <div class="num">10 · LIMITATIONS</div>
     <h2>What it does not do yet</h2>
     <ul class="plain">
-      <li>Tested so far on synthetic parts. Exports from SolidWorks, Inventor or Creo may need tolerances tuned.</li>
-      <li>Louvers, embosses, lances, dimples and beads are flagged as unclassified regions, not named.</li>
+      <li>Formed features are not named yet: louvers, embosses, lances, dimples and beads show up as drawn or unclassified regions.</li>
+      <li>For free-form parts, the general analysis reports walls, bends, drawn regions and holes, but not yet bend directions, offsets or a flat-blank length × width.</li>
+      <li>The blank area of a drawn part assumes constant thickness. Real drawing thins the sheet, so an exact blank needs forming simulation.</li>
       <li>Cutouts that cross a bend, and bend reliefs on the outer contour, show up as edge faces.</li>
-      <li>Bends must be cylindrical. The flat blank size is given for a single chain of parallel bends; otherwise the developed area is reported. A box with four flanges needs real unfolding.</li>
-      <li>The K-factor is a single constant, not taken from material and tooling tables. Check against your CAD system's flat pattern before production.</li>
+      <li>Validated on synthetic parts and one real stamped bracket. Exports from other CAD systems may need tolerances tuned. Check results against your CAD system before production.</li>
     </ul>
     <h3>Where this goes next</h3>
-    <p>Rules for formed features, true unfolding and bend sequencing are the natural extensions. Learning-based methods such as graph neural networks on the face adjacency graph (UV-Net, BRepNet) are the other direction. Rules stay useful next to them: exact, explainable and needing no training data.</p>
+    <p>Naming formed features (louvers, embosses, beads), bend directions on free-form parts, true unfolding and bend sequencing are the natural extensions. Learning-based methods such as graph neural networks on the face adjacency graph (UV-Net, BRepNet) are the other direction. Rules stay useful next to them: exact, explainable and needing no training data.</p>
   </section>
 
   <section id="credits">
-    <div class="num">10 · BUILT WITH</div>
+    <div class="num">11 · BUILT WITH</div>
     <h2>Tools and references</h2>
     <ul class="plain">
       <li><a href="https://dev.opencascade.org" target="_blank" rel="noopener">Open CASCADE Technology</a> (LGPL-2.1), in Python via <a href="https://github.com/CadQuery/OCP" target="_blank" rel="noopener">OCP</a> and in the browser via <a href="https://github.com/sgenoud/replicad" target="_blank" rel="noopener">replicad-opencascadejs</a></li>
