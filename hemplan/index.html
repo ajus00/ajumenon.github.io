@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Hemplan · plan your Swedish home in 3D</title>
+<meta name="description" content="Upload a floor plan, detect the walls, furnish it from IKEA, JYSK and other Swedish shops, check it against Swedish building rules and see the winter sun and your lamps in 3D.">
+<meta name="theme-color" content="#f6f5f1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f2a2c'/%3E%3Cpath d='M14 30L32 15l18 15v19H14z' fill='none' stroke='%23f6f5f1' stroke-width='4' stroke-linejoin='round'/%3E%3Ccircle cx='46' cy='18' r='6' fill='%23f5b82e'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f5f1;--ink:#1f2a2c;--mut:#5b6466;--line:#dedbd3;--card:#fff;--acc:#e0703c;--ok:#1f8a70;--warn:#c9781a;--sun:#f5b82e;--r:14px;--dock:64px;--hdr:52px;--safe:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:var(--acc)}
+header{position:fixed;top:0;left:0;right:0;height:var(--hdr);display:flex;align-items:center;gap:8px;padding:0 10px;background:rgba(246,245,241,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:30}
+.brand{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.brand svg{width:28px;height:28px;flex:none}
+.brand b{font-size:16px;letter-spacing:-.01em}
+.brand span{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.seg{display:flex;background:#e9e6df;border-radius:10px;padding:3px}
+.seg button{padding:6px 12px;border-radius:8px;font-weight:600;font-size:13px;color:var(--mut)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.hdr-r{display:flex;align-items:center;gap:4px}
+.ib{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:18px}
+.ib:hover{background:#ebe8e1}
+#floorSel{height:34px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 6px;max-width:110px}
+#langBtn{font-weight:700;font-size:12px;border:1px solid var(--line);border-radius:9px;height:30px;padding:0 8px}
+main{position:fixed;top:var(--hdr);left:0;right:0;bottom:0;display:flex}
+#planPane,#viewPane{position:relative;flex:1;min-width:0}
+body[data-view=plan] #viewPane,body[data-view="3d"] #planPane{display:none}
+body[data-view=split] #planPane{border-right:1px solid var(--line)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#tools{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:var(--r);padding:4px;box-shadow:0 2px 10px rgba(0,0,0,.06);z-index:5}
+#tools::-webkit-scrollbar{display:none}
+#tools button{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:54px;padding:5px 4px;border-radius:10px;color:var(--mut)}
+#tools button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tools button span{font-size:10.5px;white-space:nowrap}
+#tools button.on{background:var(--ink);color:#fff}
+#tools .sep{flex:none;width:1px;background:var(--line);margin:4px 2px}
+#draftBar{position:absolute;left:50%;transform:translateX(-50%);top:78px;display:flex;gap:6px;z-index:6;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 4px 14px rgba(0,0,0,.1)}
+#draftBar button{padding:7px 14px;border-radius:9px;font-weight:600}
+#draftDone{background:var(--acc);color:#fff}
+#wallT{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);padding-left:6px}
+#wallT input{width:58px;height:32px;border:1px solid var(--line);border-radius:8px;padding:0 6px}
+#startCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 32px));background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.08);z-index:4;text-align:center}
+#startCard h2{margin:0 0 6px;font-size:18px}
+#startCard p{margin:0 0 12px;color:var(--mut)}
+#startCard button{display:block;width:100%;padding:11px;border-radius:12px;margin-top:8px;font-weight:600;border:1px solid var(--line)}
+#startCard button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.seg3d{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:8px;align-items:center}
+.seg3d .seg{box-shadow:0 2px 10px rgba(0,0,0,.08);background:rgba(233,230,223,.95)}
+.above{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.92);border-radius:10px;padding:5px 9px;font-size:12px;color:var(--mut);white-space:nowrap}
+#joy{position:fixed;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.7);display:none;pointer-events:none;z-index:40}
+#joy.show{display:block}
+#joy i{position:absolute;left:30px;top:30px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.9)}
+#no3d{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut)}
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--safe));display:flex;gap:2px;background:rgba(31,42,44,.96);border-radius:18px;padding:5px;z-index:25;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:calc(100% - 16px)}
+#dock button{position:relative;color:#d7dcd9;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border-radius:13px;font-size:10.5px;min-width:58px}
+#dock button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#dock button.on{background:#fff;color:var(--ink)}
+#dock .badge{position:absolute;top:2px;right:8px;background:var(--warn);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-weight:700}
+#dockTotal{font-weight:700}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:78vh;background:var(--card);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.15);z-index:35;transform:translateY(105%);transition:transform .25s ease,visibility .25s;visibility:hidden;display:flex;flex-direction:column}
+.sheet.show{transform:none;visibility:visible}
+.sheet>header{position:static;height:auto;padding:14px 16px 8px;background:none;border:0;backdrop-filter:none;display:flex;justify-content:space-between;align-items:center}
+.sheet h2{margin:0;font-size:17px}
+.sheet .close{font-size:22px;width:34px;height:34px;border-radius:10px;background:#f0eee8}
+.sheet .body{overflow:auto;padding:0 16px calc(24px + var(--safe));-webkit-overflow-scrolling:touch}
+.sheet h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:18px 0 8px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;background:#fff;white-space:nowrap}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.wrap{flex-wrap:wrap}
+input[type=search],input[type=text],input[type=url],input[type=number],input[type=date],select,.in{border:1px solid var(--line);border-radius:10px;height:38px;padding:0 10px;background:#fff;width:100%;min-width:0}
+ul.items{list-style:none;margin:8px 0 0;padding:0}
+ul.items li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #efece6;align-items:center}
+ul.items .ci{min-width:0}
+ul.items b{display:block;font-weight:600}
+ul.items small{color:var(--mut);display:block}
+ul.items .cp{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:600}
+ul.items .cp a{text-decoration:none;font-size:16px}
+.add{width:34px;height:34px;border-radius:10px;background:var(--acc);color:#fff;font-size:20px;line-height:1}
+.muted{color:var(--mut)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f0ede7}
+.kv span{color:var(--mut)}
+.kv.low b{color:var(--warn)}
+.warnline{color:var(--warn);margin:6px 0}
+.locrow{display:flex;gap:6px}
+.locrow button{flex:none;padding:0 12px;border-radius:10px;background:var(--ink);color:#fff;font-weight:600}
+#locResults .res{display:block;width:100%;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px;background:#fff}
+.loc-now{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:6px 0 8px}
+.loc-now b{font-size:15px}
+#sunChart svg{width:100%;height:96px;border-radius:10px;display:block;margin-top:8px}
+.range{display:flex;align-items:center;gap:8px}
+.range input{flex:1}
+.range b{min-width:52px;text-align:right}
+#sunPlay{width:38px;height:38px;border-radius:10px;background:#f0eee8;flex:none}
+input[type=range]{accent-color:var(--acc);height:28px}
+input.kelvin{accent-color:#d9a441}
+#lampList li{gap:10px}
+#lampList li>div{flex:1;min-width:0}
+.go{width:30px;height:30px;border-radius:9px;background:#f0eee8;font-size:18px}
+#checkList li{display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;cursor:pointer}
+#checkList li i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff;margin-top:1px}
+#checkList li.ok i{background:var(--ok)}#checkList li.warn i{background:var(--warn)}#checkList li.info i{background:#6b7f99}
+#listBody h4{display:flex;justify-content:space-between;margin:14px 0 2px;font-size:14px}
+#listBody ul{list-style:none;margin:0;padding:0}
+#listBody li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #f0ede7}
+#listBody li b{font-weight:600;display:block}
+#listBody li small{color:var(--mut)}
+#listBody .pr{white-space:nowrap;font-weight:600;display:flex;gap:8px}
+#listBody .pr a{text-decoration:none}
+.total{display:flex;justify-content:space-between;font-size:16px;font-weight:700;padding:12px 0;border-top:2px solid var(--ink);margin-top:10px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{padding:9px 14px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:600}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.danger,.danger{color:#b23b2a}
+#floorList{list-style:none;padding:0;margin:0}
+#floorList li{display:flex;gap:8px;align-items:end;padding:6px 0}
+#floorList li>input{flex:1}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut);flex:1;min-width:0}
+.f.sm{flex:0 0 96px}
+.f input,.f select{color:var(--ink)}
+.switch{display:flex;align-items:center;gap:6px;font-size:13px}
+.switch input{width:20px;height:20px;accent-color:var(--acc)}
+#ownForm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fbfaf8}
+#ownForm .full{grid-column:1/-1}
+#ownForm .three{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#props{position:fixed;left:8px;right:8px;bottom:calc(84px + var(--safe));max-height:46vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:14px 14px 12px;z-index:24;display:none}
+#props.show{display:block}
+#props h3{margin:0 34px 2px 0;font-size:15px;line-height:1.3}
+#props .sub{margin:0 0 8px;color:var(--mut);font-size:12.5px}
+#props .x{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:10px;background:#f0eee8;font-size:20px}
+#props .row{display:flex;gap:8px;margin-top:8px;align-items:end;flex-wrap:wrap}
+#props .row .f{min-width:80px}
+#props .btns button{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13px}
+#props .rot button{padding:7px 8px}
+#props .rot input{width:64px;height:34px;border:1px solid var(--line);border-radius:10px;padding:0 6px}
+#props .u{color:var(--mut);margin-left:-4px}
+#props details{margin-top:8px}
+#props summary{cursor:pointer;color:var(--mut);font-size:13px;padding:4px 0}
+#props .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+#props .grid4 input{height:34px;padding:0 6px}
+#props .lamp .row .f{min-width:140px}
+#props .lamp{margin-top:8px;padding-top:8px;border-top:1px solid #f0ede7}
+#hint{position:fixed;left:50%;transform:translate(-50%,10px);top:calc(var(--hdr) + 70px);max-width:min(520px,calc(100% - 24px));background:rgba(31,42,44,.94);color:#fff;padding:9px 14px;border-radius:12px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:.25s;text-align:center}
+#hint.show{opacity:1;transform:translate(-50%,0)}
+.foot{font-size:12px;color:var(--mut);margin-top:16px}
+body.walking #dock{opacity:.35}
+@media (min-width:1000px){
+  .sheet{left:auto;top:calc(var(--hdr) + 8px);right:8px;bottom:8px;width:400px;max-height:none;border-radius:18px;transform:translateX(110%)}
+  .sheet.show{transform:none}
+  #props{left:auto;right:auto;left:10px;bottom:84px;width:360px;max-height:60vh}
+  body[data-view="3d"] #props{left:10px}
+  #dock{left:50%}
+  #hint{top:calc(var(--hdr) + 76px)}
+}
+@media (max-width:999px){ .wideonly{display:none} }
+@media (max-width:560px){ .brand span{display:none} .brand b{display:none} .seg button{padding:6px 10px} #dock button{min-width:52px;padding:6px 6px} }
+</style>
+</head>
+<body data-view="plan">
+<header>
+  <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1f2a2c"/><path d="M14 30L32 15l18 15v19H14z" fill="none" stroke="#f6f5f1" stroke-width="4" stroke-linejoin="round"/><circle cx="46" cy="18" r="6" fill="#f5b82e"/></svg><b>Hemplan</b><span id="projName"></span></div>
+  <div class="seg"><button data-view="plan" data-i18n="plan">Plan</button><button data-view="split" class="wideonly">⇆</button><button data-view="3d" data-i18n="view3d">3D</button></div>
+  <div class="hdr-r">
+    <select id="floorSel" aria-label="Floor"></select>
+    <button class="ib" id="undo" aria-label="Undo" title="Undo">↶</button><button class="ib" id="redo" aria-label="Redo" title="Redo">↷</button>
+    <button id="langBtn">SV</button>
+  </div>
+</header>
+<main>
+  <section id="planPane">
+    <canvas id="plan" aria-label="Floor plan editor"></canvas>
+    <div id="tools"></div>
+    <div id="draftBar" hidden><span id="wallT" hidden><span data-i18n="wallThick"></span> <input id="wallTIn" type="number" value="12" min="4" max="80"> cm</span><button id="draftCancel" data-i18n="cancel"></button><button id="draftDone" data-i18n="done"></button></div>
+    <div id="startCard" hidden>
+      <h2 data-i18n="tagline"></h2><p data-i18n="emptyHint"></p>
+      <button class="primary" id="startUpload" data-i18n="start1"></button>
+      <button id="startDraw" data-i18n="start3"></button>
+      <button id="startDemo" data-i18n="start2"></button>
+      <p class="foot" data-i18n="privacy"></p>
+    </div>
+  </section>
+  <section id="viewPane">
+    <canvas id="view3d" aria-label="3D view"></canvas>
+    <div class="seg3d"><div class="seg"><button data-mode="overview" class="on" data-i18n="overview"></button><button data-mode="walk" data-i18n="walk"></button></div><label class="above"><input type="checkbox" id="showAbove"> <span data-i18n="aboveFloors"></span></label></div>
+    <div id="no3d" hidden><div><b>3D is not available in this browser</b><br><small>WebGL is turned off or not supported. The plan, catalogue, checks and list still work.</small></div></div>
+  </section>
+</main>
+<div id="joy"><i></i></div>
+
+<nav id="dock">
+  <button data-open="sh-cat"><svg viewBox="0 0 24 24"><path d="M4 11h16v7H4zM6 18v2M18 18v2M6 11V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4"/></svg><span data-i18n="catalog"></span></button>
+  <button data-open="sh-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg><span data-i18n="light"></span></button>
+  <button data-open="sh-checks"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span data-i18n="checks"></span><b class="badge" id="checksBadge" hidden></b></button>
+  <button data-open="sh-list"><svg viewBox="0 0 24 24"><path d="M6 6h15l-2 9H7z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg><span id="dockTotal">0 kr</span></button>
+  <button data-open="sh-proj"><svg viewBox="0 0 24 24"><path d="M4 5h6l2 2h8v12H4z"/></svg><span data-i18n="file"></span></button>
+</nav>
+
+<div id="props"></div>
+
+<section class="sheet" id="sh-cat" aria-label="Catalogue">
+  <header><h2 data-i18n="catalog"></h2><button class="close" aria-label="Close">×</button></header>
+  <div class="body">
+    <input type="search" id="catSearch" data-i18n-ph="search">
+    <h3 data-i18n="store"></h3><div class="chips" id="catStores"></div>
+    <div class="chips" id="catCats" style="margin-top:8px"></div>
+    <ul class="items" id="catList"></ul>
+    <p class="foot" id="catChecked"></p>
+    <button class="btn" id="ownBtn" data-i18n="addOwn"></button>
+    <form id="ownForm" hidden>
+      <p class="full muted" data-i18n="ownHint" style="margin:0"></p>
+      <label class="f full"><span data-i18n="name"></span><input name="name" type="text" required></label>
+      <label class="f"><span data-i18n="store"></span><input name="shop" type="text" placeholder="Mio, Rusta, Blocket…"></label>
+      <label class="f"><span data-i18n="price"></span><input name="price" type="number" inputmode="decimal" min="0"></label>
+      <label class="f full"><span data-i18n="link"></span><input name="url" type="url" placeholder="https://"></label>
+      <div class="three"><label class="f"><span>W cm</span><input name="w" type="number" value="80"></label><label class="f"><span>D cm</span><input name="d" type="number" value="40"></label><label class="f"><span>H cm</span><input name="h" type="number" value="75"></label></div>
+      <label class="f"><span data-i18n="type"></span><select name="cat"></select></label>
+      <label class="f"><span data-i18n="model3d"></span><select name="model"><option value="box">Box</option><option value="sofa">Sofa</option><option value="bedFrame">Bed</option><option value="continentalBed">Continental bed</option><option value="wardrobe">Wardrobe</option><option value="bookcase">Bookcase</option><option value="cubeShelf">Cube shelf</option><option value="drawers">Drawers</option><option value="desk">Desk</option><option value="lackTable">Table</option><option value="diningSet">Dining set</option><option value="officeChair">Chair</option><option value="rug">Rug</option><option value="plant">Plant</option><option value="pendant">Ceiling lamp</option><option value="tableLamp">Table lamp</option><option value="uplighter">Floor lamp</option></select></label>
+      <label class="f"><span data-i18n="colour3d"></span><input name="color" type="color" value="#cccccc" class="in"></label>
+      <button class="btn primary full" type="submit" data-i18n="add"></button>
+    </form>
+  </div>
+</section>
+
+<section class="sheet" id="sh-sun" aria-label="Sun and light">
+  <header><h2 data-i18n="light"></h2><button class="close" aria-label="Close">×</button></header>
+  <div class="body">
+    <h3 data-i18n="locate"></h3>
+    <div class="loc-now"><b id="locName"></b><small class="muted" id="locCoords"></small></div>
+    <div class="locrow"><input type="search" id="locInput" data-i18n-ph="locPh" autocomplete="street-address"><button id="locGo" data-i18n="find"></button></div>
+    <div id="locResults"></div>
+    <p class="foot" data-i18n="locHelp" style="margin-top:6px"></p>
+    <div class="chips" id="cityChips"></div>
+    <button class="btn" id="locMe" data-i18n="myLoc" style="margin-top:8px"></button>
+    <h3 data-i18n="sunlight"></h3>
+    <div class="chips wrap"><button class="chip" data-day="12-21" data-i18n="winter"></button><button class="chip" data-day="03-20" data-i18n="spring"></button><button class="chip" data-day="06-21" data-i18n="summer"></button><button class="chip" data-day="today" data-i18n="today"></button></div>
+    <label class="f" style="margin-top:8px"><span data-i18n="date"></span><input type="date" id="sunDate"></label>
+    <div class="range" style="margin-top:6px"><button id="sunPlay" aria-label="play">▶</button><input type="range" id="sunTime" min="0" max="24" step="0.05"><b id="sunTimeV"></b></div>
+    <div id="sunChart"></div>
+    <div id="sunInfo"></div>
+    <div class="range" style="margin-top:10px"><span class="muted" data-i18n="north"></span><input type="range" id="north" min="0" max="359" step="1"><b id="northV"></b></div>
+    <h3 data-i18n="sunHours"></h3>
+    <div id="sunHours"></div>
+    <p class="foot" data-i18n="sunNote"></p>
+    <h3 data-i18n="scenes"></h3>
+    <div class="chips wrap" id="scenes"></div>
+    <h3 data-i18n="lamps"></h3>
+    <ul class="items" id="lampList"></ul>
+    <h3 data-i18n="roomLight"></h3>
+    <div id="luxTable"></div>
+    <p class="foot" data-i18n="luxNote"></p>
+  </div>
+</section>
+
+<section class="sheet" id="sh-checks" aria-label="Checks">
+  <header><h2 data-i18n="checks"></h2><button class="close" aria-label="Close">×</button></header>
+  <div class="body">
+    <p class="muted" data-i18n="checkIntro"></p>
+    <ul class="items" id="checkList"></ul>
+    <h3 data-i18n="sources"></h3>
+    <ul id="checkSrc" class="foot"></ul>
+  </div>
+</section>
+
+<section class="sheet" id="sh-list" aria-label="Shopping list">
+  <header><h2 data-i18n="listTitle"></h2><button class="close" aria-label="Close">×</button></header>
+  <div class="body">
+    <div id="listBody"></div>
+    <div class="total"><span data-i18n="total"></span><span id="listTotal"></span></div>
+    <p class="foot" id="listNote"></p>
+    <div class="btnrow"><button class="btn" id="csvBtn" data-i18n="exportCsv"></button></div>
+  </div>
+</section>
+
+<section class="sheet" id="sh-proj" aria-label="Project">
+  <header><h2 data-i18n="file"></h2><button class="close" aria-label="Close">×</button></header>
+  <div class="body">
+    <label class="f"><span data-i18n="name"></span><input type="text" id="projNameIn"></label>
+    <h3 data-i18n="floors"></h3>
+    <ul id="floorList"></ul>
+    <button class="btn" id="addFloorBtn"></button>
+    <div id="imgCtl" hidden>
+      <h3 data-i18n="planImg"></h3>
+      <div class="range"><span class="muted" data-i18n="imgOpacity"></span><input type="range" id="imgOp" min="5" max="100"></div>
+      <div class="btnrow"><label class="switch"><input type="checkbox" id="imgShow"><span data-i18n="show"></span></label><button class="btn danger" id="imgDel" data-i18n="removeImg"></button></div>
+    </div>
+    <div class="btnrow" style="margin-top:16px"><button class="btn primary" id="saveBtn" data-i18n="exportFile"></button><button class="btn" id="openBtn" data-i18n="importFile"></button></div>
+    <div class="btnrow"><button class="btn" id="demoBtn" data-i18n="openDemo"></button><button class="btn" id="newBtn" data-i18n="newProject"></button></div>
+    <p class="foot"><span id="saved"></span> <span data-i18n="privacyShort"></span></p>
+    <p class="foot">Hemplan is a free planning aid by <a href="/">Aju Menon</a>. Shop prices were read from the shops' Swedish websites and change often. Checks are simplified readings of Boverket's rules, not a building permit review. 3D by three.js. Address search © OpenStreetMap contributors.</p>
+  </div>
+</section>
+
+<div id="hint" role="status" aria-live="polite"></div>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileJson" accept=".json,application/json" hidden>
+<script type="module" src="app.min.js?v=1"></script>
+</body>
+</html>
