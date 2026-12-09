@@ -16,7 +16,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const kr = (n) => (n == null ? '–' : Math.round(n).toLocaleString('sv-SE') + ' kr');
 const isWide = () => innerWidth >= 1000;
 
-let project = null, floorIdx = 0, analyses = [], sel = null, view = 'plan', viewer = null, dirty3d = true;
+let project = null, floorIdx = 0, analyses = [], sel = null, view = 'plan', viewer = null, dirty3d = true, noGL = false;
 const hist = new History(), images = new Map();
 const sun = { date: new Date().toISOString().slice(0, 10), hour: 12, playing: false };
 const ui = { catStore: 'all', catCat: 'all', catQ: '', wallT: 0.12 };
@@ -102,9 +102,9 @@ function makeViewer() {
       insets: () => (isWide() ? { top: 0.08, bottom: 0.08 } : { top: 0.1, bottom: 0.24 }),
     });
     viewer.setActive(false);
-  } catch (e) { console.error(e); viewer = false; $('#no3d').hidden = false; $('#no3d small').textContent = e.message; }
+  } catch (e) { console.error(e); viewer = null; noGL = true; $('#no3d').hidden = false; $('#no3d small').textContent = e.message; }
 }
-function ensureViewerSync() { if (viewer === null) { const ok = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })(); if (ok) makeViewer(); else { viewer = false; $('#no3d').hidden = false; } } }
+function ensureViewerSync() { if (viewer || noGL) return; const ok = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })(); if (ok) makeViewer(); else { noGL = true; $('#no3d').hidden = false; } }
 function setFloor(i) {
   floorIdx = i; sel = null; plan.setSel(null); renderProps();
   $('#floorSel').value = String(i);
@@ -645,7 +645,7 @@ async function start() {
   project = saved && saved.floors ? saved : demoProject();
   if (!saved) { const m = new Date().getMonth(); if (m >= 9 || m <= 1) sun.hour = 14; }
   analyzeAll(); refreshAll();
-  setView(isWide() ? 'split' : 'plan');
+  setView(isWide() && !noGL ? 'split' : 'plan');
   requestAnimationFrame(() => { plan.resize(); plan.fit(); });
   if (!saved) hint(t('welcome'), 7000);
   window.__hemplan = { get project() { return project; }, analyses: () => analyses, plan, get viewer() { return viewer; }, setView, setFloor, detect, sun, addItem, openSheet, setTool, calibrate, undo };
