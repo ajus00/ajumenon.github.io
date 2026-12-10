@@ -1,38 +1,50 @@
 <!DOCTYPE html>
+<!-- Veckopeng – Copyright (c) 2026 Aju Menon. All rights reserved. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Veckopeng – a weekly budget that learns from your spending</title>
-  <meta name="description" content="Keep your expenses in a Google Sheet you own. Veckopeng adds expenses to it, sorts them into categories and learns what each week usually costs.">
+  <title>Veckopeng – your money by week, month and year</title>
+  <meta name="description" content="Keep your expenses in a Google Sheet you own. Veckopeng adds expenses, reads bank screenshots, and shows what you spend, earn, save and invest by week, month and year.">
   <meta name="theme-color" content="#E9EEF0">
+  <meta name="copyright" content="© 2026 Aju Menon. All rights reserved.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232D5B78'/%3E%3Crect x='6' y='14' width='20' height='6' rx='3' fill='%23D9A21B'/%3E%3Crect x='14' y='9' width='3' height='16' rx='1.5' fill='%23FBFCFC'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-view="loading">
   <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="brand">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2D5B78"/><rect x="6" y="14" width="20" height="6" rx="3" fill="#D9A21B"/><rect x="14" y="9" width="3" height="16" rx="1.5" fill="#FBFCFC"/></svg>
-      <span class="name">Veckopeng</span>
-    </div>
-    <p class="week-label" id="weekLabel"></p>
-    <span class="mode-pill" id="modePill" hidden>Demo data</span>
-  </header>
+  <div class="shell">
+    <aside class="side" aria-label="Veckopeng">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2D5B78"/><rect x="6" y="14" width="20" height="6" rx="3" fill="#D9A21B"/><rect x="14" y="9" width="3" height="16" rx="1.5" fill="#FBFCFC"/></svg>
+        <span class="name">Veckopeng</span>
+        <span class="mode-pill" id="modePill" hidden>Demo</span>
+      </div>
+      <nav class="nav" aria-label="Sections">
+        <button class="nav-item" data-tab="overview">Overview</button>
+        <button class="nav-item" data-tab="forecast">Forecast</button>
+        <button class="nav-item" data-tab="invest">Investments</button>
+        <button class="nav-item" data-tab="ledger">Transactions</button>
+        <button class="nav-item" data-tab="settings">Settings</button>
+      </nav>
+      <div class="side-actions">
+        <button class="primary" data-act="add">Add expense</button>
+        <button class="secondary" data-act="scan">Add from screenshot</button>
+      </div>
+      <p class="side-foot small" id="sideFoot"></p>
+    </aside>
+    <main id="main" tabindex="-1"><section class="view" id="view"></section></main>
+  </div>
 
-  <nav class="tabs" aria-label="Sections">
-    <button class="tab" data-tab="week">This week</button>
-    <button class="tab" data-tab="forecast">How it learns</button>
-    <button class="tab" data-tab="ledger">Ledger</button>
-    <button class="tab" data-tab="settings">Settings</button>
-  </nav>
+  <div class="fab-row">
+    <button class="fab ghost" data-act="scan" aria-label="Add from screenshot">Screenshot</button>
+    <button class="fab" data-act="add">Add expense</button>
+  </div>
 
-  <main id="main" tabindex="-1"><section class="view" id="view"></section></main>
-
-  <aside class="add-panel" id="addPanel" aria-labelledby="addTitle">
+  <dialog id="addDialog" aria-labelledby="addTitle">
     <form id="addForm" autocomplete="off" novalidate>
-      <h2 id="addTitle">Add expense</h2>
+      <div class="dlg-head"><h2 id="addTitle">Add expense</h2><button type="button" class="link" data-close>Close</button></div>
       <div class="amount-field">
         <label for="fAmount">Amount</label>
         <div class="amount-wrap">
@@ -58,6 +70,12 @@
           <input id="fDate" name="date" type="date" required>
         </div>
       </div>
+      <div class="new-cat" id="newCat" hidden>
+        <div class="row2">
+          <div><label for="ncName">New category</label><input id="ncName" placeholder="e.g. Gifts"></div>
+          <div><label for="ncType">Counts as</label><select id="ncType"></select></div>
+        </div>
+      </div>
       <div id="accountField">
         <label for="fAccount">Paid with</label>
         <input id="fAccount" name="account" list="accountList" placeholder="Card or account">
@@ -66,13 +84,11 @@
       <button class="primary" type="submit" id="addBtn">Add to sheet</button>
       <p class="form-msg" id="addMsg" role="status"></p>
     </form>
-  </aside>
-
-  <button class="fab" id="fab" aria-controls="addPanel" aria-expanded="false">Add expense</button>
-
-  <dialog id="editDialog" aria-labelledby="editTitle">
-    <form method="dialog" id="editForm"></form>
   </dialog>
+
+  <dialog id="scanDialog" class="wide" aria-labelledby="scanTitle"><div id="scanBody"></div></dialog>
+  <dialog id="editDialog" aria-labelledby="editTitle"><form method="dialog" id="editForm"></form></dialog>
+  <dialog id="miniDialog" aria-labelledby="miniTitle"><form method="dialog" id="miniForm"></form></dialog>
 
   <div class="tip" id="tip" role="tooltip" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -80,6 +96,8 @@
   <script src="config.js"></script>
   <script src="defaults.js"></script>
   <script src="engine.js"></script>
+  <script src="insights.js"></script>
+  <script src="scan.js"></script>
   <script src="sheets.js"></script>
   <script src="demo.js"></script>
   <script src="app.js"></script>

@@ -1,7 +1,9 @@
+// Veckopeng – Copyright (c) 2026 Aju Menon. All rights reserved.
 /*
  * Google sign-in for this site. These values are public identifiers, not secrets:
  * the OAuth client only accepts sign-ins started from this site's address, and the
- * API key is restricted to the Google Picker on this site.
+ * API key only works for the Google Picker and Drive API, called from this site or from
+ * Google's own picker window, in a project with no billing.
  *   clientId – OAuth 2.0 client ID (Web application)
  *   apiKey   – API key for the Google Picker
  *   appId    – the Google Cloud project number
