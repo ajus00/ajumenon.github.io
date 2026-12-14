@@ -7,7 +7,7 @@ It runs as a <b>website</b>, a <b>desktop program</b> or a <b>Python notebook</b
 
 <p align="center">
   <a href="https://ajumenon.com/ml-workbench/"><b>Open the web app</b></a> ·
-  <a href="https://github.com/ajus00/ajumenon.github.io/releases/tag/ml-workbench-v1.1.0"><b>Download the desktop app</b></a> ·
+  <a href="https://github.com/ajus00/ml_workbench/releases/latest"><b>Download the desktop app</b></a> ·
   <a href="https://colab.research.google.com/github/ajus00/ajumenon.github.io/blob/main/ml-workbench/notebook/ml_workbench.ipynb"><b>Open the notebook in Colab</b></a> ·
   <a href="docs/USER_GUIDE.md"><b>User guide</b></a>
 </p>
@@ -15,6 +15,8 @@ It runs as a <b>website</b>, a <b>desktop program</b> or a <b>Python notebook</b
 <p align="center"><img src="docs/screenshots/training.png" width="900" alt="Training a neural network on the Iris data: the network's interior on a dark stage, with the loss curve and confusion matrix beside it"></p>
 
 ---
+
+> The main repository for this project is [github.com/ajus00/ml_workbench](https://github.com/ajus00/ml_workbench). This folder holds the copy served on the website.
 
 ## What it does
 
@@ -54,7 +56,7 @@ Open the web app link above, or open `index.html` from this repository in any mo
 
 ### 2. Desktop program
 
-**Windows:** download `ML-Workbench-1.1.0-portable.exe` from the [release page](https://github.com/ajus00/ajumenon.github.io/releases/tag/ml-workbench-v1.1.0). No installation: double-click to run.
+**Windows:** download `ML-Workbench-1.1.0-portable.exe` from the [release page](https://github.com/ajus00/ml_workbench/releases/latest). No installation: double-click to run.
 
 **macOS and Linux:** build the app from `desktop/` with `npm run dist:mac` (an unsigned `.dmg`: the first time, right-click the app and choose **Open**) or `npm run dist:linux` (an `.AppImage`: `chmod +x` it, then run it).
 
@@ -81,7 +83,7 @@ The web app is served from this folder of [ajumenon.com](https://ajumenon.com/ml
 <iframe src="https://ajumenon.com/ml-workbench/" style="width:100%;height:900px;border:0" title="ML Workbench"></iframe>
 ```
 
-**Desktop builds:** `desktop/` holds the Electron wrapper. Build a package with `npm run dist:win`, `npm run dist:mac` or `npm run dist:linux` (see *Developing* below). The Windows portable build is attached to the [ML Workbench release](https://github.com/ajus00/ajumenon.github.io/releases/tag/ml-workbench-v1.1.0).
+**Desktop builds:** `desktop/` holds the Electron wrapper. Build a package with `npm run dist:win`, `npm run dist:mac` or `npm run dist:linux` (see *Developing* below). The Windows portable build is attached to the [ML Workbench release](https://github.com/ajus00/ml_workbench/releases/latest).
 
 ## Repository structure
 
