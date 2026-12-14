@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shear Cutting FEM Lab</title>
+<meta name="claude:search" content="Product website for Shear Cutting FEM Lab, an open-source finite-element simulator for punching and blanking high-strength steel sheet. It shows the 3D stress field of a punch cutting a sheet, explains tool-edge design, cut-edge quality, tool wear and production-life prediction, and offers the simulator in the browser, as a Windows, macOS and Linux download and as a Python notebook. Airy white and grey bands, a graphite method section and a blue closing band.">
+<meta name="description" content="Open-source finite-element simulation of punching and blanking high-strength steel: tool-edge design, cut-edge quality, tool wear and production life. In the browser, as a desktop program or from Python.">
+<meta property="og:title" content="Shear Cutting FEM Lab">
+<meta property="og:description" content="Simulate the cut, predict the tool life: finite-element punching of 780–1700 MPa steel sheet.">
+<meta property="og:image" content="assets/og-image.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<style>
+/* webpage-design base */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b0c0f);--bg-2:light-dark(#f4f5f7,#131419);--surface:light-dark(#fff,#1b1d23);--well:light-dark(#eceef2,#262931);
+--ink:light-dark(#111216,#f2f3f5);--ink-2:light-dark(#474b53,#b9bec7);--ink-3:light-dark(#60656e,#8f949d);
+--line:light-dark(rgb(17 18 22/.1),rgb(255 255 255/.1));--ring:light-dark(rgb(17 18 22/.06),rgb(255 255 255/.08));
+--sh:light-dark(rgb(16 24 40/.16),rgb(0 0 0/.5));--hl:light-dark(rgb(255 255 255/.8),rgb(255 255 255/.07));
+--accent:light-dark(#0a5bd3,#5b9dff);--accent-bg:light-dark(#0a5bd3,#2569da);--on-accent:#fff;--accent-soft:light-dark(#e8f0fd,#14243d);--a1:#0b58cc;--a2:#083f99;
+--good:light-dark(#18794e,#3dd68c);--warn:light-dark(#a35200,#ffb224);--bad:light-dark(#cd2b31,#ff6369);
+--glow-1:light-dark(rgb(10 91 211/.14),rgb(42 114 229/.28));--glow-2:light-dark(rgb(0 150 160/.12),rgb(0 160 170/.2));--glow-3:light-dark(rgb(120 135 160/.2),rgb(120 135 160/.14));
+--grid:light-dark(rgb(10 60 140/.07),rgb(150 185 255/.08));--spot:light-dark(#fff,rgb(140 160 195/.2));--floor:light-dark(#e3e6eb,#050608);
+--m1:light-dark(#f3f4f6,#2a2d34);--m2:light-dark(#dde0e5,#17191e);--raised:light-dark(#fff,#363a43);
+--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+--r-sm:12px;--r-md:18px;--r-lg:28px;--w:1120px;--band:clamp(64px,9vw,136px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* type */
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{margin:0;color:var(--ink);font-weight:600;text-wrap:balance}
+h1{font-size:clamp(2.5rem,1.5rem + 4vw,3.75rem);line-height:1.05;letter-spacing:-.025em}
+h2{font-size:clamp(2rem,1.4rem + 2.4vw,3rem);line-height:1.08;letter-spacing:-.022em}
+h3{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+p,figure,ol,ul{margin:0}p{text-wrap:pretty}
+.lead{font-size:clamp(1.1875rem,1.05rem + .5vw,1.375rem);line-height:1.42;color:var(--ink-2);letter-spacing:-.014em}
+.eyebrow{font-weight:600;color:var(--accent)}.muted{color:var(--ink-2)}.small{font-size:.875rem;color:var(--ink-3)}.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.more{font-weight:500}.more::after{content:"\00a0\203a"}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:8px}
+img,svg{max-width:100%}img{height:auto}[hidden]{display:none!important}
+/* layout */
+.band{position:relative;padding-block:var(--band);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--w);margin-inline:auto}.wrap.wide{max-width:1240px}.wrap.text{max-width:680px}
+.head{display:grid;gap:14px;max-width:760px;margin:0 auto clamp(40px,5vw,64px);text-align:center}.head.left{margin-left:0;text-align:left}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}.head .actions,.hero .actions{justify-content:center}.head .actions{margin-top:14px}
+.grid{display:grid;gap:clamp(16px,2vw,24px)}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.span2{grid-column:span 2}
+@media(max-width:860px){.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.g2{grid-template-columns:minmax(0,1fr)}.span2{grid-column:auto}}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,88px);align-items:center}
+.split.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.split.flip>:first-child{order:2}
+@media(max-width:820px){.split,.split.flip{grid-template-columns:minmax(0,1fr)}.split.flip>:first-child{order:0}}
+/* nav, hero, footer */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:28px;min-height:60px;padding-inline:max(5vw,16px);background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);border-bottom:1px solid var(--line)}
+.nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.nav .links{display:flex;gap:26px;margin-left:auto}.nav .links a{color:var(--ink-2);font-size:.9375rem;white-space:nowrap}.nav .links a:hover{color:var(--ink);text-decoration:none}
+.nav .btn{position:relative;min-height:38px;padding:0 18px;font-size:.9375rem}.nav .btn::after{content:"";position:absolute;inset:-4px}
+@media(max-width:900px){.nav .links{display:none}.nav .btn{margin-left:auto}}
+.hero{text-align:center;padding-top:clamp(40px,5vw,72px);padding-bottom:clamp(40px,5vw,72px)}
+.hero h1{max-width:18ch;margin:10px auto 0}.hero .lead{max-width:40ch;margin:18px auto 0}.hero .actions{margin-top:28px}
+.pic{position:relative;margin-top:clamp(32px,4vw,56px)}.pic svg{display:block;width:100%;height:auto}
+.lbl{position:absolute;translate:-50% -50%;font-size:.875rem;font-weight:500;color:var(--ink-2);white-space:nowrap;pointer-events:none}.lbl.l{translate:-100% -50%}.lbl.r{translate:0 -50%}
+@media(max-width:560px){.opt{display:none}}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:28px max(5vw,16px) 36px;border-top:1px solid var(--line);color:var(--ink-3);font-size:.875rem}.foot a{color:var(--ink-2)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--accent-bg);color:var(--on-accent);font:500 1rem/1 var(--font);letter-spacing:-.01em;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background-color .2s,transform .15s}
+.btn:hover{background:color-mix(in srgb,var(--accent-bg) 86%,#000);text-decoration:none}.btn:active{transform:scale(.98)}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}.btn.line{background:none;color:var(--accent);box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.soft:hover,.btn.line:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* surfaces */
+.card{background:var(--surface);border-radius:var(--r-lg);padding:clamp(24px,3vw,36px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.tile{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-height:clamp(280px,32vw,420px);padding:clamp(28px,4vw,44px);border-radius:var(--r-lg);background:var(--bg-2)}
+.bg-soft .tile{background:var(--surface)}.tile .art{display:block;margin-top:auto;padding-top:20px;align-self:center;width:min(100%,360px);height:auto}
+.glass{background:color-mix(in srgb,var(--surface) 62%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.metal{background:linear-gradient(180deg,var(--m1),var(--m2));box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)}
+/* content blocks */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(24px,4vw,48px)}
+.stat b{display:block;font-size:clamp(2.5rem,1.8rem + 2.4vw,3.75rem);font-weight:600;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.stat b small,.big small{font-size:max(.42em,13px);font-weight:500;letter-spacing:-.01em;color:var(--ink-2);margin-left:.2em}.stat>span{display:block;margin-top:10px;max-width:28ch;font-size:.9375rem;color:var(--ink-2)}
+.big{font-size:clamp(3rem,2rem + 4vw,5rem);font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:clamp(24px,3vw,40px);padding:0;list-style:none}
+.steps li{position:relative;padding-top:28px;border-top:2px solid var(--line)}.steps li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent-bg)}
+.steps b{display:block;margin-bottom:6px;font-size:1.125rem;font-weight:600;letter-spacing:-.015em}.steps p{font-size:.9375rem;color:var(--ink-2)}
+.bars{display:grid;gap:14px}.bar{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) 5.5rem;gap:16px;align-items:center;font-size:.9375rem}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.bar i::before{content:"";display:block;width:var(--v,0%);height:100%;border-radius:inherit;background:var(--ink-3);transition:width .4s cubic-bezier(.2,.7,.2,1)}
+.bar.on i::before{background:var(--accent-bg)}.bar.on span{color:var(--ink);font-weight:600}.bar b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.bar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.bar i{grid-column:1/-1;grid-row:2}}
+.note{padding:16px 20px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--ink);font-size:.9375rem}
+details{padding:0 22px;border-radius:var(--r-md);background:color-mix(in srgb,var(--ink) 4%,transparent)}details+details{margin-top:10px}
+summary{display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ink-3);font-weight:400}details[open] summary::after{content:"\2212"}details>:not(summary){padding-bottom:20px;color:var(--ink-2)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
+th{padding:12px 16px;text-align:left;font-size:.875rem;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--line)}td{padding:14px 16px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}.r{text-align:right}
+/* backgrounds */
+.bg-soft{background:var(--bg-2)}
+.bg-studio{background:radial-gradient(70% 60% at 50% 0%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg) 35%,var(--floor))}
+.bg-aurora{background:radial-gradient(55% 60% at 8% 8%,var(--glow-1),transparent 70%),radial-gradient(45% 55% at 96% 12%,var(--glow-2),transparent 70%),radial-gradient(70% 60% at 50% 115%,var(--glow-3),transparent 70%),var(--bg)}
+.bg-deep{color-scheme:dark;color:var(--ink);background:radial-gradient(80% 70% at 50% 0%,#262b35,#0b0c0f 72%)}
+.bg-accent{color-scheme:dark;--ink:#fff;--ink-2:rgb(255 255 255/.9);--ink-3:rgb(255 255 255/.82);--accent:#fff;--accent-bg:#fff;--on-accent:var(--a2);--line:rgb(255 255 255/.24);color:var(--ink);background:radial-gradient(45% 80% at 100% 0%,rgb(255 255 255/.1),transparent 70%),linear-gradient(160deg,var(--a1),var(--a2))}
+.bg-grid,.grain{isolation:isolate}
+.bg-grid::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px;-webkit-mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent);mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent)}
+.grain::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.08;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* access and print */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.nav,.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media print{.nav{display:none}.band{padding-block:24px}}
+
+/* page */
+.shot{display:block;width:100%;border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 40px 80px -40px var(--sh);background:#0f141b}
+.hero .pic{max-width:780px;margin-inline:auto}
+.hero .pic .shot{border-radius:22px}
+.tile .shotw{margin-top:auto;padding-top:22px}
+.tile .shotw img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top left;border-radius:16px;box-shadow:0 0 0 1px var(--ring),0 18px 36px -20px var(--sh);background:#0f141b}
+.tile .shotw img.ctr{object-position:top center}
+.tile p{max-width:44ch}
+.chk{display:grid;gap:12px;padding:0;margin-top:26px;list-style:none}
+.chk li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;color:var(--ink-2)}
+.chk svg{margin-top:3px;color:var(--accent)}
+.stack{display:grid;gap:clamp(16px,2vw,22px)}
+.run{display:flex;flex-direction:column;gap:12px}
+.run .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:6px}
+.run p{color:var(--ink-2)}
+.run .actions{margin-top:auto;padding-top:14px;gap:10px 20px}
+.alt{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.9375rem}
+code,pre{font-family:var(--mono);font-size:.875rem}
+pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);color:var(--ink);overflow-x:auto;line-height:1.5}
+.bars .ref{position:relative}
+.bars small{color:var(--ink-3)}
+.method details{background:rgb(255 255 255/.05)}
+.method .split{align-items:start}
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top"><img src="assets/favicon.svg" width="26" height="26" alt="">Shear Cutting FEM Lab</a>
+  <nav class="links" aria-label="Sections"><a href="#features">Features</a><a href="#life">Tool life</a><a href="#download">Download</a><a href="#method">Method</a></nav>
+  <a class="btn" href="app/index.html">Open the simulator</a>
+</header>
+<main>
+
+<section class="band hero bg-studio" id="top"><div class="wrap">
+  <p class="eyebrow">Punching high-strength steel</p>
+  <h1>Simulate the cut, predict the tool life</h1>
+  <p class="lead">Finite-element punching of 780–1700 MPa sheet, with your own cutting edges and a wear model that gives strokes per regrind.</p>
+  <div class="actions"><a class="btn" href="app/index.html">Open the simulator</a><a class="more" href="#download">Download</a></div>
+  <figure class="pic"><img class="shot" src="assets/hero-3d.webp" width="1424" height="1154" alt="3D cut-away of a punch piercing 2 mm DP980 sheet over a die, coloured by von Mises stress at peak force"></figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="stats">
+    <div class="stat"><b>19</b><span>sheet grades from DC04 to 1700 MPa martensitic steel, or your own tensile data</span></div>
+    <div class="stat"><b>5</b><span>cutting-edge types, from a plain radius to a profile you draw point by point</span></div>
+    <div class="stat"><b>54</b><span>tool steel and coating pairs ranked by strokes per regrind</span></div>
+    <div class="stat"><b>3</b><span>ways to run it: in the browser, as a desktop program, from Python</span></div>
+  </div>
+</div></section>
+
+<section class="band bg-soft" id="features"><div class="wrap wide">
+  <div class="head"><h2>From edge design to tool life</h2><p class="lead">One model carries a tool design from the drawing to the regrind schedule.</p></div>
+  <div class="grid g2">
+    <article class="tile"><h3>Draw the cutting edge</h3><p class="muted">Radius, chamfer, double chamfer or your own points, with land, relief and face angle. The FE contact uses the exact outline.</p><div class="shotw"><img src="assets/designer.webp" width="1800" height="1026" alt="Tool designer with a drawn punch edge of three points and the die below" loading="lazy"></div></article>
+    <article class="tile"><h3>Watch the material separate</h3><p class="muted">Stress, strain, damage and temperature through the stroke, in 3D or in section, with the crack running between the tool edges.</p><div class="shotw"><img class="ctr" src="assets/section-damage.webp" width="1400" height="1135" alt="Section of the cut zone coloured by ductile damage, with the crack between punch and die edge" loading="lazy"></div></article>
+    <article class="tile"><h3>Read the cut edge</h3><p class="muted">Rollover, burnish, fracture and fracture angle measured on the FE edge of the hole and the slug.</p><div class="shotw"><img src="assets/cut-edge.webp" width="1280" height="1510" alt="Cut-edge geometry of the hole wall and the slug with rollover, burnish and fracture zones" loading="lazy"></div></article>
+    <article class="tile"><h3>Find where the tool wears</h3><p class="muted">Contact pressure, Archard wear and edge stress along the punch and die, with a chipping check for each tool steel.</p><div class="shotw"><img class="ctr" src="assets/wear-map.webp" width="1400" height="1135" alt="Exploded 3D view of punch and die coloured by tool wear per 10 000 strokes, highest at the cutting edges" loading="lazy"></div></article>
+  </div>
+</div></section>
+
+<section class="band bg-aurora" id="life"><div class="wrap">
+  <div class="split">
+    <div>
+      <p class="eyebrow">Wear evolution</p>
+      <h2 style="margin-top:8px">Strokes per regrind from the wear itself</h2>
+      <p class="lead" style="margin-top:18px">The wear computed from the FE contact reshapes punch and die, and the cut is simulated again at five wear states.</p>
+      <ul class="chk">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Burr growth on the hole or the blank, and the worn edge shape</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Strokes per regrind, regrinds left and strokes until replacement</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Production hours and tooling cost per 1000 parts with your press data</span></li>
+      </ul>
+    </div>
+    <div class="stack">
+      <img class="shot" src="assets/life-burr.webp" width="1280" height="938" alt="Chart of burr height on the hole growing with strokes up to the burr limit, with the regrind point marked" loading="lazy" style="background:#fff">
+      <img class="shot" src="assets/life-worn.webp" width="1280" height="938" alt="Worn punch edge profiles at six wear states, rounding and receding with strokes" loading="lazy" style="background:#fff">
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="download"><div class="wrap">
+  <div class="head"><h2>Run it where you work</h2><p class="lead">The same solver in the browser, as a desktop program and from Python.</p></div>
+  <div class="grid g3">
+    <article class="card run">
+      <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+      <h3>In the browser</h3>
+      <p>Nothing to install. All computing happens on your computer; no data leaves it.</p>
+      <div class="actions"><a class="btn" href="app/index.html">Open the simulator</a></div>
+    </article>
+    <article class="card run">
+      <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+      <h3>Desktop program</h3>
+      <p>One file, works offline. It opens the simulator in your browser and closes with the tab.</p>
+      <div class="actions"><a class="btn" href="https://github.com/ajus00/ajumenon.github.io/releases/download/shear-cutting-fem-lab-v2.0.0/ShearCuttingFEMLab-windows-x64.exe">Download for Windows</a></div>
+      <div class="alt"><a href="https://github.com/ajus00/ajumenon.github.io/releases/download/shear-cutting-fem-lab-v2.0.0/ShearCuttingFEMLab-macos-arm64">macOS Apple silicon</a><a href="https://github.com/ajus00/ajumenon.github.io/releases/download/shear-cutting-fem-lab-v2.0.0/ShearCuttingFEMLab-macos-x64">macOS Intel</a><a href="https://github.com/ajus00/ajumenon.github.io/releases/download/shear-cutting-fem-lab-v2.0.0/ShearCuttingFEMLab-linux-x64">Linux</a><a href="https://github.com/ajus00/ajumenon.github.io/releases/download/shear-cutting-fem-lab-v2.0.0/ShearCuttingFEMLab-windows-arm64.exe">Windows on Arm</a></div>
+    </article>
+    <article class="card run">
+      <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg></div>
+      <h3>Python and Jupyter</h3>
+      <p>Script parameter studies and plots; the numbers match the browser exactly.</p>
+      <div class="actions"><a class="btn soft" href="https://github.com/ajus00/ajumenon.github.io/blob/main/shear-cutting-fem-lab/python/notebooks/ShearCuttingFEM.ipynb">Open the notebook</a></div>
+      <div class="alt"><code>pip install ./python</code></div>
+    </article>
+  </div>
+  <p class="small" style="margin-top:22px;text-align:center">The desktop files are not code-signed. Windows asks once: choose More info, then Run anyway. On macOS, right-click the file and choose Open.</p>
+</div></section>
+
+<section class="band bg-soft"><div class="wrap">
+  <div class="head"><h2>Four steps to a tool decision</h2></div>
+  <ol class="steps">
+    <li><b>Pick the sheet</b><p>A grade from the library or the tensile data of your own coil.</p></li>
+    <li><b>Shape the tools</b><p>Edge profile, clearance, tool steel, coating and lubrication.</p></li>
+    <li><b>Simulate the cut</b><p>Explicit FE with ductile fracture, in seconds on a laptop.</p></li>
+    <li><b>Plan production</b><p>Tool life, regrinds, production hours and cost per part.</p></li>
+  </ol>
+</div></section>
+
+<section class="band bg-deep bg-grid method" id="method"><div class="wrap">
+  <div class="split">
+    <div>
+      <h2>Mechanics you can check</h2>
+      <p class="lead" style="margin-top:18px">Explicit FE with J2 plasticity and ductile fracture, compared with handbook values and published trends.</p>
+      <div class="bars" style="margin-top:36px" aria-label="Punching force coefficient F divided by Rm times cut length times thickness">
+        <p class="small" style="margin-bottom:4px">Punching force coefficient F / (Rm · L · t); the handbook uses 0.8</p>
+        <div class="bar"><span>DC04, 300 MPa</span><i style="--v:92%"></i><b>1.15</b></div>
+        <div class="bar"><span>DP780</span><i style="--v:75%"></i><b>0.94</b></div>
+        <div class="bar on"><span>DP980</span><i style="--v:66%"></i><b>0.82</b></div>
+        <div class="bar"><span>MS1500</span><i style="--v:58%"></i><b>0.73</b></div>
+      </div>
+      <p class="small" style="margin-top:14px">The coefficient falls with tensile strength, as reported for AHSS punching. Simulated, 1.5 mm, 10 % clearance.</p>
+    </div>
+    <div>
+      <details open><summary>The model</summary><div><p>Axisymmetric or plane-strain explicit FE on crossed triangles, Swift–Voce hardening fitted to Rp0.2, Rm and Ag, Johnson–Cook rate and thermal terms, adiabatic heating, and Cockcroft–Latham fracture with the true fracture strain of the sheet. Rigid tools with the exact edge outline; tool stress from an elastic FE of the edge at peak force.</p></div></details>
+      <details><summary>Checks</summary><div><p>Ideal-plastic shear near the 0.58 limit, mesh convergence of force and burnish, falling force coefficient with strength, large burnish for mild steel and large fracture for AHSS, rising rollover with clearance, lower edge stress with edge rounding, kinetic energy below 5 % of internal energy.</p></div></details>
+      <details><summary>Limits</summary><div><p>2D geometry; zone heights move in steps of one element; burrs below one element come from an edge-rounding model you calibrate; wear coefficients are assumed, so calibrate absolute life with one regrind interval. The full list is in the method section of the simulator and in METHOD.md.</p></div></details>
+      <details><summary>Wear and tool life</summary><div><p>Archard wear depth per stroke is (K/H) times the FE wear work per area along each tool edge. The worn outlines are simulated again; strokes follow for every tool steel and coating, and face regrinding sets the production life.</p></div></details>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="split">
+    <div>
+      <h2>Open source and citable</h2>
+      <p class="lead" style="margin-top:18px">MIT licence. If it helps your research, please cite the software.</p>
+      <div class="actions" style="margin-top:28px"><a class="btn soft" href="https://github.com/ajus00/ajumenon.github.io/tree/main/shear-cutting-fem-lab">View the source</a><a class="more" href="https://github.com/ajus00/ajumenon.github.io/blob/main/shear-cutting-fem-lab/METHOD.md">Read the method</a></div>
+    </div>
+    <pre aria-label="Citation"><code>@software{scfem,
+  title   = {Shear Cutting FEM Lab},
+  author  = {Aju Sukumaran Menon},
+  version = {2.0.0},
+  year    = {2026},
+  url     = {https://github.com/ajus00/ajumenon.github.io/tree/main/shear-cutting-fem-lab}
+}</code></pre>
+  </div>
+</div></section>
+
+<section class="band bg-accent"><div class="wrap">
+  <div class="head" style="margin-bottom:0"><h2>Try it on your own grade</h2><p class="lead">Enter your coil's tensile data and see the cut, the edge and the tool life in a minute.</p>
+  <div class="actions"><a class="btn" href="app/index.html">Open the simulator</a></div></div>
+</div></section>
+
+</main>
+<footer class="foot"><span>Shear Cutting FEM Lab 2.0.0 · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/ajumenon.github.io/tree/main/shear-cutting-fem-lab">Source code on GitHub</a></footer>
+</body>
+</html>

@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shear cutting FEM lab</title>
+<meta name="claude:search" content="An engineering web tool that simulates punching and blanking of advanced high-strength steel sheet with an explicit axisymmetric finite element model shown as an animated 3D cut-away. Users pick a sheet material from a library, design the punch and die cutting edges (radius, chamfer, double chamfer or a drawn profile with land, relief and face angle), and read forces, cut-edge zones, rollover and burr, tool stresses and recommendations. A wear-evolution study re-simulates the cut with Archard-worn tools to predict strokes per regrind, burr growth and production life and cost. Looks like a dark FE post-processor viewport under a layout-blue header, similar to DEFORM or LS-DYNA post-processing.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%279%27 fill=%27%23111216%27/%3E%3Crect x=%2713%27 y=%275%27 width=%278%27 height=%2715%27 rx=%271.2%27 fill=%27%23f2f3f5%27/%3E%3Crect x=%275%27 y=%2721.5%27 width=%2730%27 height=%274%27 fill=%27%235b9dff%27/%3E%3Crect x=%275%27 y=%2727%27 width=%2712%27 height=%278%27 fill=%27%23f2f3f5%27/%3E%3Crect x=%2723%27 y=%2727%27 width=%2712%27 height=%278%27 fill=%27%23f2f3f5%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering lab instrument, dense and exact
+   IDEA a press-shop simulation console: the punch station in cut-away like a tool drawing, under a band of machinist's layout blue
+   PICTURE the live 3D finite-element cut-away of punch, sheet and die with contour fields, animated through the stroke
+   COLOUR white ground, ink #0f141b, layout blue #2445d3 band and actions, graphite viewport, temper red for risks
+   TYPE var(--font) 600/700 for titles and figures, Inter for text
+   LAYOUT laptop: inputs | viewer | key results; 720px: viewer over two columns; phone: title, viewer, inputs, results */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#0f141b,#e7ecf2);--mute:light-dark(#566170,#9ba7b5);--line:light-dark(#dbe1e8,#283241);--panel:light-dark(#f3f5f8,#141a22);--blue:light-dark(#2445d3,#7e96ff);--blueBand:#2445d3;--hot:light-dark(#cc3b1b,#ff7a5a);--ok:light-dark(#18794e,#4cc38a);--warn:light-dark(#9a5b00,#e3a440);--view:#0f141b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--font);letter-spacing:-.01em;line-height:1.1;margin:0}
+h2{font-size:clamp(28px,3.2vw,40px);font-weight:700;text-wrap:balance}
+h3{font-size:19px;font-weight:600}
+a{color:var(--blue)}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.wrap{max-width:1440px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}
+.scroll{overflow-x:auto}
+button,select,input{font:inherit;color:inherit}
+/* house style layer: calm grounds, precision blue, system type, more air */
+:root{--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--bg:light-dark(#ffffff,#0b0c0f);--ink:light-dark(#111216,#f2f3f5);--ink-2:light-dark(#474b53,#b9bec7);--mute:light-dark(#60656e,#8f949d);--line:light-dark(rgb(17 18 22/.12),rgb(255 255 255/.12));
+--panel:light-dark(#f4f5f7,#131419);--blue:light-dark(#0a5bd3,#5b9dff);--blueBand:#0a5bd3;--hot:light-dark(#c4122f,#ff7a8a);--ok:light-dark(#18794e,#3dd68c);--warn:light-dark(#a35200,#ffb224);
+--spot:light-dark(#fff,rgb(140 160 195/.16));--floor:light-dark(#e9ebef,#050608);--glow-1:light-dark(rgb(10 91 211/.12),rgb(42 114 229/.24));--glow-2:light-dark(rgb(0 150 160/.10),rgb(0 160 170/.16));--grid:light-dark(rgb(10 60 140/.06),rgb(150 185 255/.07))}
+body{font:16.5px/1.55 var(--font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font);font-weight:600;letter-spacing:-.02em}
+h2{font-size:clamp(2rem,1.4rem + 2.2vw,2.9rem);line-height:1.08}
+h3{font-size:18px}
+.band{padding:clamp(56px,7.5vw,112px) max(5vw,16px)}
+.g-soft{background:var(--panel)}
+.g-studio{background:radial-gradient(70% 55% at 50% 0%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg) 30%,var(--floor))}
+.g-aurora{background:radial-gradient(55% 60% at 6% 6%,var(--glow-1),transparent 70%),radial-gradient(45% 55% at 96% 10%,var(--glow-2),transparent 70%),var(--bg)}
+.g-grid{position:relative;isolation:isolate}.g-grid::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px;-webkit-mask:radial-gradient(80% 70% at 50% 40%,#000 30%,transparent);mask:radial-gradient(80% 70% at 50% 40%,#000 30%,transparent)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hdr{background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);color:var(--ink);position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line)}
+.hin{max-width:1440px;margin:0 auto;padding:8px max(4vw,16px);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+.brand svg{width:30px;height:30px;flex:none}
+.brand h1{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.brand p{margin:0;font-size:13px;color:var(--mute)}
+.nav{display:flex;gap:2px}
+.nav a{color:var(--ink-2);text-decoration:none;font:500 15px var(--font);padding:9px 10px;border-radius:999px;white-space:nowrap;flex:none}
+.nav a:hover,.nav a:focus-visible{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);outline:none}
+.hbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:999px;background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue);font:500 15px var(--font);text-decoration:none;white-space:nowrap}
+.hbtn:hover{background:color-mix(in srgb,var(--blue) 20%,transparent)}
+@media(max-width:700px){.hbtn{order:2;min-height:34px;padding:0 13px;font-size:14px}.hin .nav{order:3}}
+@media(max-width:700px){.hdr{position:static}.brand p{display:none}.brand h1{font-size:21px}.hin{gap:4px;padding-bottom:4px}.nav{width:100%}html{scroll-padding-top:8px}}
+</style>
+<header class="hdr">
+  <div class="hin">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="2" width="12" height="17" rx="1.5" style="fill:var(--ink)"/><rect x="2" y="21" width="36" height="5" style="fill:var(--blue)"/><rect x="2" y="28" width="12" height="10" style="fill:var(--ink)"/><rect x="25" y="28" width="13" height="10" style="fill:var(--ink)"/><path d="M21 19 L25 28" style="stroke:var(--hot)" stroke-width="2.2"/></svg>
+      <div><h1>Shear cutting FEM lab</h1><p>Punching AHSS: finite-element simulation, tool life and tooling design</p></div>
+    </div>
+    <nav class="nav scroll" aria-label="Sections"><a href="#simulate">Simulate</a><a href="#designer">Tool design</a><a href="#results">Results</a><a href="#life">Tool life</a><a href="#advisor">Advisor</a><a href="#optimise">Optimise</a><a href="#materials">Materials</a><a href="#tooling">Tooling</a><a href="#method">Method</a></nav>
+    <!--HOMELINK-->
+  </div>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:300px minmax(0,1fr) 340px;gap:16px;max-width:1440px;margin:0 auto;padding:16px max(2vw,16px) 28px;align-items:start}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.setup{padding:14px 14px 16px;position:sticky;top:72px;max-height:calc(100vh - 84px);overflow:auto}
+.setup h3{font-size:15px;margin:14px 0 8px;color:var(--mute);font-weight:600}
+.setup h3:first-child{margin-top:2px}
+.f{display:grid;gap:4px;margin-bottom:10px}
+.f label,.lbl{font-size:13px;font-weight:500;color:var(--mute)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select,input[type=number],input[type=text],textarea{width:100%;min-height:42px;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:8px 10px;font-size:16px}
+textarea{min-height:90px;font:14px/1.4 ui-monospace,Menlo,monospace}
+select:focus-visible,input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.unit{position:relative}.unit input{padding-right:46px}.unit span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mute);pointer-events:none}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.seg button{flex:1 1 auto;min-height:40px;border:0;background:none;font-size:14px;font-weight:500;cursor:pointer;padding:6px 10px;white-space:nowrap}
+.ctl .seg{flex:none}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+input[type=range]{width:100%;accent-color:var(--blue);height:30px}
+.props{font-size:13px;color:var(--mute);margin-top:2px}
+.go{width:100%;min-height:48px;border:0;border-radius:8px;background:var(--blue);color:#fff;font:600 17px var(--font);cursor:pointer;margin-top:6px}
+.go:disabled{opacity:.55;cursor:progress}
+.go:hover:not(:disabled){filter:brightness(1.08)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.tk2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+.lnk{display:block;font-size:14px;margin:-2px 0 6px;line-height:1.35}
+</style>
+<main>
+<section id="simulate" class="g-studio">
+<div class="app">
+  <form class="pane setup" id="setup" autocomplete="off" novalidate>
+    <h3>Sheet</h3>
+    <div class="f"><label for="mat">Material</label><select id="mat"></select><div class="props num" id="matProps"></div></div>
+    <div class="row2">
+      <div class="f"><label for="thk">Thickness</label><div class="unit"><input id="thk" type="number" step="any" min="0.3" max="10"><span>mm</span></div></div>
+      <div class="f" id="dpBox"><label for="dp">Punch Ø</label><div class="unit"><input id="dp" type="number" step="any" min="0.5" max="100"><span>mm</span></div></div>
+    </div>
+    <div class="f"><span class="lbl">Cut geometry</span><div class="seg" id="mode"><button type="button" data-v="axi">Round hole</button><button type="button" data-v="plane">Straight cut</button></div></div>
+    <h3>Tool geometry</h3>
+    <div class="f"><label for="clr">Clearance per side: <b class="num" id="clrV"></b></label><input id="clr" type="range" min="2" max="30" step="0.5"></div>
+    <div class="f"><label for="pK">Punch edge</label><div class="tk2"><select id="pK"></select><div class="unit"><input id="pV" type="number" step="any" min="0.005" max="2" aria-label="Punch edge size"><span>mm</span></div></div><div class="props" id="pInfo"></div></div>
+    <div class="f"><label for="dK">Die edge</label><div class="tk2"><select id="dK"></select><div class="unit"><input id="dV" type="number" step="any" min="0.005" max="2" aria-label="Die edge size"><span>mm</span></div></div><div class="props" id="dInfo"></div></div>
+    <a class="lnk" href="#designer">Tool designer: chamfer angles, corner radii, land and relief, or draw your own edge</a>
+    <h3>Process</h3>
+    <div class="row2">
+      <div class="f"><label for="lub">Lubrication</label><select id="lub"></select></div>
+      <div class="f"><label for="vel">Punch speed</label><div class="unit"><input id="vel" type="number" step="any" min="1" max="5000"><span>mm/s</span></div></div>
+    </div>
+    <h3>Tool material</h3>
+    <div class="f"><label for="tool">Punch and die steel</label><select id="tool"></select></div>
+    <div class="f"><label for="coat">Coating</label><select id="coat"></select></div>
+    <h3>Solver</h3>
+    <div class="f"><div class="seg" id="qual"><button type="button" data-v="fast">Fast</button><button type="button" data-v="std">Standard</button><button type="button" data-v="fine">Fine</button></div></div>
+    <button class="go" id="run" type="submit">Run simulation</button>
+    <p class="hint" id="runHint">Runs in your browser in a background thread.</p>
+  </form>
+
+<style>
+.stage{display:flex;flex-direction:column;gap:8px}
+.vbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;border:1px solid var(--line);background:var(--bg);border-radius:18px;padding:4px 11px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vfig{position:relative;height:min(64vh,620px);min-height:360px;border-radius:10px;overflow:hidden;background:radial-gradient(120% 90% at 30% 20%,#283342 0%,#141a22 55%,#0b0f15 100%)}
+.vfig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.legend{position:absolute;left:14px;bottom:14px;color:#e8edf3;font-size:13px;background:rgba(10,14,20,.55);padding:8px 10px;border-radius:8px;width:min(260px,60%)}
+.legend .bar{height:10px;border-radius:3px;margin:6px 0 3px}
+.legend .ends{display:flex;justify-content:space-between}
+.hud{position:absolute;right:14px;top:12px;color:#e8edf3;font:600 15px var(--font);text-align:right;background:rgba(10,14,20,.5);padding:6px 10px;border-radius:8px}
+.hud small{display:block;font:400 12px Inter,sans-serif;opacity:.8}
+.busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(9,12,17,.55);color:#fff;text-align:center}
+.busy.on{display:grid}
+.busy .pb{width:min(320px,70vw);height:8px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;margin:10px auto 0}
+.busy .pb i{display:block;height:100%;width:0;background:#7e96ff}
+.vctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.play{min-width:44px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:16px}
+.vctl input[type=range]{flex:1 1 200px}
+.tg{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.tg input{width:18px;height:18px;accent-color:var(--blue)}
+.vsel{display:none}
+#vmode{flex:none}
+@media(max-width:600px){.chips{display:none}.vsel{display:block;flex:1}.vfig{height:58vh;min-height:320px}}
+</style>
+  <div class="stage">
+    <div class="vbar">
+      <div class="chips" id="fields" role="group" aria-label="Result field"></div>
+      <select class="vsel" id="fieldSel" aria-label="Result field"></select>
+    </div>
+    <div class="vfig" id="vfig">
+      <canvas id="c3" aria-label="3D finite element cut-away"></canvas>
+      <canvas id="c2" aria-label="2D section of the cut zone" style="display:none"></canvas>
+      <div class="hud num" id="hud">–</div>
+      <div class="legend" id="legend"></div>
+      <div class="busy" id="busy"><div><div id="busyT" style="font:600 18px var(--font)">Simulating</div><div class="pb"><i id="busyP"></i></div><div id="busyS" style="font-size:13px;opacity:.85;margin-top:6px"></div></div></div>
+    </div>
+    <div class="vctl">
+      <button class="play" id="play" type="button" aria-label="Play">▶</button>
+      <input id="frame" type="range" min="0" max="0" value="0" aria-label="Stroke">
+      <div class="seg" id="vmode" style="flex:none"><button type="button" data-v="3d">3D</button><button type="button" data-v="2d">Section</button></div>
+      <div class="seg" id="vview" style="flex:none"><button type="button" data-v="overview">Overview</button><button type="button" data-v="zone">Cut zone</button></div>
+    </div>
+    <div class="vctl">
+      <label class="tg"><input type="checkbox" id="tTools" checked> Tools</label>
+      <label class="tg"><input type="checkbox" id="tWear"> Tool wear map</label>
+      <label class="tg"><input type="checkbox" id="tLines"> Mesh</label>
+      <label class="tg">Sector <select id="span" style="min-height:34px;width:auto;padding:4px 8px"><option value="180">180°</option><option value="270" selected>270°</option><option value="360">360°</option></select></label>
+    </div>
+  </div>
+
+<style>
+.kpis{display:flex;flex-direction:column;gap:10px}
+.kpi{padding:12px 14px}
+.kpi .k{font-size:13px;color:var(--mute);font-weight:500}
+.kpi .v{font:700 clamp(26px,2.6vw,34px)/1.05 var(--font);margin:2px 0}
+.kpi .s{font-size:13px;color:var(--mute)}
+.kpi.risk .v{color:var(--hot)}
+.kpi.good .v{color:var(--ok)}
+.edgebar{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:6px 0 4px}
+.edgebar i{display:block;height:100%}
+.ekey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.ekey span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.ekey b{width:10px;height:10px;border-radius:2px;display:inline-block}
+.fig{position:relative;height:200px}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gl{stroke:var(--line)}.ax{stroke:var(--mute)}.tk{fill:var(--mute);font-size:12px}.al{fill:var(--mute);font-size:12.5px}.mk{fill:var(--mute);font-size:12px}.sl{font-size:12.5px;font-weight:600}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+@media(max-width:1180px){.app{grid-template-columns:300px minmax(0,1fr)}.kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.stage{order:-1}.setup{position:static;max-height:none}}
+</style>
+  <aside class="kpis" id="kpis" aria-live="polite">
+    <div class="pane kpi" id="kForce"><div class="k">Peak punch force</div><div class="v num">–</div><div class="s"></div></div>
+    <div class="pane kpi" id="kEdge"><div class="k">Hole edge (rollover · burnish · fracture · burr)</div><div class="edgebar"></div><div class="ekey num"></div></div>
+    <div class="kgrid">
+      <div class="pane kpi" id="kLife"><div class="k">Tool life, wear-limited</div><div class="v num">–</div><div class="s"></div></div>
+      <div class="pane kpi" id="kChip"><div class="k">Punch edge loading</div><div class="v num">–</div><div class="s"></div></div>
+    </div>
+    <div class="pane kpi"><div class="k">Force vs punch stroke</div><div class="fig" id="fMini"></div></div>
+  </aside>
+</div>
+</section>
+
+<style>
+.sec h2{margin-bottom:6px}
+.lede{max-width:820px;margin:0 0 18px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{padding:16px}
+.card h3{margin-bottom:4px}
+.card .fig{height:260px;margin-top:8px}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:8px}
+.ctl .f{margin:0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:color-mix(in srgb,var(--blue) 12%,transparent)}
+tbody tr[data-id]{cursor:pointer}
+.tool2d{position:relative;height:300px;border-radius:8px;overflow:hidden;background:#11161d;margin-top:8px}
+.tool2d canvas{position:absolute;inset:0;width:100%;height:100%}
+.btn{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--blue)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
+</style>
+<style>
+.dz{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:16px;align-items:start}
+.dcan{position:relative;height:min(62vh,560px);min-height:340px;overflow:hidden;padding:0}
+.dcan canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;border-radius:10px}
+.dcan canvas:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.dtop{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap}
+.dctl h3{font-size:16px;margin:14px 0 8px;color:var(--mute)}
+.seg.wrap{flex-wrap:wrap}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vtab input{min-height:36px;padding:4px 6px;font-size:14px}
+.vtab td{padding:3px 4px;vertical-align:middle}
+.vtab tr.sel td{background:color-mix(in srgb,var(--hot) 12%,transparent)}
+.warn{font-size:14px;color:var(--warn);margin:6px 0 0}
+.dsum{font-size:14px;color:var(--mute);margin:8px 0 0}
+@media(max-width:1000px){.dz{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row3{grid-template-columns:1fr 1fr}}
+</style>
+<section id="designer" class="band sec g-soft">
+<div class="wrap">
+  <h2>Tool designer</h2>
+  <p class="lede">Shape the cutting edge of the punch and the die. The outline drawn here is the contact surface used by the FE model, so radii, chamfers, drawn profiles, land, relief and face angle all enter the simulation. Choose <b>Draw</b> to place your own points: drag them, double-click the canvas to add a point, and give each corner its own radius.</p>
+  <div class="dz">
+    <div class="pane dcan"><canvas id="dCan" tabindex="0" aria-label="Edge profile editor. In Draw mode, drag the numbered points; double-click to add a point; Delete removes the selected point."></canvas>
+      <div class="dtop"><div class="seg" id="dView"><button type="button" data-v="edge">Edge detail</button><button type="button" data-v="both">Both tools</button></div></div>
+    </div>
+    <div class="pane card dctl">
+      <div class="seg" id="dTool"><button type="button" data-v="punch">Punch</button><button type="button" data-v="die">Die</button></div>
+      <h3>Edge type</h3>
+      <div class="seg wrap" id="dKind"><button type="button" data-v="sharp">Sharp</button><button type="button" data-v="radius">Radius</button><button type="button" data-v="chamfer">Chamfer</button><button type="button" data-v="double">Double</button><button type="button" data-v="custom">Draw</button></div>
+      <div id="dPar" style="margin-top:10px"></div>
+      <h3>Behind the edge</h3>
+      <div class="row3">
+        <div class="f"><label for="dLand">Land</label><div class="unit"><input id="dLand" type="number" step="any" min="0" max="20"><span>mm</span></div></div>
+        <div class="f"><label for="dRel">Relief</label><div class="unit"><input id="dRel" type="number" step="any" min="0" max="15"><span>°</span></div></div>
+        <div class="f" id="dFaceBox"><label for="dFace">Face angle</label><div class="unit"><input id="dFace" type="number" step="any" min="0" max="20"><span>°</span></div></div>
+      </div>
+      <p class="hint" style="margin-top:0">Relief: taper behind a straight land (die opening, or punch back taper); 0 = straight flank. Face angle: concave punch face rising away from the edge.</p>
+      <div id="dSum" class="dsum"></div>
+      <div class="ctl"><button class="btn pri" id="dRun" type="button">Simulate with these tools</button><button class="btn" id="dCopy" type="button">Copy profiles</button><button class="btn" id="dPaste" type="button">Paste profiles</button></div>
+      <p class="hint" id="dMsg"></p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section id="results" class="band sec">
+<div class="wrap">
+  <h2 id="resTitle">Results</h2>
+  <p class="lede" id="resLede">Run a simulation to see forces, cut-edge zones and tool loading.</p>
+  <div class="grid2">
+    <div class="pane card">
+      <h3>Force–stroke curve and shear angle</h3>
+      <p class="mute" style="margin:0;font-size:14px">Shear angle effect by sectional superposition of the FE force per unit cut length.</p>
+      <div class="ctl">
+        <div class="f"><label for="shK">Punch face</label><select id="shK" style="width:150px"><option value="none">Flat</option><option value="single">Single shear</option><option value="roof">Rooftop shear</option></select></div>
+        <div class="f"><label for="shA">Angle</label><div class="unit" style="width:110px"><input id="shA" type="number" min="0.5" max="15" step="0.5" value="2"><span>°</span></div></div>
+        <div class="mute num" id="shOut" style="font-size:14px;padding-bottom:10px"></div>
+      </div>
+      <div class="fig" id="fForce"></div>
+    </div>
+    <div class="pane card">
+      <h3>Tool loading along the cutting edge</h3>
+      <p class="mute" style="margin:0;font-size:14px">Position s along the profile: negative = punch face, 0 = edge, positive = flank. Peak contact pressure and Archard wear depth per 10 000 strokes.</p>
+      <div class="ctl"><div class="seg" id="ldTool"><button type="button" data-v="punch">Punch</button><button type="button" data-v="die">Die</button></div><div class="seg" id="ldQ"><button type="button" data-v="p">Pressure</button><button type="button" data-v="w">Wear</button></div></div>
+      <div class="fig" id="fLoad"></div>
+    </div>
+    <div class="pane card">
+      <h3>Tool stress at peak force</h3>
+      <p class="mute" style="margin:0;font-size:14px" id="tsNote">Linear-elastic FE of the tool tip under the contact tractions at peak punch force.</p>
+      <div class="ctl"><div class="seg" id="tsTool"><button type="button" data-v="punch">Punch</button><button type="button" data-v="die">Die</button></div><div class="seg" id="tsF"><button type="button" data-v="vm">von Mises</button><button type="button" data-v="s1">Max. principal</button></div></div>
+      <div class="tool2d"><canvas id="cTool" aria-label="Tool stress contour"></canvas><div class="legend" id="tsLeg" style="left:10px;top:10px;bottom:auto"></div></div>
+    </div>
+    <div class="pane card">
+      <h3>Cut edge geometry</h3>
+      <p class="mute" style="margin:0;font-size:14px">FE geometry of both cut edges at the end of the stroke, horizontal scale ×3; colour bars mark rollover, burnish and fracture.</p>
+      <div id="edgeDraw" style="height:280px;margin-top:8px"></div>
+      <div class="scroll"><table class="num" id="edgeTab"></table></div>
+    </div>
+  </div>
+  <div class="pane card" style="margin-top:16px">
+    <h3>Numerical quality and export</h3>
+    <div class="scroll"><table id="numTab"></table></div>
+    <div class="ctl"><button class="btn" id="cpCsv" type="button">Copy force–stroke CSV</button><button class="btn" id="cpJson" type="button">Copy result summary (JSON)</button><span class="mute" id="cpMsg" style="font-size:14px"></span></div>
+  </div>
+</div>
+</section>
+
+<style>
+.lgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:end}
+.lk{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0}
+.lk .pane{padding:12px 14px}
+.lk .k{font-size:13px;color:var(--mute);font-weight:500}
+.lk .v{font:600 26px var(--font);line-height:1.15;margin-top:2px}
+.lk .s{font-size:13px;color:var(--mute)}
+.lk .gov{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.worn{position:relative;height:300px;margin-top:8px;border-radius:8px;overflow:hidden}
+.worn canvas{position:absolute;inset:0;width:100%;height:100%}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.lg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.pb2{height:6px;border-radius:3px;background:var(--line);overflow:hidden;width:220px;max-width:50vw}
+.pb2 i{display:block;height:100%;width:0;background:var(--blue)}
+@media(max-width:1100px){.lgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.lgrid{grid-template-columns:1fr 1fr}}
+</style>
+<section id="life" class="band sec g-aurora">
+<div class="wrap">
+  <h2>Tool life and production</h2>
+  <p class="lede">Wear evolution: the Archard wear computed from the FE contact (force × slip on each part of the edge) is applied to both tool profiles, and the cut is simulated again at increasing wear. The run ends a regrind interval when the burr on the part or the wear depth reaches its limit; the regrind allowance then sets the production life of the punch and the die.</p>
+  <div class="pane card" style="background:var(--bg)">
+    <div class="lgrid">
+      <div class="f"><span class="lbl">Part</span><div class="seg" id="lPart"><button type="button" data-v="hole">Hole (piercing)</button><button type="button" data-v="blank">Blank</button></div></div>
+      <div class="f"><label for="lBurr">Burr limit</label><div class="unit"><input id="lBurr" type="number" step="any" min="0.005" max="2"><span>mm</span></div></div>
+      <div class="f"><label for="lWear">Wear limit</label><div class="unit"><input id="lWear" type="number" step="any" min="0.002" max="1"><span>mm</span></div></div>
+      <div class="f"><label for="lKb">Burr factor k<sub>b</sub></label><input id="lKb" type="number" step="any" min="0.1" max="5"></div>
+      <div class="f"><label for="lDmax">Wear to simulate</label><div class="unit"><input id="lDmax" type="number" step="any" min="0.01" max="0.5"><span>mm</span></div></div>
+    </div>
+    <div class="ctl"><button class="btn pri" id="lifeRun" type="button">Run tool-life study</button><div class="pb2" id="lifePb" hidden><i></i></div><span class="mute num" id="lifeMsg" style="font-size:14px"></span></div>
+    <p class="hint"><span id="lifeTime">Six FE runs (new tools and five wear states) with the solver quality chosen above.</span> The burr height is the burr factor times the equivalent radius of the worn edge that forms it (die edge for the hole, punch edge for the blank); the FE burr is plotted for comparison.</p>
+  </div>
+  <div class="lk" id="lifeK"></div>
+  <div class="grid2">
+    <div class="pane card" style="background:var(--bg)"><h3>Burr on the part</h3><p class="mute" style="margin:0;font-size:14px" id="lBurrNote">Run the study to see the burr grow with the strokes.</p><div class="fig" id="fBurr"></div><div class="lg" id="lBurrLg"></div></div>
+    <div class="pane card" style="background:var(--bg)"><h3>Worn tool profiles</h3><div class="ctl" style="margin-top:4px"><div class="seg" id="lWornT"><button type="button" data-v="punch">Punch</button><button type="button" data-v="die">Die</button></div></div><div class="worn"><canvas id="cWorn" aria-label="Worn edge profiles at each wear state"></canvas></div><div class="lg" id="lWornLg"></div></div>
+    <div class="pane card" style="background:var(--bg)"><h3>Cut edge as the tools wear</h3><p class="mute" style="margin:0;font-size:14px" id="lZoneNote">FE results at each wear state; zone heights in % of the sheet thickness.</p><div class="fig" id="fZones"></div><div class="lg" id="lZoneLg"></div></div>
+    <div class="pane card" style="background:var(--bg)"><h3>Production: regrind cycles</h3><p class="mute" style="margin:0;font-size:14px" id="lSawNote">Burr on the part over the production life, with a regrind at each limit.</p><div class="fig" id="fSaw"></div></div>
+  </div>
+  <div class="pane card" style="margin-top:16px;background:var(--bg)">
+    <h3>Production data</h3>
+    <div class="pgrid" style="margin-top:8px">
+      <div class="f"><label for="pSpm">Strokes per minute</label><input id="pSpm" type="number" step="any" min="1" max="2000"></div>
+      <div class="f"><label for="pOee">Overall equipment effectiveness</label><div class="unit"><input id="pOee" type="number" step="any" min="5" max="100"><span>%</span></div></div>
+      <div class="f"><label for="pPps">Parts per stroke</label><input id="pPps" type="number" step="any" min="1" max="200"></div>
+      <div class="f"><label for="pHday">Production hours per day</label><div class="unit"><input id="pHday" type="number" step="any" min="1" max="24"><span>h</span></div></div>
+      <div class="f"><label for="pAllP">Punch regrind allowance</label><div class="unit"><input id="pAllP" type="number" step="any" min="0" max="50"><span>mm</span></div></div>
+      <div class="f"><label for="pAllD">Die regrind allowance</label><div class="unit"><input id="pAllD" type="number" step="any" min="0" max="50"><span>mm</span></div></div>
+      <div class="f"><label for="pExtra">Extra removal per regrind</label><div class="unit"><input id="pExtra" type="number" step="any" min="0" max="2"><span>mm</span></div></div>
+      <div class="f"><label for="pDown">Downtime per regrind</label><div class="unit"><input id="pDown" type="number" step="any" min="0" max="48"><span>h</span></div></div>
+      <div class="f"><label for="pCP">Punch price</label><div class="unit"><input id="pCP" type="number" step="any" min="0"><span>€</span></div></div>
+      <div class="f"><label for="pCD">Die price</label><div class="unit"><input id="pCD" type="number" step="any" min="0"><span>€</span></div></div>
+      <div class="f"><label for="pCR">Regrind cost (set)</label><div class="unit"><input id="pCR" type="number" step="any" min="0"><span>€</span></div></div>
+      <div class="f"><label for="pCH">Press hour rate</label><div class="unit"><input id="pCH" type="number" step="any" min="0"><span>€/h</span></div></div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="pane card" style="background:var(--bg)"><h3>Production life</h3><div class="scroll"><table class="num" id="prodTab"><tbody><tr><td class="mute">Run the tool-life study.</td></tr></tbody></table></div></div>
+    <div class="pane card" style="background:var(--bg)"><h3>Strokes per regrind by tool steel and coating</h3><p class="mute" style="margin:0 0 6px;font-size:14px">Same worn shapes, wear rate scaled with each material's wear coefficient and hardness. Rows marked ⚠ have a chipping or plastic-deformation risk at this load.</p><div id="lifeMat" class="scroll"><p class="mute">–</p></div></div>
+  </div>
+  <div class="pane card" style="margin-top:16px;background:var(--bg)"><h3>Wear states</h3><div class="scroll"><table class="num" id="lifeTab"></table></div><div class="ctl"><button class="btn" id="lifeCsv" type="button">Copy wear states (CSV)</button><span class="mute" id="lifeCp" style="font-size:14px"></span></div></div>
+</div>
+</section>
+
+<style>
+.adv{display:grid;gap:10px}
+.rec{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;padding:14px 16px;border-left:5px solid var(--line)}
+.rec.risk{border-left-color:var(--hot)}.rec.improve{border-left-color:var(--warn)}.rec.good{border-left-color:var(--ok)}
+.rec .tag{font:600 15px var(--font)}
+.rec .st{font-size:13px;font-weight:600;text-transform:none}
+.rec.risk .st{color:var(--hot)}.rec.improve .st{color:var(--warn)}.rec.good .st{color:var(--ok)}
+.rec h3{font-size:18px;margin-bottom:4px}
+.rec p{margin:0 0 4px;font-size:15px}
+.rec .eff{font-weight:500}
+.rec .rf{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.rec{grid-template-columns:minmax(0,1fr);gap:4px}}
+</style>
+<section id="advisor" class="band sec g-soft">
+<div class="wrap">
+  <h2 id="advTitle">Design advisor</h2>
+  <p class="lede">Recommendations computed from the current simulation, checked against published AHSS tooling guidance. Each item names its source.</p>
+  <div class="adv" id="adv"></div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="pane card" style="background:var(--bg)"><h3>Tool steel ranking for this cut</h3><p class="mute" style="margin:0 0 6px;font-size:14px">Same FE loads, current coating and lubrication. Chipping index &gt; 1: fatigue cracks from carbides expected.</p><div class="scroll"><table class="stack num" id="rankTool"></table></div></div>
+    <div class="pane card" style="background:var(--bg)"><h3>Coating ranking for this cut</h3><p class="mute" style="margin:0 0 6px;font-size:14px">Two-layer Archard model with the current tool steel. Relative wear coefficients are estimates; calibrate under Tooling.</p><div class="scroll"><table class="stack num" id="rankCoat"></table></div></div>
+  </div>
+</div>
+</section>
+
+<style>
+.hm{display:grid;gap:3px;font-size:14px}
+.hc{padding:8px 6px;text-align:center;border-radius:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hh{font-weight:600;color:var(--mute);font-size:13px}
+.hy{font-weight:600;text-align:right;color:var(--mute);font-size:13px}
+.hv.best{outline:3px solid var(--ink);outline-offset:-3px}
+.hv.na{background:var(--panel);color:var(--mute)}
+.wts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bestc{padding:16px;border:2px solid var(--blue);border-radius:10px}
+.bestc .v{font:600 28px var(--font)}
+@media(max-width:700px){.wts{grid-template-columns:1fr 1fr}}
+</style>
+<section id="optimise" class="band sec">
+<div class="wrap">
+  <h2>Optimisation study</h2>
+  <p class="lede">A design of experiments: one FE run per combination (fast mesh, run in parallel threads). Each design is scored on wear-limited tool life, edge chipping safety, cut-edge quality and force, with the weights below.</p>
+  <div class="pane card">
+    <div class="grid2">
+      <div class="f"><label for="doeX">Clearance values (% per side)</label><input id="doeX" type="text" value="6, 9, 12, 15, 18"></div>
+      <div class="f"><label for="doeYk">Second variable</label><div class="row2"><select id="doeYk"><option value="rp">Punch edge radius (mm)</option><option value="pcl">Punch chamfer length (mm)</option><option value="t">Sheet thickness (mm)</option><option value="mat">Material</option><option value="rd">Die edge radius (mm)</option><option value="mu">Friction coefficient</option></select><input id="doeY" type="text" value="0.01, 0.05, 0.1, 0.2" aria-label="Second variable values"></div></div>
+    </div>
+    <div class="wts" style="margin-top:6px">
+      <div class="f"><label for="wL">Tool life: <b id="wLv"></b></label><input id="wL" type="range" min="0" max="10" value="4"></div>
+      <div class="f"><label for="wC">Edge safety: <b id="wCv"></b></label><input id="wC" type="range" min="0" max="10" value="3"></div>
+      <div class="f"><label for="wQ">Cut-edge quality: <b id="wQv"></b></label><input id="wQ" type="range" min="0" max="10" value="2"></div>
+      <div class="f"><label for="wF">Low force: <b id="wFv"></b></label><input id="wF" type="range" min="0" max="10" value="1"></div>
+    </div>
+    <div class="ctl"><button class="btn pri" id="doeRun" type="button">Run study</button><span class="mute num" id="doeMsg" style="font-size:14px"></span></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="pane card"><div class="ctl" style="margin-top:0"><h3 style="margin-right:auto">Design map</h3><select id="doeShow" style="width:auto"><option value="score">Overall score</option><option value="life">Tool life (k strokes)</option><option value="chip">Chipping index</option><option value="vm">Peak edge stress (MPa)</option><option value="burr">Burr (% t)</option><option value="burn">Burnish (% t)</option><option value="eps">Edge strain</option><option value="F">Peak force (kN)</option></select></div><div id="doeMap" style="margin-top:10px" class="scroll"><p class="mute">Run the study to fill the map.</p></div></div>
+    <div class="pane card"><h3>Best design</h3><div id="doeBest" style="margin-top:8px"><p class="mute">–</p></div><div class="fig" id="doeRule" style="height:220px"></div></div>
+  </div>
+  <div class="pane card" style="margin-top:16px"><h3>All runs</h3><div class="scroll"><table class="num" id="doeTab"></table></div></div>
+</div>
+</section>
+
+<style>
+.matd{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.matd{grid-template-columns:minmax(0,1fr)}}
+.src{display:inline-block;font-size:12px;font-weight:600;padding:2px 7px;border-radius:10px;white-space:nowrap}
+.src.m{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.src.s{background:color-mix(in srgb,var(--mute) 18%,transparent);color:var(--mute)}
+</style>
+<section id="materials" class="band sec g-soft">
+<div class="wrap">
+  <h2>Material library</h2>
+  <p class="lede">Advanced high-strength steels from 600 to 1950 MPa plus reference grades. <span class="src m">measured</span> values come from one consistent study; <span class="src s">typical</span> values sit inside the standard range, with the true fracture strain estimated. Click a row to load it into the simulator.</p>
+  <div class="pane card" style="background:var(--bg)"><div class="scroll"><table class="stack" id="matTab"></table></div></div>
+  <div class="matd" style="margin-top:16px">
+    <div class="pane card" style="background:var(--bg)"><h3 id="mdName">Flow curve</h3><p class="mute" style="margin:0;font-size:14px" id="mdSub"></p><div class="fig" id="fFlow" style="height:300px"></div></div>
+    <div class="pane card" style="background:var(--bg)">
+      <h3>Custom material</h3>
+      <p class="mute" style="margin:0 0 8px;font-size:14px">Starts from the selected grade. Optionally paste true stress–strain pairs (strain, MPa per line) to replace the fitted hardening law.</p>
+      <div class="row2"><div class="f"><label for="cYS">Rp0.2 (MPa)</label><input id="cYS" type="number"></div><div class="f"><label for="cUTS">Rm (MPa)</label><input id="cUTS" type="number"></div></div>
+      <div class="row2"><div class="f"><label for="cAg">Uniform elong. Ag (%)</label><input id="cAg" type="number" step="0.1"></div><div class="f"><label for="cTFS">True fracture strain</label><input id="cTFS" type="number" step="0.01"></div></div>
+      <div class="row2"><div class="f"><label for="cAl">Swift weight α (0 = Voce)</label><input id="cAl" type="number" step="0.05" min="0" max="1"></div><div class="f"><label for="cHV">Hardness (HV)</label><input id="cHV" type="number"></div></div>
+      <div class="f"><label for="cTab">True stress–strain table (optional)</label><textarea id="cTab" placeholder="0.00, 820&#10;0.05, 1010&#10;0.20, 1150&#10;0.60, 1260"></textarea></div>
+      <button class="btn pri" id="cUse" type="button">Use custom material</button> <span class="mute" id="cMsg" style="font-size:14px"></span>
+    </div>
+  </div>
+</div>
+</section>
+
+<section id="tooling" class="band sec">
+<div class="wrap">
+  <h2>Tooling data and wear model</h2>
+  <p class="lede">Approximate typical values used by the tool-life and chipping models. The fatigue limit at carbides follows Kitagawa–Takahashi: Δσ<sub>th</sub> = ΔK<sub>th</sub> / (0.73 √(π a)), capped at 0.6 R<sub>c0.2</sub>.</p>
+  <div class="grid2">
+    <div class="pane card"><h3>Tool steels</h3><div class="scroll"><table class="num" id="toolTab"></table></div></div>
+    <div class="pane card"><h3>Coatings</h3><div class="scroll"><table class="num" id="coatTab"></table></div></div>
+  </div>
+  <div class="pane card" style="margin-top:16px">
+    <h3>Wear model settings and calibration</h3>
+    <p class="mute" style="margin:0 0 8px;font-size:14px">Archard: wear depth per stroke w = K/H · Σ(p · slip) from the FE contact history. The absolute life depends on K; enter one observed tool life for the current setup to calibrate K, then compare designs.</p>
+    <div class="grid3">
+      <div class="f"><label for="kBase">K (uncoated, oiled), dimensionless</label><input id="kBase" type="number" step="0.000001"></div>
+      <div class="f"><label for="wLim">Allowed edge wear before regrind</label><div class="unit"><input id="wLim" type="number" step="0.005" min="0.005"><span>mm</span></div></div>
+      <div class="f"><label for="obsLife">Observed strokes between regrinds (current setup)</label><div class="row2"><input id="obsLife" type="number" placeholder="e.g. 80000"><button class="btn" id="calib" type="button">Calibrate</button></div></div>
+    </div>
+    <p class="mute num" id="calMsg" style="font-size:14px;margin:4px 0 0"></p>
+  </div>
+</div>
+</section>
+
+<style>
+.mgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:start}
+@media(max-width:1000px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.meth h3:first-child{margin-top:0}
+.meth h3{margin:22px 0 6px}
+.meth p,.meth li{font-size:16px}
+.eq{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.refs li{margin-bottom:6px;font-size:14px}
+.refs a{overflow-wrap:anywhere}
+</style>
+<section id="method" class="band sec g-soft g-grid">
+<div class="wrap">
+  <h2>Method, validation and limits</h2>
+  <p class="lede">What the solver computes, how it was checked, and where it stops being reliable.</p>
+  <div class="mgrid">
+  <div class="meth">
+  <h3>Finite-element model</h3>
+  <p>Explicit dynamic, updated-Lagrangian FE in 2D: axisymmetric for round punches (exact for a round hole in isotropic sheet; the 3D view revolves the solution) or plane strain for straight cut lines. The sheet is meshed with crossed linear triangles, refined so that at least five elements span the clearance gap. Volumetric locking under plastic flow is removed by nodally averaging the volumetric strain rate (the average-nodal-pressure idea of Bonet &amp; Burton). Stresses follow a hypoelastic J2 law with the Jaumann rate and a radial return.</p>
+  <div class="eq">σ_y = [α·K(ε₀+ε̄ᵖ)ⁿ + (1−α)(σ₀ + Q(1−e^(−bε̄ᵖ)))] · [1 + C ln(ε̇/ε̇₀)] · [1 − T*^m]
+
+Swift (K, ε₀, n) and Voce (σ₀, Q, b) are fitted to Rp0.2, Rm and Ag through the Considère condition dσ/dε = σ at ε_u = ln(1+Ag).
+Heat: ΔT = 0.9 σ_y Δε̄ᵖ / (ρc), nodal conduction (k = 40 W/mK) on the reference mesh, time scaled to the real punch speed.</div>
+  <h3>Fracture and cut-edge zones</h3>
+  <p>Uncoupled ductile damage with element deletion and node release at crack tips. The normalised Cockcroft–Latham criterion uses the true fracture strain from tensile tests directly, with no tuning factor.</p>
+  <div class="eq">D = ∫ max(σ₁,0)/σ̄ dε̄ᵖ / ε_f        element removed at D = 1
+burnish ≈ punch penetration at macro-crack onset (crack ≈ 0.08 t) − rollover
+fracture = t − rollover − burnish
+rollover, fracture angle: measured on the ordered boundary of each piece,
+against local surface lines (slug dishing does not count as rollover)</div>
+  <h3>Tool profiles, contact and loading</h3>
+  <p>Punch and die are rigid profiles: a control polygon (radius, chamfer, double chamfer or drawn points) whose corners are rounded with their own radii, plus a straight land with relief behind it and an optional concave face angle. Contact is kinematic with Coulomb friction against this exact outline. Contact force and the net slip of each node over short intervals are binned along the profile (filtering numerical oscillation along the tool surface). Tool stresses come from a separate linear-elastic FE of the punch or die tip, meshed uniformly over the whole edge zone and loaded by the contact tractions at peak force.</p>
+  <h3>Wear evolution and tool life</h3>
+  <p>Archard wear depth per stroke is (K/H)·w(s), with w the FE wear work (force × slip) per unit area along the edge. The study applies this wear to both profiles (inner envelope of the moved outline) and simulates the cut again with the worn tools at five increasing wear depths; the stroke axis follows from K/H of the chosen tool steel and coating (coating first, then substrate). Edge rounding is the radius of a round edge with the same set-back of the cutting edge from the corner of the worn face and flank lines.</p>
+  <div class="eq">ΔN = Δd / ((K/H) · w_max)          N mapped for any tool steel / coating
+burr on the part = k_b · r_eq(edge that forms it)     hole: die edge, blank: punch edge
+regrind removal = flank-wear height + extra;   regrinds = allowance / removal</div>
+  <h3>Quasi-static accuracy</h3>
+  <p>Mass scaling is variable: 1/16 of the mass during the elastic-plastic onset, then full. The slug starts with the quasi-static velocity field, and rigid-body motion far from the cut is lightly damped. Every run reports its kinetic-to-internal energy ratio.</p>
+  </div>
+  <div class="meth">
+  <h3>Validation runs (this solver version)</h3>
+  <div class="scroll"><table class="num" id="valTab"></table></div>
+  <h3>Limits</h3>
+  <ul id="limits"></ul>
+  </div>
+  </div>
+  <h3 style="margin:28px 0 8px">References</h3>
+  <ol class="refs" id="refs"></ol>
+</div>
+</section>
+</main>
+
+<footer class="afoot"><span>{{NAME}} <!--VERSION--> · finite-element simulation of shear cutting · {{LICENSE}} licence</span><a href="{{REPO}}">Source code and downloads</a></footer>
+<style>.afoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:26px max(5vw,16px) 34px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}.afoot a{color:var(--ink-2)}</style>
+<!--SCRIPTS-->
+</body>
+</html>

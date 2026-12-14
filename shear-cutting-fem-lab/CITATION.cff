@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Shear Cutting FEM Lab"
+abstract: "Finite-element simulation of punching and blanking of high-strength steel sheet with cutting-edge design, cut-edge quality, tool stress, Archard wear evolution and production-life prediction, available as a web app, a desktop program and a Python package."
+authors:
+  - name: "Aju Sukumaran Menon"
+    affiliation: "Jönköping University"
+version: "2.0.0"
+date-released: "2026-12-14"
+license: "MIT"
+repository-code: "https://github.com/ajus00/ajumenon.github.io/tree/main/shear-cutting-fem-lab"
+url: "https://ajumenon.com/shear-cutting-fem-lab/"
+keywords:
+  - finite element method
+  - shear cutting
+  - punching
+  - blanking
+  - advanced high-strength steel
+  - tool wear
+  - Archard

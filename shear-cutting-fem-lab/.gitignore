@@ -1,0 +1,14 @@
+# build and test outputs
+dist/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+.ipynb_checkpoints/
+python/notebooks/*.csv
+# desktop binaries are attached to releases, not committed
+desktop/ShearCuttingFEMLab-*
+desktop/*.syso
+.DS_Store

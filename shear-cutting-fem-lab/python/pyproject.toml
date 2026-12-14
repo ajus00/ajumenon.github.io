@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scfem"
+dynamic = ["version"]
+description = "Shear Cutting FEM Lab: finite-element simulation of punching high-strength steel, tool edge design and tool life"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["mini-racer>=0.12", "numpy>=1.22", "matplotlib>=3.6", "pandas>=1.5"]
+keywords = ["finite element", "sheet metal", "punching", "blanking", "AHSS", "tool wear", "Archard"]
+classifiers = ["Programming Language :: Python :: 3", "Topic :: Scientific/Engineering", "Intended Audience :: Science/Research"]
+
+[project.optional-dependencies]
+notebook = ["jupyterlab", "ipykernel"]
+
+[tool.setuptools]
+packages = ["scfem"]
+
+[tool.setuptools.package-data]
+scfem = ["js/*.js"]
+
+[tool.setuptools.dynamic]
+version = { attr = "scfem._version.__version__" }
