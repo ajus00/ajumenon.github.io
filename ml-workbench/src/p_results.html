@@ -1,0 +1,49 @@
+<section class="page" id="pg-results" hidden>
+<style>
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}.ctl label{display:inline;font-size:.9375rem}.ctl select{width:auto;min-height:44px}
+.rstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:32px 40px}
+.rstats .t b{font-size:clamp(2.5rem,1.8rem + 2.4vw,3.75rem);letter-spacing:-.035em}.rstats .t.long b{font-size:clamp(2rem,1.4rem + 1.8vw,2.75rem)}
+.rgrid .fig{min-height:340px}
+.cmt td{min-width:3.4em}
+.srf{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:center}
+.srf .fig{min-height:420px}
+.legend-seq{height:10px;border-radius:99px;background:linear-gradient(90deg,var(--q0),var(--q1),var(--q2),var(--q3),var(--q4))}
+.legend-ends{display:flex;justify-content:space-between;margin-top:8px;font-size:.875rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+#srfSide{display:grid;gap:20px}
+#rsStale{margin-top:24px}
+.err{color:var(--bad)}.okc{color:var(--good)}
+@media(max-width:900px){.srf{grid-template-columns:minmax(0,1fr)}.srf .fig{min-height:360px}}
+</style>
+<header class="phead bg-aurora"><div class="wrap wide">
+  <div><p class="eyebrow" id="rsEyebrow">Results</p><h1 id="rsTitle">Results</h1><p class="lead" id="rsSub"></p></div>
+  <div class="actions"><button class="btn" id="rsRetrain">Retrain</button><button class="btn pri" id="toPredict">Use the model</button></div>
+</div>
+<div class="wrap wide"><p class="note" id="rsStale" hidden>Data settings changed after this model was trained. These results use the old settings; retrain to apply the new ones.</p></div>
+</header>
+<section class="band"><div class="wrap wide"><div class="rstats tiles" id="rsTiles"></div><p class="hint" id="rsCmp" style="margin-top:32px;max-width:72ch"></p></div></section>
+<section class="band bg-soft"><div class="wrap wide">
+  <div class="bhead"><h2>How close the predictions come</h2><p class="lead">Rows the model never saw during training, unless you switch the set.</p></div>
+  <div class="grid g2 rgrid">
+    <div class="card"><header><h2 id="c1Title">Predicted vs actual</h2><div class="seg" id="c1Set" role="group" aria-label="Rows"><button data-set="te" aria-pressed="true">Test</button><button data-set="va">Validation</button><button data-set="tr">Train</button></div></header><div class="fig"><canvas id="c1"></canvas></div><div id="c1Extra"></div></div>
+    <div class="card"><header><h2 id="c2Title">Residuals</h2></header><div class="fig" id="c2Box"><canvas id="c2"></canvas></div><div id="c2Extra"></div></div>
+  </div>
+</div></section>
+<section class="band"><div class="wrap wide">
+  <div class="bhead"><h2>What drives the predictions</h2><p class="lead">Which inputs matter, and how the prediction moves as one of them changes.</p></div>
+  <div class="grid g2 rgrid">
+    <div class="card"><header><h2>Feature importance</h2><span class="hint" id="impNote"></span></header><div class="bars" id="impBars"></div></div>
+    <div class="card"><header><h2>Partial dependence</h2><div class="ctl"><label for="pdFeat">Input</label><select id="pdFeat"></select><select id="pdCls" hidden aria-label="Class"></select></div></header><div class="fig"><canvas id="pdC"></canvas></div><p class="hint" id="pdNote" style="margin-top:16px">Average prediction as one input varies and the others keep their observed values. Thin lines show individual rows.</p></div>
+  </div>
+</div></section>
+<section class="band bg-soft"><div class="wrap wide">
+  <div class="card srf">
+    <div class="fig"><canvas id="srfC"></canvas></div>
+    <div id="srfSide"><h2>Response surface</h2><p class="hint" id="srfNote"></p>
+      <div class="ctl"><label for="rsX">Across</label><select id="rsX"></select><label for="rsY">Up</label><select id="rsY"></select><select id="rsCls" hidden aria-label="Class"></select></div>
+      <div id="srfLegend"></div><p class="hint">The other inputs stay at the values set on the Predict page.</p></div>
+  </div>
+</div></section>
+<section class="band"><div class="wrap wide">
+  <div class="card"><header><h2>Predictions</h2><div class="ctl"><div class="seg" id="ptSet" role="group" aria-label="Rows"><button data-set="te" aria-pressed="true">Test</button><button data-set="va">Validation</button><button data-set="tr">Train</button><button data-set="all">All rows</button></div><button class="btn sm dl" id="ptDl">Download CSV</button><button class="btn sm" id="ptCopy">Copy as CSV</button></div></header><div class="tablewrap" id="ptTable"></div></div>
+</div></section>
+</section>

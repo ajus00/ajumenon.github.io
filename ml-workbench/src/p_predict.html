@@ -1,0 +1,66 @@
+<section class="page" id="pg-predict" hidden>
+<style>
+#prSrc{margin-top:clamp(20px,2.6vw,32px)}
+.inputs{align-content:start}
+.inputs>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.inputs h2,.readout h2{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+#wiInputs{display:grid;gap:6px}
+.inp{display:grid;gap:2px;padding:12px 0 10px;border-bottom:1px solid var(--line)}.inp:last-child{border:0}
+.inp .row>label{color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inp input[type=number]{width:8.5em;min-width:0;min-height:44px;text-align:right}.inp select{min-height:44px;width:100%}
+.inp .rng{display:flex;justify-content:space-between;gap:8px;font-size:.8125rem;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.inp.out input[type=number]{border-color:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 15%,transparent)}
+.wbig{display:grid;gap:12px}.wbig b{font-size:clamp(3rem,2rem + 4vw,5rem);font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--accent);overflow-wrap:anywhere}
+.wbig span{font-size:1.0625rem;color:var(--ink-2)}
+.cdot{display:inline-block;width:.42em;height:.42em;margin-right:.18em;border-radius:50%;vertical-align:.18em}
+.profhead{display:grid;gap:6px;padding-top:28px;border-top:1px solid var(--line)}.profhead h3{font-size:1.125rem}
+.prof2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.pf{padding:16px 18px 10px;border-radius:var(--r-md);background:var(--bg-2)}
+.pf h3{display:flex;justify-content:space-between;gap:10px;font-size:.9375rem;font-weight:600;letter-spacing:-.01em}.pf h3 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf h3 span:last-child{color:var(--ink-2);font-weight:500;font-variant-numeric:tabular-nums}
+.pf .fig{min-height:130px;margin-top:6px}.pf canvas{cursor:crosshair}
+.vars table.tb input[type=number]{width:7em;min-height:40px;text-align:right}.vars table.tb td{white-space:nowrap}
+.vars table.tb th,.vars table.tb td{padding:8px 10px}
+.brow{display:flex;flex-wrap:wrap;gap:10px}
+#bPaste{margin-top:16px}#bTable{margin-top:20px}#bMsg{margin-top:16px}
+#oRes{margin-top:8px}
+.otop{display:grid;gap:12px}
+</style>
+<header class="phead bg-aurora"><div class="wrap wide">
+  <div><p class="eyebrow">Predict</p><h1>Ask the model what if</h1><p class="lead">Try scenarios, predict a whole file of new rows, or search for the best inputs.</p></div>
+  <div class="seg" id="prTabs" role="group" aria-label="Mode"><button data-pt="whatif" aria-pressed="true">What-if</button><button data-pt="batch">Predict a file</button><button data-pt="opt">Optimise</button></div>
+</div>
+<div class="wrap wide"><p class="note" id="prSrc"></p></div>
+</header>
+<div id="pt-whatif">
+  <section class="band bg-soft"><div class="wrap wide">
+    <div class="tool">
+      <div class="controls inputs"><header><h2>Inputs</h2><button class="link" id="wiReset">Typical values</button></header><div id="wiInputs"></div></div>
+      <div class="readout"><h2 id="wiOutTitle">Prediction</h2><div class="wbig" id="wiBig"></div><div id="wiProbs" class="bars"></div><p class="note bad" id="wiExtra" hidden></p>
+        <div class="profhead"><h3>Profiler</h3><p class="hint">How the prediction would change if only one input moved. Click a curve to set that input.</p></div>
+        <div class="prof2" id="wiProf"></div></div>
+    </div>
+  </div></section>
+</div>
+<div id="pt-batch" hidden>
+  <section class="band bg-soft"><div class="wrap wide">
+    <div class="card"><header><h2>Predict a new file</h2><span class="hint">Columns are matched by name. The target column is not needed.</span></header>
+      <div class="brow"><label class="btn pri" for="bFile">Choose a file</label><input type="file" id="bFile" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods" hidden><button class="btn" id="bPasteBtn">Paste rows</button><button class="btn" id="bCopy" disabled>Copy results as CSV</button><button class="btn dl" id="bDl" disabled>Download CSV</button></div>
+      <div id="bPaste" hidden><textarea id="bText" aria-label="Rows to predict" placeholder="Paste rows with the same column headers"></textarea><button class="btn" id="bLoad" style="margin-top:12px">Predict pasted rows</button></div>
+      <div id="bMsg"></div><div class="tablewrap" id="bTable" hidden></div></div>
+  </div></section>
+</div>
+<div id="pt-opt" hidden>
+  <section class="band bg-soft"><div class="wrap wide">
+    <div class="tool">
+      <div class="controls vars"><h2 style="font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem)">Search settings</h2>
+        <label for="oGoal">Goal<select id="oGoal"></select></label>
+        <label for="oTarget" id="oTargetRow" hidden>Target value<input type="number" id="oTarget" step="any"></label>
+        <p class="hint">Tick the inputs the search may change; the others keep their what-if values. Ranges start at the training data, where the model is reliable.</p>
+        <div class="tablewrap" style="max-height:380px"><table class="tb" id="oVars"></table></div>
+        <div class="brow"><button class="btn pri" id="oRun">Run search</button><button class="btn" id="oApply" disabled>Send result to What-if</button></div>
+      </div>
+      <div class="readout"><div class="otop"><h2 style="font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem)">Best found</h2><span class="hint" id="oNote"></span></div><div class="wbig" id="oBig"><span>Run a search to see the best inputs.</span></div><div class="fig" style="min-height:190px"><canvas id="oC"></canvas></div><div class="tablewrap" id="oRes" hidden></div></div>
+    </div>
+  </div></section>
+</div>
+</section>

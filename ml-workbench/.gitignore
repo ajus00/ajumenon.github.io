@@ -1,0 +1,6 @@
+desktop/node_modules/
+desktop/dist/
+desktop/app/
+notebook/.ipynb_checkpoints/
+__pycache__/
+.DS_Store

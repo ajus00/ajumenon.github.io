@@ -1,0 +1,36 @@
+<section class="page" id="pg-model" hidden>
+<style>
+.mwrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(320px,5fr);gap:clamp(16px,2vw,24px);align-items:start}
+.mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:clamp(12px,1.6vw,20px)}
+.mcard{display:grid;gap:10px;align-content:start;min-height:168px;padding:24px 26px;border:0;border-radius:var(--r-md);background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 12px 28px -18px var(--sh);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:box-shadow .2s,transform .2s}
+.mcard:hover{transform:translateY(-2px)}
+.mcard[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent),0 16px 32px -18px var(--sh)}
+.mcard b{font-size:1.1875rem;font-weight:600;letter-spacing:-.015em}.mcard>span{font-size:.9375rem;color:var(--ink-2);line-height:1.45}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tags em{padding:3px 10px;border-radius:999px;background:var(--well);color:var(--ink-2);font-style:normal;font-size:.8125rem;font-weight:500}
+.tags em.warn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.mcard[aria-pressed=true] .tags em{background:var(--accent-soft);color:var(--accent)}
+.hpcard{position:sticky;top:84px}
+#hpAbout{margin:-8px 0 24px}
+.layers{display:grid;gap:4px;padding:8px 16px;border-radius:var(--r-md);background:var(--bg-2)}
+.lhead,.lrow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;font-size:.9375rem}.lhead{font-weight:600}.lrow{color:var(--ink-2)}
+.lhead>span:last-child,.lrow>span:last-child{display:flex;align-items:center;gap:8px}
+.lhead b,.lrow b{display:inline-block;min-width:2.2em;text-align:center;color:var(--ink);font-variant-numeric:tabular-nums}
+.mini{width:44px;height:44px;border:0;border-radius:50%;background:var(--surface);box-shadow:0 0 0 1px var(--ring);color:var(--accent);font:600 1.25rem/1 var(--font);cursor:pointer}.mini:hover{background:var(--accent-soft)}
+#board{margin-top:clamp(16px,2vw,24px)}
+#board table.tb td:nth-child(2),#board table.tb th:nth-child(2){text-align:left}#board tr.best td{font-weight:600}#board tr.best td:nth-child(2){color:var(--accent)}
+#board td .hint{font-size:.875rem}
+.runbar{height:6px;margin:4px 0 20px;border-radius:99px;background:var(--well);overflow:hidden}.runbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent-bg);transition:width .2s}
+@media(max-width:980px){.mwrap{grid-template-columns:minmax(0,1fr)}.hpcard{position:static}}
+</style>
+<header class="phead bg-aurora"><div class="wrap wide">
+  <div><p class="eyebrow">Model</p><h1>Choose a model</h1><p class="lead" id="mSub"></p></div>
+  <div class="actions"><button class="btn" id="cmpBtn">Compare all models</button><button class="btn pri" id="trainBtn">Train this model</button></div>
+</div></header>
+<section class="band bg-soft"><div class="wrap wide mwrap">
+  <div>
+    <div class="mlist" id="mList"></div>
+    <div class="card" id="board" hidden><header><h2>Model comparison</h2><span class="hint" id="boardNote"></span></header><div class="runbar"><i id="boardBar"></i></div><div class="scroll" id="boardTable"></div></div>
+  </div>
+  <div class="card hpcard"><header><h2 id="hpTitle">Hyperparameters</h2><button class="link" id="hpReset">Reset to defaults</button></header><p class="hint" id="hpAbout"></p><div class="form" id="hpForm"></div></div>
+</div></section>
+</section>

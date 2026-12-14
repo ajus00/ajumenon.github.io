@@ -1,0 +1,58 @@
+{
+  "name": "ml-workbench",
+  "productName": "ML Workbench",
+  "version": "1.1.0",
+  "description": "No-code machine learning on your own data: train, visualise, evaluate and predict.",
+  "main": "main.js",
+  "scripts": {
+    "prepare-app": "node copy-app.js",
+    "start": "npm run prepare-app && electron .",
+    "dist": "npm run prepare-app && electron-builder",
+    "dist:win": "npm run prepare-app && electron-builder --win portable nsis",
+    "dist:mac": "npm run prepare-app && electron-builder --mac dmg",
+    "dist:linux": "npm run prepare-app && electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "io.github.mlworkbench",
+    "productName": "ML Workbench",
+    "artifactName": "ML-Workbench-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "app/**",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "ML-Workbench-${version}-portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "ML-Workbench-${version}-setup.exe"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.education",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Science",
+      "icon": "build/icon.png"
+    }
+  }
+}

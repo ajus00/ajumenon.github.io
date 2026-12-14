@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML Workbench</title>
+<meta name="claude:search" content="ML Workbench is a no-code machine-learning app: load your own CSV or Excel data, pick the column to predict and a model, then train it in the browser while watching it learn. Results show metrics, feature importance, partial dependence and response surfaces, with what-if predictions, an optimiser, pipelines and Python export. Airy white layout with one blue accent, a dark studio view of the model and a dark mode, similar to AutoML tools, Weka or Orange.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233b8bf7'/%3E%3Cstop offset='1' stop-color='%23083f99'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 10.5C12.5 10.5 12.5 13 16 13M9 10.5C12.5 10.5 12.5 19.5 16 19.5M9 21.5C12.5 21.5 12.5 13 16 13M9 21.5C12.5 21.5 12.5 19.5 16 19.5M16 13C19.5 13 19.5 16 23 16M16 19.5C19.5 19.5 19.5 16 23 16' stroke='white' stroke-opacity='.6' stroke-width='1.3' fill='none'/%3E%3Cg fill='white'%3E%3Ccircle cx='9' cy='10.5' r='2.3'/%3E%3Ccircle cx='9' cy='21.5' r='2.3'/%3E%3Ccircle cx='16' cy='13' r='2.3'/%3E%3Ccircle cx='16' cy='19.5' r='2.3'/%3E%3Ccircle cx='23' cy='16' r='2.7'/%3E%3C/g%3E%3C/svg%3E">
+<!--FONTS-->
+<style>
+/*BASE*/
+
+/* ===== ML Workbench: chart tokens (validated: dataviz six checks, light on #fff and dark on #1b1d23) ===== */
+:root{--c1:light-dark(#0a5bd3,#5b9dff);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);
+--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef);--c8:light-dark(#ec4647,#eb6263);--other:light-dark(#9aa0aa,#6b707a);
+--tr:var(--c1);--va:var(--c2);--te:var(--c3);--pos:var(--c1);--neg:var(--c2);--sig:light-dark(#d98f00,#ffcf5c);--grad:light-dark(#d6458b,#ff8ac2);
+--q0:light-dark(#eaf2fd,#18212e);--q1:light-dark(#9dc8f7,#1757ac);--q2:light-dark(#338ced,#2f86e8);--q3:light-dark(#1b64be,#6aabf1);--q4:light-dark(#0e3d7e,#cce3fd)}
+/* type: Safari and iOS keep San Francisco; every other browser uses Inter (Chromium maps -apple-system to the system font) */
+:root{--font:"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@supports (font:-apple-system-body){:root{--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}}
+/* app shell */
+button,select,input,textarea{color:inherit}
+.hint{font-size:.9375rem}
+.dl{display:none!important}.can-dl .dl,.can-dl-art .dl:not(.py){display:inline-flex!important}
+.nav{flex-wrap:wrap;gap:12px 24px}
+.logo{width:30px;height:30px;flex:none}
+.tabs{display:flex;gap:2px;padding:4px;margin-inline:auto;border-radius:999px;background:var(--well);overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink-2);font:500 .9375rem var(--font);letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
+.tabs button:hover:not(:disabled){color:var(--ink)}.tabs button:disabled{opacity:.38;cursor:not-allowed}
+.tabs button[aria-selected=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px var(--sh)}
+.tabs i{width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;opacity:.45}.tabs button.ok i{background:var(--good);box-shadow:none;opacity:1}
+.status{display:flex;gap:8px;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;max-width:280px;padding:0 14px;border-radius:999px;background:var(--well);font-size:.875rem;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.chip{max-width:240px}@media(max-width:1599px){#modelChip{display:none!important}}@media(max-width:1180px){.status{display:none}}
+@media(max-width:760px){.nav{padding-block:8px 10px}.tabs{order:3;flex-basis:100%;margin-inline:0}}
+/* page head and working bands */
+.phead{padding:clamp(40px,5vw,72px) max(5vw,16px) clamp(36px,4vw,56px)}
+.phead>.wrap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px 48px}
+.phead h1{font-size:clamp(2rem,1.4rem + 2.4vw,3rem);line-height:1.08;letter-spacing:-.022em;margin-top:8px;overflow-wrap:anywhere}
+.phead .lead{margin-top:14px;max-width:54ch}
+.phead .actions{gap:12px}.phead>.wrap+.wrap{display:block}
+.page .band{--band:clamp(64px,6vw,88px)}
+.stack{display:grid;gap:clamp(16px,2vw,24px);align-content:start}
+.bhead{display:grid;gap:10px;max-width:760px;margin-bottom:clamp(28px,3.5vw,44px)}.bhead .lead{max-width:56ch}
+/* cards */
+.card>header{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:20px}
+.card h2{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+.card>header .hint{flex:1 1 220px;text-align:right}
+.fig{position:relative;min-height:280px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+/* buttons in the app: plain .btn is the quiet one, .pri the action */
+.btn{background:var(--accent-soft);color:var(--accent)}.btn:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.btn.pri{background:var(--accent-bg);color:var(--on-accent)}.btn.pri:hover{background:color-mix(in srgb,var(--accent-bg) 86%,#000)}
+.btn:disabled,.btn:disabled:hover{opacity:.45;cursor:not-allowed;transform:none}
+.btn svg{width:16px;height:16px;flex:none}
+.btn.sm{position:relative;min-height:38px;padding:0 16px;font-size:.9375rem}.btn.sm::after{content:"";position:absolute;inset:-3px}
+.btn.warn{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
+.link{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--accent);font:500 1rem var(--font);cursor:pointer}.link:hover{text-decoration:underline}
+/* form rows */
+.form{display:grid;gap:22px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 14px}.row>label{display:block}
+.row output{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}.row input[type=range]{grid-column:1/-1}
+.row select,.row input[type=number]{width:auto;min-width:9em;max-width:100%}
+.chk{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
+/* numbers */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:28px 32px}
+.t b{display:block;font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem);font-weight:600;line-height:1;letter-spacing:-.03em;white-space:nowrap}.t.long b{font-size:clamp(1.5rem,1.2rem + 1vw,2rem)}
+.t span{display:block;margin-top:10px;font-size:.9375rem;color:var(--ink-2)}.t.hi b{color:var(--accent)}
+.tiles.sm{grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:20px 24px}.tiles.sm .t b{font-size:1.625rem}.tiles.sm .t span{margin-top:6px;font-size:.875rem}
+/* bars, tables, keys, notes */
+.bars{display:grid;gap:14px}
+.bar{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr) 4.5rem;gap:16px;align-items:center;font-size:.9375rem}
+.bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}.bar b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{position:relative;display:block;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.fill{display:block;height:100%;border-radius:99px;background:var(--c1)}
+@media(max-width:480px){.bar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.bar .track{grid-column:1/-1;grid-row:2}}
+.tablewrap{overflow:auto;max-height:480px;border-radius:var(--r-md);box-shadow:0 0 0 1px var(--line)}
+table.tb{width:100%;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
+table.tb th,table.tb td{padding:11px 16px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.tb th{font-size:.875rem;font-weight:600;color:var(--ink-2)}table.tb thead th{position:sticky;top:0;z-index:1;background:var(--surface)}
+table.tb th:first-child,table.tb td:first-child{text-align:left}table.tb tr:last-child td{border-bottom:0}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.875rem;color:var(--ink-2)}.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{display:inline-block;width:16px;height:3px;border-radius:2px}.key i.dot{width:10px;height:10px;border-radius:50%}
+.note{position:relative;margin:0;padding-left:52px}.note::before{content:"";position:absolute;left:20px;top:17px;width:20px;height:20px;background:var(--accent);-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat;--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.5v.5'/%3E%3C/svg%3E")}
+.note.bad{background:color-mix(in srgb,var(--bad) 11%,var(--surface))}.note.bad::before{background:var(--bad);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2.5 20h19z'/%3E%3Cpath d='M12 10v4.5M12 17.5v.3'/%3E%3C/svg%3E")}
+.note.ok{background:color-mix(in srgb,var(--good) 11%,var(--surface))}.note.ok::before{background:var(--good);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.6 2.6L16 9.6'/%3E%3C/svg%3E")}
+.notes{display:grid;gap:10px}
+/* overlays */
+#tip{position:fixed;z-index:80;max-width:320px;padding:10px 14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 16px 32px -12px var(--sh);font-size:.875rem;line-height:1.45;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:24px;z-index:90;translate:-50% 0;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:500;font-size:.9375rem;box-shadow:0 16px 32px -12px var(--sh)}
+#modal{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:16px;background:rgb(10 12 16/.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#modal .card{width:min(760px,100%);max-height:90vh;overflow:auto}
+code,pre{font-family:var(--mono)}
+table.cmt th,table.cmt td{padding:10px 12px}table.cmt th.cmh{white-space:normal;line-height:1.3}table.cmt tbody th{text-align:left;color:var(--ink)}
+@media(max-width:600px){table.tb{font-size:.875rem}table.tb th,table.tb td{padding:10px 12px}.card>header .hint{text-align:left}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#" id="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b8bf7"/><stop offset=".55" stop-color="#0b58cc"/><stop offset="1" stop-color="#062f78"/></linearGradient></defs><rect width="32" height="32" rx="8.5" fill="url(#lgA)"/><path d="M9 10.5C12.5 10.5 12.5 13 16 13M9 10.5C12.5 10.5 12.5 19.5 16 19.5M9 21.5C12.5 21.5 12.5 13 16 13M9 21.5C12.5 21.5 12.5 19.5 16 19.5M16 13C19.5 13 19.5 16 23 16M16 19.5C19.5 19.5 19.5 16 23 16" stroke="#fff" stroke-opacity=".6" stroke-width="1.3" fill="none" stroke-linecap="round"/><g fill="#fff"><circle cx="9" cy="10.5" r="2.3"/><circle cx="9" cy="21.5" r="2.3"/><circle cx="16" cy="13" r="2.3"/><circle cx="16" cy="19.5" r="2.3"/><circle cx="23" cy="16" r="2.7"/></g></svg>ML Workbench</a>
+  <nav class="tabs" role="tablist" aria-label="Workflow">
+    <button role="tab" data-page="data" aria-selected="true"><i></i>Data</button>
+    <button role="tab" data-page="model" disabled><i></i>Model</button>
+    <button role="tab" data-page="train" disabled><i></i>Train</button>
+    <button role="tab" data-page="results" disabled><i></i>Results</button>
+    <button role="tab" data-page="predict" disabled><i></i>Predict</button>
+    <button role="tab" data-page="pipe" disabled><i></i>Pipelines</button>
+    <button role="tab" data-page="export" disabled><i></i>Export</button>
+  </nav>
+  <div class="status"><span class="chip" id="dataChip"><b>No data loaded</b></span><span class="chip" id="modelChip" hidden></span></div>
+</header>
+<main>
+<!--PAGES-->
+</main>
+<footer class="foot"><span>ML Workbench</span><span>Everything is computed on this computer. Your files are never uploaded.</span></footer>
+<div id="tip" hidden></div><div id="toast" hidden role="status"></div>
+<div id="modal" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><header><h2 id="modalTitle"></h2><button class="btn sm" id="modalClose">Close</button></header><div id="modalBody"></div></div></div>
+<script>
+{
+/*JS*/
+}
+</script>
+</body>
+</html>

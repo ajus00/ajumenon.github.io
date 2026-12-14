@@ -1,0 +1,21 @@
+<section class="page" id="pg-export" hidden>
+<style>
+.xgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(16px,2vw,24px);align-items:start}
+.code{max-height:520px;margin:0;padding:20px 22px;overflow:auto;border-radius:var(--r-md);background:var(--bg-2);color:var(--ink);font:.875rem/1.6 var(--mono);white-space:pre;tab-size:4}
+.xbtn{display:flex;flex-wrap:wrap;gap:8px}
+.xcard p.hint{margin:-6px 0 18px}
+.saves{display:grid;gap:10px;margin-top:18px}.sv{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:var(--r-md);background:var(--bg-2);font-size:.9375rem}.sv span{color:var(--ink-3)}
+@media(max-width:980px){.xgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="phead bg-aurora"><div class="wrap wide">
+  <div><p class="eyebrow">Export</p><h1>Take the model with you</h1><p class="lead">Reproduce it in Python, paste predictions into a spreadsheet, keep a written report, or save the project here.</p></div>
+</div></header>
+<section class="band bg-soft"><div class="wrap wide xgrid">
+  <div class="card xcard"><header><h2>Python script</h2><span class="xbtn"><button class="btn sm dl py" id="exPyDl">Download .py</button><button class="btn sm pri" id="exPyCopy">Copy code</button></span></header><p class="hint" id="exPyNote">Recreates the same preprocessing and model with scikit-learn. Point it at your file and run it.</p><pre class="code" id="exPy"></pre></div>
+  <div class="stack">
+    <div class="card xcard"><header><h2>Predictions</h2><span class="xbtn"><button class="btn sm dl" id="exPredDl">Download .csv</button><button class="btn sm pri" id="exPredCopy">Copy CSV</button></span></header><p class="hint">Every usable row with its split (train, validation, test), the actual value and the prediction. Paste into Excel or Sheets.</p></div>
+    <div class="card xcard"><header><h2>Report</h2><span class="xbtn"><button class="btn sm dl" id="exRepDl">Download .md</button><button class="btn sm pri" id="exRepCopy">Copy report</button></span></header><p class="hint">Dataset, setup, model, hyperparameters, test metrics and the most important inputs, as Markdown.</p><pre class="code" id="exRep" style="max-height:260px;white-space:pre-wrap"></pre></div>
+    <div class="card xcard"><header><h2>Save the project here</h2><button class="btn sm pri" id="exSave">Save now</button></header><p class="hint">Stores the data and all settings in this browser only. Opening it retrains the model with the same settings.</p><div class="saves" id="exSaves"></div></div>
+  </div>
+</div></section>
+</section>

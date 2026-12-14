@@ -1,0 +1,50 @@
+<section class="page" id="pg-train" hidden>
+<style>
+.tctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.tctl .actions{gap:10px}
+.prog{display:flex;align-items:center;gap:16px;margin-top:clamp(24px,3vw,36px)}.prog .track{flex:1;height:6px}.prog .fill{background:var(--accent-bg);transition:width .15s}
+.prog small{flex:none;min-width:12ch;text-align:right;font-size:.9375rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(320px,5fr);gap:clamp(16px,2vw,24px);align-items:stretch}
+.stage{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:var(--r-lg);overflow:hidden;color-scheme:dark;color:var(--ink);background:radial-gradient(80% 70% at 50% 0%,#262b35,#0b0c0f 72%);box-shadow:0 32px 64px -32px rgb(0 0 0/.55)}
+.stage>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:clamp(22px,2.6vw,32px) clamp(22px,2.6vw,32px) 0}
+.stage h2{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+.stagefig{position:relative;flex:1;min-height:clamp(400px,56vh,640px);margin:8px clamp(8px,1.4vw,20px) 0}.stagefig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.samp{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px clamp(22px,2.6vw,32px);border-top:1px solid var(--line);font-size:.9375rem;color:var(--ink-2)}
+.samp select{width:auto;min-height:40px;max-width:16rem;font-size:.9375rem}
+.samp .btn.sm{padding:0 14px}.samp .ic{width:44px;padding:0}
+.narr{padding:0 clamp(22px,2.6vw,32px) clamp(20px,2.4vw,28px);min-height:3.2em;font-size:.9375rem;color:var(--ink-2)}.narr b{color:var(--ink);font-weight:600}
+.side .fig{min-height:210px}#fitBox{min-height:270px}
+.note.done{display:flex;align-items:center;gap:16px}.done>span{flex:1}
+.livecard{margin-top:clamp(16px,2vw,24px)}
+#trDone,#trErr{margin-bottom:clamp(16px,2vw,24px)}
+.cmt td{min-width:3.4em}
+@media(max-width:1100px){.tgrid{grid-template-columns:minmax(0,1fr)}.stagefig{min-height:400px}}
+@media(max-width:600px){.stagefig{min-height:360px}}
+</style>
+<header class="phead bg-aurora"><div class="wrap wide">
+  <div><p class="eyebrow">Training</p><h1 id="trTitle">Training</h1><p class="lead">Follow one row through the model while it learns.</p></div>
+  <div class="tctl">
+    <div class="actions"><button class="btn pri" id="trPlay"></button><button class="btn" id="trStep"></button><button class="btn" id="trRestart"></button></div>
+    <div class="seg" id="trSpeed" role="group" aria-label="Training speed"><button data-spd="1" aria-pressed="false">Watch</button><button data-spd="2" aria-pressed="true">Normal</button><button data-spd="3" aria-pressed="false">Fast</button><button data-spd="4" aria-pressed="false">Max</button></div>
+  </div>
+</div>
+<div class="wrap wide"><div class="prog"><span class="track"><span class="fill" id="trFill" style="width:0"></span></span><small id="trProg"></small></div></div>
+</header>
+<section class="band bg-soft"><div class="wrap wide">
+  <div class="note ok done" id="trDone" hidden><span id="trDoneText"></span><button class="btn pri sm" id="toResults">See the results</button></div>
+  <p class="note bad" id="trErr" hidden></p>
+  <div class="tgrid">
+    <div class="stage">
+      <header><h2 id="stageTitle">Inside the model</h2><div class="key" id="stageKey"></div></header>
+      <div class="stagefig"><canvas id="stage"></canvas></div>
+      <div class="samp"><span>Follow a row</span><button class="btn sm ic" id="sPrev" aria-label="Previous row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button><select id="sSel" aria-label="Row to follow"></select><button class="btn sm ic" id="sNext" aria-label="Next row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button><button class="btn sm" id="sRand">Random</button><button class="btn sm" id="animBtn">Animate a forward and backward pass</button></div>
+      <p class="narr" id="narr" aria-live="polite"></p>
+    </div>
+    <div class="stack side">
+      <div class="card"><header><h2 id="lossTitle">Loss</h2><div class="key" id="lossKey"></div></header><div class="fig"><canvas id="lossC"></canvas></div></div>
+      <div class="card"><header><h2 id="fitTitle">Validation fit</h2><span class="hint" id="fitNote"></span></header><div class="fig" id="fitBox"><canvas id="fitC"></canvas></div><div id="fitCM"></div></div>
+    </div>
+  </div>
+  <div class="card livecard"><div class="tiles" id="liveTiles"></div></div>
+</div></section>
+</section>
