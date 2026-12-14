@@ -75,6 +75,21 @@ function roomQuads(grid, rid, holes) {
   }
   return quads;
 }
+// the building footprint on one floor (every cell that is a room or a wall, not outside)
+function footprintQuads(grid) {
+  const { x0, y0, nx, ny, res, region } = grid, quads = [], open = new Map();
+  for (let j = 0; j < ny; j++) {
+    let i = 0;
+    while (i < nx) {
+      if (region[j * nx + i] === 0) { i++; continue; }
+      let e = i; while (e < nx && region[j * nx + e] !== 0) e++;
+      const key = i + ':' + e, prev = open.get(key);
+      if (prev && prev.j === j) { prev.q[3] = y0 + (j + 1) * res; prev.j = j + 1; } else { const q = [x0 + i * res, y0 + j * res, x0 + e * res, y0 + (j + 1) * res]; quads.push(q); open.set(key, { q, j: j + 1 }); }
+      i = e;
+    }
+  }
+  return quads;
+}
 function quadGeometry(quads, y, uvScale) {
   const pos = [], uv = [], idx = [];
   for (const [ax, ay, bx, by] of quads) {
@@ -136,7 +151,7 @@ export function createViewer(canvas, hooks = {}) {
     const wallMats = [wallSide, wallSide, wallTop, wallSide, wallSide, wallSide];
     const frameM = mat(0xfafafa, { roughness: 0.4 }), doorM = mat(0xf7f6f2, { roughness: 0.5 }), sillM = mat(0xe8e4dc, { roughness: 0.5 });
     const glassM = new THREE.MeshStandardMaterial({ color: 0xbfd9e6, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.1, depthWrite: false });
-    const roofM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const roofM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
     const ceilM = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.95, side: THREE.BackSide });
     let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity, topY = 0;
     project.floors.forEach((floor, fi) => {
@@ -215,7 +230,6 @@ export function createViewer(canvas, hooks = {}) {
         const kind = ROOM_FLOOR[r.type] || 'wood';
         const fl = new THREE.Mesh(quadGeometry(quads, elev + 0.001, fm.scale[kind]), fm[kind]); fl.receiveShadow = true; grp.add(fl);
         const ce = new THREE.Mesh(quadGeometry(quads, elev + H, 1), ceilM); ce.visible = false; grp.add(ce); st.ceilings.push({ m: ce, fi });
-        const roof = new THREE.Mesh(quadGeometry(quads, elev + H + 0.01, 1), roofM); roof.castShadow = true; grp.add(roof);
         for (const q of quads) { bx0 = Math.min(bx0, q[0]); bz0 = Math.min(bz0, q[1]); bx1 = Math.max(bx1, q[2]); bz1 = Math.max(bz1, q[3]); }
         // label
         if (r.area >= 1.5) {
@@ -231,6 +245,10 @@ export function createViewer(canvas, hooks = {}) {
           sp.userData.ownMap = true; sp.position.set(r.cx, elev + H + 0.45, r.cy); sp.renderOrder = 10; sp.userData.small = r.area < 5; sp.userData.fi = fi;
           grp.add(sp); st.labels.push(sp);
         }
+      }
+      if (an?.grid) {
+        const roof = new THREE.Mesh(quadGeometry(footprintQuads(an.grid), elev + H + 0.005, 1), roofM);
+        roof.castShadow = true; roof.userData.roof = true; grp.add(roof);
       }
       // ---- balconies
       for (const b of floor.balconies || []) {
@@ -315,7 +333,7 @@ export function createViewer(canvas, hooks = {}) {
     k = 2.2 / Eref;
     hemi.intensity = (skyIndoor + lampBounce + 1.5) * k + (st.mode === 'overview' ? 0.25 : 0.05);
     const sunL = dl.direct * k;
-    sun.intensity = st.sunInfo.el > 0 ? Math.min(sunL, st.mode === 'overview' ? 5 : 9) : 0;
+    sun.intensity = st.sunInfo.el > 0 ? Math.min(sunL, st.mode === 'overview' ? 8 : 10) : 0;
     sun.castShadow = sun.intensity > 0;
     for (const L of st.lamps) {
       const it = p.floors[L.fi].items.find((i) => i.id === L.id), o = it && lampOutput(it, p.custom);
