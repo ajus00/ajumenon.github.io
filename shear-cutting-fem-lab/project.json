@@ -3,12 +3,12 @@
   "short": "scfem",
   "version": "2.0.0",
   "released": "2026-12-14",
-  "repo": "https://github.com/ajus00/ajumenon.github.io/tree/main/shear-cutting-fem-lab",
+  "repo": "https://github.com/ajus00/shear-cutting-fem-lab",
   "website": "https://ajumenon.com/shear-cutting-fem-lab/",
-  "download_base": "https://github.com/ajus00/ajumenon.github.io/releases/download/shear-cutting-fem-lab-v2.0.0/",
+  "download_base": "https://github.com/ajus00/shear-cutting-fem-lab/releases/latest/download/",
   "author": "Aju Sukumaran Menon",
   "affiliation": "Jönköping University",
   "license": "MIT",
-  "files": "https://github.com/ajus00/ajumenon.github.io/blob/main/shear-cutting-fem-lab",
-  "releases": "https://github.com/ajus00/ajumenon.github.io/releases/tag/shear-cutting-fem-lab-v2.0.0"
+  "files": "https://github.com/ajus00/shear-cutting-fem-lab/blob/main",
+  "releases": "https://github.com/ajus00/shear-cutting-fem-lab/releases/latest"
 }

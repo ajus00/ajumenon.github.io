@@ -66,8 +66,8 @@ on macOS and Linux make it executable with `chmod +x <file>`. Options: `--keep` 
 ### Python and Jupyter
 
 ```bash
-git clone --depth 1 https://github.com/ajus00/ajumenon.github.io.git
-cd ajumenon.github.io/shear-cutting-fem-lab
+git clone https://github.com/ajus00/shear-cutting-fem-lab.git
+cd shear-cutting-fem-lab
 pip install ./python            # installs the scfem package (mini-racer, numpy, matplotlib, pandas)
 jupyter lab python/notebooks/ShearCuttingFEM.ipynb
 ```
@@ -162,15 +162,11 @@ python3 tools/make_notebook.py --execute
 
 ## Publishing
 
-This project lives in the `shear-cutting-fem-lab/` folder of the repository behind [ajumenon.com](https://ajumenon.com/),
-which GitHub Pages serves from the `main` branch.
+> The main repository for this project is [github.com/ajus00/shear-cutting-fem-lab](https://github.com/ajus00/shear-cutting-fem-lab),
+> where the desktop downloads are released. This folder holds the copy served on the website.
 
-1. **Links.** `project.json` holds the links (`repo`, `files`, `releases`, `website`, `download_base`) and the
-   author. After a change run `python3 build.py`; it rewrites this README, `CITATION.cff`, `LICENSE`, the website and
-   the notebook link. (Edit the templates in `src/templates/`, not the generated files.)
-2. **Website.** `python3 build.py` writes `index.html` and `app/` in this folder; pushing to `main` publishes them.
-3. **Desktop downloads.** Build the five files with `desktop/build.sh` and attach them to a GitHub release tagged
-   `shear-cutting-fem-lab-vX.Y.Z`, then set `releases` and `download_base` in `project.json` to that tag.
+`project.json` holds the links and the author. After a change run `python3 build.py`; it rewrites this README,
+`CITATION.cff`, `LICENSE`, the website and the notebook link. Pushing to `main` publishes the website.
 
 ## Citing
 
