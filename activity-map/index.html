@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jönköping activity map</title>
+<meta name="description" content="An interactive map of 159 things to do around a Swedish lake town: rated from Google reviews, with photos, opening hours, filters, 3D terrain, ready-made days and a day planner. A personal project by Aju Sukumaran Menon.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<style>
+/* webpage-design base */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b0c0f);--bg-2:light-dark(#f4f5f7,#131419);--surface:light-dark(#fff,#1b1d23);--well:light-dark(#eceef2,#262931);
+--ink:light-dark(#111216,#f2f3f5);--ink-2:light-dark(#474b53,#b9bec7);--ink-3:light-dark(#60656e,#8f949d);
+--line:light-dark(rgb(17 18 22/.1),rgb(255 255 255/.1));--ring:light-dark(rgb(17 18 22/.06),rgb(255 255 255/.08));
+--sh:light-dark(rgb(16 24 40/.16),rgb(0 0 0/.5));--hl:light-dark(rgb(255 255 255/.8),rgb(255 255 255/.07));
+--accent:light-dark(#c4122f,#ff7a8a);--accent-bg:light-dark(#c4122f,#c4122f);--on-accent:#fff;--accent-soft:light-dark(#fdecee,#3a1419);--a1:#b8152f;--a2:#8f0b22;
+--good:light-dark(#18794e,#3dd68c);--warn:light-dark(#a35200,#ffb224);--bad:light-dark(#cd2b31,#ff6369);
+--glow-1:light-dark(rgb(196 18 47/.14),rgb(196 18 47/.28));--glow-2:light-dark(rgb(0 150 160/.12),rgb(0 160 170/.2));--glow-3:light-dark(rgb(120 135 160/.2),rgb(120 135 160/.14));
+--grid:light-dark(rgb(10 60 140/.07),rgb(150 185 255/.08));--spot:light-dark(#fff,rgb(140 160 195/.2));--floor:light-dark(#e3e6eb,#050608);
+--m1:light-dark(#f3f4f6,#2a2d34);--m2:light-dark(#dde0e5,#17191e);--raised:light-dark(#fff,#363a43);
+--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+--r-sm:12px;--r-md:18px;--r-lg:28px;--w:1120px;--band:clamp(64px,9vw,136px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* type */
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{margin:0;color:var(--ink);font-weight:600;text-wrap:balance}
+h1{font-size:clamp(2.5rem,1.5rem + 4vw,3.75rem);line-height:1.05;letter-spacing:-.025em}
+h2{font-size:clamp(2rem,1.4rem + 2.4vw,3rem);line-height:1.08;letter-spacing:-.022em}
+h3{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+p,figure,ol,ul{margin:0}p{text-wrap:pretty}
+.lead{font-size:clamp(1.1875rem,1.05rem + .5vw,1.375rem);line-height:1.42;color:var(--ink-2);letter-spacing:-.014em}
+.eyebrow{font-weight:600;color:var(--accent)}.muted{color:var(--ink-2)}.small{font-size:.875rem;color:var(--ink-3)}.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.more{font-weight:500}.more::after{content:"\00a0\203a"}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:8px}
+img,svg{max-width:100%}img{height:auto}[hidden]{display:none!important}
+/* layout */
+.band{position:relative;padding-block:var(--band);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--w);margin-inline:auto}.wrap.wide{max-width:1240px}.wrap.text{max-width:680px}
+.head{display:grid;gap:14px;max-width:760px;margin:0 auto clamp(40px,5vw,64px);text-align:center}.head.left{margin-left:0;text-align:left}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}.head .actions,.hero .actions{justify-content:center}.head .actions{margin-top:14px}
+.grid{display:grid;gap:clamp(16px,2vw,24px)}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.span2{grid-column:span 2}
+@media(max-width:860px){.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.g2{grid-template-columns:minmax(0,1fr)}.span2{grid-column:auto}}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,88px);align-items:center}
+.split.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.split.flip>:first-child{order:2}
+@media(max-width:820px){.split,.split.flip{grid-template-columns:minmax(0,1fr)}.split.flip>:first-child{order:0}}
+/* nav, hero, footer */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:28px;min-height:60px;padding-inline:max(5vw,16px);background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);border-bottom:1px solid var(--line)}
+.nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.nav .links{display:flex;gap:26px;margin-left:auto}.nav .links a{color:var(--ink-2);font-size:.9375rem;white-space:nowrap}.nav .links a:hover{color:var(--ink);text-decoration:none}
+.nav .btn{position:relative;min-height:38px;padding:0 18px;font-size:.9375rem}.nav .btn::after{content:"";position:absolute;inset:-4px}
+@media(max-width:900px){.nav .links{display:none}.nav .btn{margin-left:auto}}
+.hero{text-align:center;padding-top:clamp(40px,5vw,72px);padding-bottom:clamp(40px,5vw,72px)}
+.hero h1{max-width:18ch;margin:10px auto 0}.hero .lead{max-width:40ch;margin:18px auto 0}.hero .actions{margin-top:28px}
+.pic{position:relative;margin-top:clamp(32px,4vw,56px)}.pic svg{display:block;width:100%;height:auto}
+.lbl{position:absolute;translate:-50% -50%;font-size:.875rem;font-weight:500;color:var(--ink-2);white-space:nowrap;pointer-events:none}.lbl.l{translate:-100% -50%}.lbl.r{translate:0 -50%}
+@media(max-width:560px){.opt{display:none}}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:28px max(5vw,16px) 36px;border-top:1px solid var(--line);color:var(--ink-3);font-size:.875rem}.foot a{color:var(--ink-2)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--accent-bg);color:var(--on-accent);font:500 1rem/1 var(--font);letter-spacing:-.01em;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background-color .2s,transform .15s}
+.btn:hover{background:color-mix(in srgb,var(--accent-bg) 86%,#000);text-decoration:none}.btn:active{transform:scale(.98)}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}.btn.line{background:none;color:var(--accent);box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.soft:hover,.btn.line:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* surfaces */
+.card{background:var(--surface);border-radius:var(--r-lg);padding:clamp(24px,3vw,36px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.tile{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-height:clamp(280px,32vw,420px);padding:clamp(28px,4vw,44px);border-radius:var(--r-lg);background:var(--bg-2)}
+.bg-soft .tile{background:var(--surface)}.tile .art{display:block;margin-top:auto;padding-top:20px;align-self:center;width:min(100%,360px);height:auto}
+.glass{background:color-mix(in srgb,var(--surface) 62%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.metal{background:linear-gradient(180deg,var(--m1),var(--m2));box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)}
+/* content blocks */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(24px,4vw,48px)}
+.stat b{display:block;font-size:clamp(2.5rem,1.8rem + 2.4vw,3.75rem);font-weight:600;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.stat b small,.big small{font-size:max(.42em,13px);font-weight:500;letter-spacing:-.01em;color:var(--ink-2);margin-left:.2em}.stat>span{display:block;margin-top:10px;max-width:28ch;font-size:.9375rem;color:var(--ink-2)}
+.big{font-size:clamp(3rem,2rem + 4vw,5rem);font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:clamp(24px,3vw,40px);padding:0;list-style:none}
+.steps li{position:relative;padding-top:28px;border-top:2px solid var(--line)}.steps li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent-bg)}
+.steps b{display:block;margin-bottom:6px;font-size:1.125rem;font-weight:600;letter-spacing:-.015em}.steps p{font-size:.9375rem;color:var(--ink-2)}
+.bars{display:grid;gap:14px}.bar{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) 5.5rem;gap:16px;align-items:center;font-size:.9375rem}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.bar i::before{content:"";display:block;width:var(--v,0%);height:100%;border-radius:inherit;background:var(--ink-3);transition:width .4s cubic-bezier(.2,.7,.2,1)}
+.bar.on i::before{background:var(--accent-bg)}.bar.on span{color:var(--ink);font-weight:600}.bar b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.bar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.bar i{grid-column:1/-1;grid-row:2}}
+.note{padding:16px 20px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--ink);font-size:.9375rem}
+details{padding:0 22px;border-radius:var(--r-md);background:color-mix(in srgb,var(--ink) 4%,transparent)}details+details{margin-top:10px}
+summary{display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ink-3);font-weight:400}details[open] summary::after{content:"\2212"}details>:not(summary){padding-bottom:20px;color:var(--ink-2)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
+th{padding:12px 16px;text-align:left;font-size:.875rem;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--line)}td{padding:14px 16px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}.r{text-align:right}
+/* forms and tools */
+label,.label{display:grid;gap:8px;font-size:.9375rem;font-weight:500;color:var(--ink-2)}
+input,select,textarea{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:500 1rem var(--font);font-variant-numeric:tabular-nums}
+textarea{min-height:120px;padding:12px 14px}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--accent-bg)}input[type=checkbox],input[type=radio]{width:20px;min-height:20px;accent-color:var(--accent-bg)}
+.field{position:relative}.field input{padding-right:3.75rem}.unit{position:absolute;right:14px;top:50%;translate:0 -50%;font-size:.9375rem;color:var(--ink-3);pointer-events:none}
+.hint{font-size:.8125rem;font-weight:400;color:var(--ink-3)}.hint.err{color:var(--bad)}.hint:empty{display:none}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:24px;background:var(--well)}
+.seg button{flex:1 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink-2);font:500 .9375rem var(--font);cursor:pointer}.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px var(--sh)}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 32px 64px -32px var(--sh)}
+.controls{display:grid;gap:22px;align-content:start;padding:clamp(24px,3vw,40px);border-right:1px solid var(--line)}.readout{display:grid;gap:28px;align-content:start;padding:clamp(24px,3vw,40px)}
+@media(max-width:820px){.tool{grid-template-columns:minmax(0,1fr)}.controls{border-right:0;border-bottom:1px solid var(--line)}}
+/* backgrounds */
+.bg-soft{background:var(--bg-2)}
+.bg-studio{background:radial-gradient(70% 60% at 50% 0%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg) 35%,var(--floor))}
+.bg-aurora{background:radial-gradient(55% 60% at 8% 8%,var(--glow-1),transparent 70%),radial-gradient(45% 55% at 96% 12%,var(--glow-2),transparent 70%),radial-gradient(70% 60% at 50% 115%,var(--glow-3),transparent 70%),var(--bg)}
+.bg-deep{color-scheme:dark;color:var(--ink);background:radial-gradient(80% 70% at 50% 0%,#262b35,#0b0c0f 72%)}
+.bg-accent{color-scheme:dark;--ink:#fff;--ink-2:rgb(255 255 255/.9);--ink-3:rgb(255 255 255/.82);--accent:#fff;--accent-bg:#fff;--on-accent:var(--a2);--line:rgb(255 255 255/.24);color:var(--ink);background:radial-gradient(45% 80% at 100% 0%,rgb(255 255 255/.1),transparent 70%),linear-gradient(160deg,var(--a1),var(--a2))}
+.bg-grid,.grain{isolation:isolate}
+.bg-grid::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px;-webkit-mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent);mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent)}
+.grain::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.08;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* access and print */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.nav,.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media print{.nav{display:none}.band{padding-block:24px}}
+
+/* page: Jönköping activity map */
+:root{--lake:#0b3550;--lake-2:#072538;--panel-w:420px}
+.nav .brand svg{flex:none;transition:rotate .8s cubic-bezier(.2,.7,.2,1)}.nav .brand:hover svg{rotate:360deg}
+.nav .btn svg{transition:rotate .6s}.nav .btn.spin svg{rotate:720deg;transition:rotate 1.1s cubic-bezier(.2,.7,.2,1)}
+/* hero */
+.hero.lake{color-scheme:dark;--ink:#fff;--ink-2:rgb(255 255 255/.86);--ink-3:rgb(255 255 255/.72);--accent:#ff8a98;color:var(--ink);overflow:hidden;isolation:isolate;text-align:left;
+ background:radial-gradient(60% 90% at 88% 0%,rgb(70 150 200/.45),transparent 70%),radial-gradient(50% 80% at 0% 100%,rgb(196 18 47/.28),transparent 70%),linear-gradient(170deg,#0e4566,var(--lake) 45%,var(--lake-2));padding-bottom:clamp(36px,4vw,56px)}
+.hero.lake .wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:end}
+.hero.lake h1{margin:10px 0 0;max-width:16ch}.hero.lake .lead{margin:18px 0 0;max-width:44ch}.hero.lake .actions{justify-content:flex-start}
+.hero .waves{position:absolute;inset:auto 0 0 0;z-index:-1;width:100%;height:120px;opacity:.5;pointer-events:none}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 28px}
+.kpi b{display:block;font-size:clamp(2rem,1.5rem + 2vw,3rem);font-weight:600;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.kpi span{display:block;margin-top:8px;font-size:.9375rem;color:var(--ink-2)}
+.btn.white{background:#fff;color:var(--lake)}.btn.white:hover{background:#e9f1f6}
+@media(max-width:820px){.hero.lake .wrap{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.kpi b{font-size:1.75rem}.kpi span{font-size:.8125rem}}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* app */
+.app{position:relative;display:grid;grid-template-columns:var(--panel-w) minmax(0,1fr);height:clamp(600px,calc(100svh - 60px),980px);background:var(--bg-2);border-bottom:1px solid var(--line)}
+.panel{position:relative;z-index:3;display:flex;flex-direction:column;min-height:0;background:var(--bg);border-right:1px solid var(--line)}
+.mapwrap{position:relative;z-index:1;min-height:0}
+#map-el{position:absolute;inset:0;background:light-dark(#eef0ea,#161a1f)}
+.handle{display:none}
+.tabs{display:flex;gap:4px;padding:12px 16px 0}
+.tabs button{position:relative;flex:1;min-height:44px;border:0;border-radius:12px;background:none;color:var(--ink-2);font:600 .9375rem var(--font);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--well);color:var(--ink)}
+.tabs .count{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--accent-bg);color:#fff;font-size:.75rem;font-variant-numeric:tabular-nums}
+.tabs .count.bump{animation:bump .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bump{40%{transform:scale(1.45)}}
+.view{display:flex;flex-direction:column;min-height:0;flex:1}
+.ctl{display:grid;gap:12px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.search{position:relative}
+.search input{padding:0 48px 0 44px;border-radius:999px;background:var(--bg-2);border-color:transparent}
+.search input:focus{background:var(--surface)}
+.search>svg{position:absolute;left:15px;top:50%;translate:0 -50%;color:var(--ink-3);pointer-events:none}
+.search .x{position:absolute;right:2px;top:2px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink-3);cursor:pointer;display:grid;place-items:center}
+.now{display:flex;align-items:center;gap:8px;font-size:.8125rem;color:var(--ink-3)}
+.now .live{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent);animation:live 2.2s infinite}
+@keyframes live{70%{box-shadow:0 0 0 7px transparent}}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;scroll-padding-inline:16px;-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px 0 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:500 .875rem var(--font);white-space:nowrap;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s,transform .15s}
+.chip::after{content:"";position:absolute;inset:-3px 0}
+.chip{position:relative}
+.chip:hover{border-color:color-mix(in srgb,var(--ink) 25%,transparent)}.chip:active{transform:scale(.96)}
+.chip svg{flex:none;color:var(--cc,var(--ink-3))}
+.chip small{font-size:.75rem;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--cb,var(--accent-bg));border-color:transparent;color:#fff}
+.chip[aria-pressed=true] svg,.chip[aria-pressed=true] small{color:#fff}
+.chip.flag[aria-pressed=true]{background:var(--ink);color:var(--bg)}.chip.flag[aria-pressed=true] svg,.chip.flag[aria-pressed=true] small{color:var(--bg)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.row .res{font-size:.875rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sortsel{display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--ink-3)}
+.sortsel select{width:auto;min-height:36px;padding:0 30px 0 12px;border-radius:999px;font-size:.875rem;background:var(--bg-2);border-color:transparent;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2360656e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+.linkbtn{border:0;background:none;padding:6px 4px;color:var(--accent);font:500 .875rem var(--font);cursor:pointer}
+.collbar{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:14px;background:var(--accent-soft);font-size:.875rem;color:var(--ink)}
+.collbar b{font-weight:600}.collbar .linkbtn{margin-left:auto}
+.list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 10px 24px;scroll-behavior:smooth}
+.pc{position:relative;animation:rise .45s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*28ms)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.pc-main{display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;width:100%;padding:8px 48px 8px 8px;border:0;border-radius:18px;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;transition:background-color .2s}
+.pc-main:hover,.pc.hot .pc-main{background:var(--bg-2)}
+.pc .ph{position:relative;width:88px;height:88px;border-radius:14px;overflow:hidden;background:var(--well)}
+.pc .ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.pc-main:hover .ph img{transform:scale(1.08)}
+.pc .num{position:absolute;left:4px;top:4px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.75rem;font-weight:700}
+.icotile{display:grid;place-items:center;width:100%;height:100%;color:#fff;background:radial-gradient(90% 90% at 20% 10%,rgb(255 255 255/.28),transparent 60%),var(--pc)}
+.icotile svg{width:40%;height:40%;opacity:.95}
+.pc .bd{display:grid;align-content:center;gap:3px;min-width:0}
+.cat{display:flex;align-items:center;gap:6px;font-size:.75rem;font-weight:600;color:var(--cc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.cat .ar{color:var(--ink-3);font-weight:500}
+.pc .h{font-size:1rem;font-weight:600;color:var(--ink);line-height:1.25;letter-spacing:-.012em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rate{display:flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.rate b{color:var(--ink);font-weight:600}
+.stars{--s:calc(var(--r,0)/5*100%);display:inline-block;width:68px;height:13px;flex:none;background:linear-gradient(90deg,#f5a524 var(--s),color-mix(in srgb,var(--ink) 18%,transparent) var(--s));-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='13' viewBox='0 0 68 13'%3E%3Cg id='s'%3E%3Cpath d='M6.5 0l1.9 4.2 4.6.5-3.4 3.1 1 4.5-4.1-2.4-4.1 2.4 1-4.5L0 4.7l4.6-.5z'/%3E%3C/g%3E%3Cuse href='%23s' x='13.75'/%3E%3Cuse href='%23s' x='27.5'/%3E%3Cuse href='%23s' x='41.25'/%3E%3Cuse href='%23s' x='55'/%3E%3C/svg%3E") 0 0/68px 13px;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='13' viewBox='0 0 68 13'%3E%3Cg id='s'%3E%3Cpath d='M6.5 0l1.9 4.2 4.6.5-3.4 3.1 1 4.5-4.1-2.4-4.1 2.4 1-4.5L0 4.7l4.6-.5z'/%3E%3C/g%3E%3Cuse href='%23s' x='13.75'/%3E%3Cuse href='%23s' x='27.5'/%3E%3Cuse href='%23s' x='41.25'/%3E%3Cuse href='%23s' x='55'/%3E%3C/svg%3E") 0 0/68px 13px}
+.stars.lg{width:104px;height:20px;-webkit-mask-size:104px 20px;mask-size:104px 20px}
+.st{font-size:.8125rem;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .o{color:var(--good);font-weight:600}.st .c{color:var(--bad);font-weight:600}.st .s{color:var(--warn);font-weight:600}
+.fav{position:absolute;right:6px;top:50%;translate:0 -50%;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink-3);cursor:pointer;transition:color .2s,background-color .2s}
+.fav:hover{background:var(--well);color:var(--accent)}
+.fav[aria-pressed=true]{color:var(--accent)}.fav[aria-pressed=true] svg path{fill:currentColor}
+.fav.pop svg{animation:heart .55s cubic-bezier(.3,1.7,.5,1)}
+@keyframes heart{30%{transform:scale(1.5) rotate(-8deg)}60%{transform:scale(.9)}}
+.empty{display:grid;justify-items:center;gap:12px;padding:48px 20px;text-align:center;color:var(--ink-2)}
+.empty svg{color:var(--ink-3)}
+/* detail */
+.detail{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;background:var(--bg);animation:slidein .38s cubic-bezier(.2,.7,.2,1)}
+@keyframes slidein{from{transform:translateX(-24px);opacity:0}}
+.dtop{display:flex;align-items:center;gap:6px;padding:10px 10px 10px 8px;border-bottom:1px solid var(--line)}
+.dtop .back{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px 0 6px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 .9375rem var(--font);cursor:pointer}
+.dtop .back:hover{background:var(--well)}
+.dtop .sp{flex:1}
+.iconbtn{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer}
+.iconbtn:hover{background:var(--well);color:var(--ink)}
+.iconbtn[aria-pressed=true]{color:var(--accent)}.iconbtn[aria-pressed=true] svg path{fill:currentColor}
+.dbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 0 32px}
+.dphoto{position:relative;aspect-ratio:16/10;background:var(--well);overflow:hidden}
+.dphoto img{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block;animation:kenburns 14s ease-out both}
+@keyframes kenburns{from{transform:scale(1.12)}}
+.dphoto .icotile svg{width:22%;height:22%}
+.dphoto .credit{position:absolute;right:8px;bottom:8px;max-width:calc(100% - 16px);padding:3px 9px;border-radius:99px;background:rgb(0 0 0/.55);color:#fff;font-size:.6875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.dphoto .credit:hover{text-decoration:underline}
+.dsec{padding:20px 20px 0}
+.dsec h2{font-size:1.75rem;line-height:1.12;letter-spacing:-.022em;margin-top:6px}
+.drate{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:12px;font-size:.875rem;color:var(--ink-3)}
+.drate .score{font-size:1.75rem;font-weight:600;color:var(--ink);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.dstat{margin-top:10px;font-size:.9375rem;color:var(--ink-2)}
+.dstat .o{color:var(--good);font-weight:600}.dstat .c{color:var(--bad);font-weight:600}.dstat .s{color:var(--warn);font-weight:600}
+.dblurb{margin-top:14px;font-size:1.0625rem;line-height:1.5;color:var(--ink)}
+.dacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.dacts .btn{min-height:42px;padding:0 18px;font-size:.9375rem}
+.insights{display:grid;gap:10px;margin-top:22px}
+.ins{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:14px;border-radius:16px;background:var(--bg-2)}
+.ins .ic{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--surface);color:var(--ic)}
+.ins b{display:block;font-size:.8125rem;font-weight:600;color:var(--ink-2);margin-bottom:2px}
+.ins p{font-size:.9375rem;line-height:1.45;color:var(--ink)}
+.dh{margin:26px 0 12px;font-size:1rem;font-weight:600;letter-spacing:-.01em}
+.mentions{display:flex;flex-wrap:wrap;gap:6px}
+.mentions span{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--bg-2);font-size:.8125rem;color:var(--ink-2)}
+.mentions small{color:var(--ink-3);font-variant-numeric:tabular-nums}
+.dist{display:grid;gap:7px}
+.dist .bar{grid-template-columns:1.6rem minmax(0,1fr) 3.4rem;gap:10px;font-size:.8125rem}
+.dist .bar i{height:8px}.dist .bar i::before{background:#f5a524;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.dist .bar b{font-weight:500;color:var(--ink-3)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fact{padding:12px 14px;border-radius:14px;background:var(--bg-2)}
+.fact span{display:block;font-size:.75rem;color:var(--ink-3)}
+.fact b{display:block;margin-top:2px;font-size:.9375rem;font-weight:600;line-height:1.3}
+.fact small{display:block;margin-top:3px;font-size:.75rem;color:var(--ink-3);line-height:1.35}
+.hours{width:100%;font-size:.875rem}
+.hours td{padding:7px 4px;border-bottom:1px solid var(--line)}
+.hours td:last-child{text-align:right;color:var(--ink-2)}
+.hours tr.today td{font-weight:600;color:var(--ink)}
+.hours tr.today td:first-child::before{content:"";display:inline-block;width:6px;height:6px;margin:0 7px 2px -13px;border-radius:50%;background:var(--accent-bg)}
+.hours td:first-child{padding-left:14px}
+.near{display:grid;gap:4px}
+.near button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:6px;border:0;border-radius:14px;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.near button:hover{background:var(--bg-2)}
+.near .t{width:44px;height:44px;border-radius:10px;overflow:hidden;background:var(--well)}
+.near .t img{width:100%;height:100%;object-fit:cover;display:block}
+.near .t .icotile svg{width:50%;height:50%}
+.near b{display:block;font-size:.9375rem;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.near small{font-size:.8125rem;color:var(--ink-3)}
+.near em{font-style:normal;font-size:.8125rem;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.fine{margin-top:16px;font-size:.75rem;color:var(--ink-3)}
+/* my day */
+.day{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 28px}
+.daysum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.daysum div{padding:12px;border-radius:14px;background:var(--bg-2)}
+.daysum b{display:block;font-size:1.375rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.daysum span{font-size:.75rem;color:var(--ink-3)}
+.dlist{display:grid;gap:8px;padding:0;list-style:none}
+.dlist li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 6px 8px 10px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--ring);animation:rise .35s both}
+.dlist .n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--pc);color:#fff;font-size:.8125rem;font-weight:700}
+.dlist button.nm{border:0;background:none;padding:0;color:var(--ink);text-align:left;font:600 .9375rem var(--font);cursor:pointer;line-height:1.3}
+.dlist small{display:block;font-size:.75rem;color:var(--ink-3);font-weight:400}
+.dlist .ops{display:flex}
+.dlist .ops button{width:36px;height:44px;border:0;border-radius:10px;background:none;color:var(--ink-3);cursor:pointer;display:grid;place-items:center}
+.dlist .ops button:hover{background:var(--well);color:var(--ink)}
+.dlist .ops button:disabled{opacity:.3;cursor:default}
+.leg{display:flex;align-items:center;gap:6px;margin:6px 0 6px 44px;font-size:.75rem;color:var(--ink-3)}
+.dayacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.dayacts .btn{min-height:42px;font-size:.9375rem;padding:0 18px}
+.sugg{display:grid;gap:8px;margin-top:8px}
+.sugg button{display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-radius:14px;background:var(--bg-2);color:var(--ink);font:500 .9375rem var(--font);text-align:left;cursor:pointer}
+.sugg button:hover{background:var(--well)}
+.sugg small{margin-left:auto;color:var(--ink-3);font-size:.8125rem}
+/* map overlays */
+.loading{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:color-mix(in srgb,var(--bg-2) 88%,transparent);transition:opacity .6s}
+.loading.done{opacity:0;pointer-events:none}
+.loadbox{display:grid;justify-items:center;gap:14px;width:min(300px,80%);text-align:center;font-size:.875rem;color:var(--ink-2)}
+.loadbox svg{animation:spin 1.4s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.prog{width:100%;height:6px;border-radius:99px;background:var(--well);overflow:hidden}
+.prog i{display:block;height:100%;width:var(--p,0%);border-radius:inherit;background:var(--accent-bg);transition:width .2s}
+.mapctl{position:absolute;right:12px;top:12px;z-index:2;display:grid;gap:8px}
+.mapctl button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--ring),0 6px 16px -6px var(--sh);cursor:pointer;font:700 .8125rem var(--font)}
+.mapctl button:hover{background:var(--bg-2)}
+.mapctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mapctl .grp{display:grid;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--ring),0 6px 16px -6px var(--sh)}
+.mapctl .grp button{border-radius:0;box-shadow:none}.mapctl .grp button+button{border-top:1px solid var(--line)}
+.toast{position:absolute;left:50%;top:14px;z-index:6;translate:-50% 0;display:flex;align-items:center;gap:10px;max-width:calc(100% - 140px);padding:10px 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.9375rem;font-weight:600;box-shadow:0 12px 32px -12px var(--sh);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:toast .3s cubic-bezier(.2,.7,.2,1)}
+@keyframes toast{from{opacity:0;translate:-50% -10px}}
+.maplibregl-ctrl-attrib{font-size:11px}
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl,.maplibregl-ctrl-bottom-right .maplibregl-ctrl{margin:0 8px 8px}
+.maplibregl-ctrl-attrib.maplibregl-compact{background:var(--surface);color:var(--ink-2)}
+.maplibregl-ctrl-attrib a{color:var(--ink-2)}
+/* pins */
+.mk{width:38px;height:46px;border:0;padding:0;background:none;cursor:pointer;display:block}
+.pin{position:relative;display:block;width:38px;height:46px;transform-origin:50% 100%;animation:pinin .55s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d,0ms);transition:transform .25s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 3px 4px rgb(0 0 0/.3))}
+@keyframes pinin{from{transform:translateY(-26px) scale(.3);opacity:0}}
+.pin .b{position:absolute;left:3px;top:0;width:32px;height:32px;border-radius:50% 50% 50% 0;rotate:-45deg;background:var(--pc);border:2.5px solid #fff}
+.pin .g{position:absolute;left:3px;top:0;width:32px;height:32px;display:grid;place-items:center;color:#fff}
+.pin .g svg{width:17px;height:17px}
+.pin .sh{position:absolute;left:13px;bottom:0;width:12px;height:5px;border-radius:50%;background:rgb(0 0 0/.25)}
+.mk:hover .pin,.mk.hot .pin{transform:translateY(-6px) scale(1.15)}
+.mk.sel{z-index:3}
+.mk.sel .pin{transform:scale(1.3)}
+.mk.sel .pin::before{content:"";position:absolute;left:4px;bottom:-11px;width:30px;height:14px;border-radius:50%;border:2.5px solid var(--pc);animation:ring 1.6s ease-out infinite}
+@keyframes ring{from{transform:scale(.4);opacity:1}to{transform:scale(2.2);opacity:0}}
+.mk .nb{position:absolute;right:-6px;top:-7px;z-index:2;display:grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border-radius:99px;background:#111216;color:#fff;font:700 .6875rem/1 var(--font);border:2px solid #fff}
+.cl{display:grid;place-items:center;width:var(--sz);height:var(--sz);border:0;padding:0;border-radius:50%;background:var(--ring-bg);cursor:pointer;box-shadow:0 4px 12px -2px rgb(0 0 0/.35);animation:pinin .5s cubic-bezier(.3,1.6,.5,1) both;transition:transform .2s}
+.cl:hover{transform:scale(1.1)}
+.cl span{display:grid;place-items:center;width:calc(var(--sz) - 12px);height:calc(var(--sz) - 12px);border-radius:50%;background:var(--surface);color:var(--ink);font:700 .875rem/1 var(--font);font-variant-numeric:tabular-nums}
+.tip{pointer-events:none}
+.tip .maplibregl-popup-content{padding:0;border-radius:14px;overflow:hidden;background:var(--surface);color:var(--ink);box-shadow:0 12px 32px -8px var(--sh),0 0 0 1px var(--ring);font:500 .8125rem/1.35 var(--font)}
+.tip .maplibregl-popup-tip{border-top-color:var(--surface)!important}
+.tipc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 12px 8px 8px;max-width:260px}
+.tipc .t{width:48px;height:48px;border-radius:10px;overflow:hidden;background:var(--pc)}
+.tipc .t img{width:100%;height:100%;object-fit:cover;display:block}
+.tipc .t .icotile svg{width:50%;height:50%}
+.tipc b{display:block;font-size:.875rem;font-weight:600}
+.tipc small{color:var(--ink-3)}
+/* collections */
+.colls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2vw,24px)}
+@media(max-width:980px){.colls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.colls{grid-template-columns:minmax(0,1fr)}}
+.coll{position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-lg);background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 24px 48px -28px var(--sh);transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
+.coll:hover{transform:translateY(-4px);box-shadow:0 0 0 1px var(--ring),0 32px 56px -24px var(--sh)}
+.coll .cv{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--well)}
+.coll .cv img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.coll:hover .cv img{transform:scale(1.06)}
+.coll .cv svg.route{position:absolute;right:12px;bottom:12px;width:92px;height:92px;padding:6px;border-radius:16px;background:rgb(255 255 255/.86);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 16px -6px rgb(0 0 0/.4)}
+.coll .cb{display:grid;gap:8px;padding:22px 24px 24px;flex:1;align-content:start}
+.coll h3{font-size:1.25rem}
+.coll p{font-size:.9375rem;color:var(--ink-2)}
+.coll .meta{font-size:.8125rem;color:var(--ink-3)}
+.coll .btn{justify-self:start;margin-top:8px;min-height:40px;padding:0 18px;font-size:.9375rem}
+/* seasons */
+.seasonhead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:20px;margin-bottom:clamp(28px,4vw,44px)}
+.seasonhead .head{margin:0}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(240px,280px);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 4px 18px;scrollbar-width:thin}
+.strip>*{scroll-snap-align:start}
+.pick{display:flex;flex-direction:column;overflow:hidden;border:0;padding:0;border-radius:22px;background:var(--surface);color:inherit;text-align:left;font:inherit;cursor:pointer;box-shadow:0 0 0 1px var(--ring),0 18px 36px -24px var(--sh);animation:rise .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*45ms);transition:transform .25s}
+.pick:hover{transform:translateY(-3px)}
+.pick .pv{aspect-ratio:4/3;overflow:hidden;background:var(--well)}
+.pick .pv img{width:100%;height:100%;object-fit:cover;display:block}
+.pick .pv .icotile svg{width:28%;height:28%}
+.pick .pb{display:grid;gap:4px;padding:14px 16px 18px}
+.pick b{font-size:1rem;font-weight:600;line-height:1.25}
+.pick span{font-size:.875rem;color:var(--ink-2);line-height:1.4}
+.stripnav{display:flex;gap:8px}
+.stripnav button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:var(--well);color:var(--ink);cursor:pointer}
+.stripnav button:hover{background:var(--raised);box-shadow:0 1px 3px var(--sh)}
+/* about */
+.credits{columns:2 280px;column-gap:32px;font-size:.8125rem;line-height:1.5}
+.credits p{break-inside:avoid;margin-bottom:8px}
+.srcs{display:grid;gap:12px;padding:0;list-style:none;font-size:.9375rem;color:var(--ink-2)}
+.srcs b{color:var(--ink);font-weight:600}
+/* mobile sheet */
+@media(max-width:899px){
+ .app{display:block;height:calc(100svh - 60px);min-height:520px;max-height:none;overflow:hidden}
+ .mapwrap{position:absolute;inset:0}
+ .panel{position:absolute;left:0;right:0;bottom:0;height:calc(100% - 24px);border-right:0;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px -12px rgb(0 0 0/.35);transform:translateY(var(--sy,calc(100% - 210px)));transition:transform .45s cubic-bezier(.2,.8,.2,1);will-change:transform}
+ .panel.drag{transition:none}
+ .handle{display:grid;place-items:center;height:26px;margin-bottom:-8px;cursor:grab;touch-action:none}
+ .handle::before{content:"";width:44px;height:5px;border-radius:99px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+ .detail{border-radius:22px 22px 0 0}
+ .mapctl{top:10px;right:10px}
+ .toast{max-width:calc(100% - 90px)}
+}
+
+</style>
+</head>
+<body>
+<header class="nav">
+ <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#c4122f" stroke-width="2"/><path d="M16 1a15 15 0 0 1 10.6 4.4L16 16zM31 16a15 15 0 0 1-4.4 10.6L16 16zM16 31a15 15 0 0 1-10.6-4.4L16 16zM1 16A15 15 0 0 1 5.4 5.4L16 16z" fill="#c4122f"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg>Jönköping activity map</a>
+ <nav class="links" aria-label="Sections"><a href="#map">Map</a><a href="#collections">Collections</a><a href="#seasons">Seasons</a><a href="#about">About</a></nav>
+ <button class="btn" type="button" id="surprise"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>Surprise me</button>
+</header>
+<main>
+<section class="band hero lake" id="top">
+ <div class="wrap">
+  <div>
+   <p class="eyebrow">Jönköping, Vättern and around</p>
+   <h1><span id="kcount">159</span> things to do around Jönköping</h1>
+   <p class="lead">Rated from Google reviews, with photos, local tips and opening hours. Search, filter and plan your day on a map of Vättern.</p>
+   <div class="actions"><a class="btn white" href="#map">Open the map</a><a class="more" href="#collections">Ready-made days</a></div>
+  </div>
+  <div class="kpis" aria-label="Key figures">
+   <div class="kpi"><b id="k1">159</b><span>Places picked from 339</span></div>
+   <div class="kpi"><b id="k2">85k</b><span>Google reviews behind the ratings</span></div>
+   <div class="kpi"><b id="k3">10</b><span>Kinds of fun</span></div>
+   <div class="kpi"><b id="k4">0</b><span>Open right now</span></div>
+  </div>
+ </div>
+ <svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70c120-22 240-22 360 0s240 22 360 0 240-22 360 0 240 22 360 0v50H0z" fill="rgb(255 255 255/.06)"/><path d="M0 92c120-18 240-18 360 0s240 18 360 0 240-18 360 0 240 18 360 0v28H0z" fill="rgb(255 255 255/.07)"/></svg>
+</section>
+
+<section class="app" id="map" aria-label="Activity map">
+ <div class="panel" id="panel">
+  <div class="handle" id="handle" aria-hidden="true"></div>
+  <div class="tabs" role="tablist" aria-label="Panel">
+   <button role="tab" id="tab-ex" aria-selected="true" aria-controls="v-ex">Explore</button>
+   <button role="tab" id="tab-day" aria-selected="false" aria-controls="v-day">My day<span class="count" id="daycount" hidden>0</span></button>
+  </div>
+  <div class="view" id="v-ex" role="tabpanel" aria-labelledby="tab-ex">
+   <div class="ctl">
+    <div class="search">
+     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+     <input id="q" type="search" placeholder="Search: waterfall, fika, castle, swim…" aria-label="Search places" autocomplete="off" spellcheck="false">
+     <button class="x" id="qx" type="button" aria-label="Clear search" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="now" id="now"><i class="live"></i><span>Loading…</span></div>
+    <div class="chips" id="cats" role="group" aria-label="Kinds of activity"></div>
+    <div class="chips" id="flags" role="group" aria-label="Filters"></div>
+    <div class="collbar" id="collbar" hidden></div>
+    <div class="row"><span class="res" id="res" aria-live="polite"></span>
+     <label class="sortsel"><span>Sort</span><select id="sort"><option value="top">Top rated</option><option value="pop">Most reviewed</option><option value="near">Nearest to centre</option><option value="az">A to Z</option></select></label>
+    </div>
+   </div>
+   <div class="list" id="list"></div>
+  </div>
+  <div class="view" id="v-day" role="tabpanel" aria-labelledby="tab-day" hidden>
+   <div class="day" id="day"></div>
+  </div>
+  <div class="detail" id="detail" hidden></div>
+ </div>
+ <div class="mapwrap">
+  <div id="map-el" style="position:absolute;inset:0"></div>
+  <div class="mapctl" id="mapctl">
+   <div class="grp"><button type="button" id="zin" aria-label="Zoom in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zout" aria-label="Zoom out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div>
+   <button type="button" id="b3d" aria-pressed="false" aria-label="3D terrain" title="3D terrain">3D</button>
+   <button type="button" id="bfit" aria-label="Fit map to results" title="Fit map to results"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+   <button type="button" id="bnorth" aria-label="Reset bearing" title="Reset bearing"><svg width="20" height="20" viewBox="0 0 24 24" id="compass" aria-hidden="true"><path d="M12 3l4 9h-8z" fill="#c4122f"/><path d="M12 21l-4-9h8z" fill="currentColor" opacity=".45"/></svg></button>
+  </div>
+  <div class="loading" id="loading"><div class="loadbox"><svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#c4122f" stroke-width="2"/><path d="M16 1a15 15 0 0 1 10.6 4.4L16 16zM31 16a15 15 0 0 1-4.4 10.6L16 16zM16 31a15 15 0 0 1-10.6-4.4L16 16zM1 16A15 15 0 0 1 5.4 5.4L16 16z" fill="#c4122f"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg><span id="loadtxt">Loading the map…</span><div class="prog"><i id="loadbar"></i></div></div></div>
+ </div>
+</section>
+
+<section class="band bg-soft" id="collections">
+ <div class="wrap wide">
+  <div class="head"><h2>Ready-made days out</h2><p class="lead">Pick a theme and the map draws the route, in an order that makes sense.</p></div>
+  <div class="colls" id="colls"></div>
+ </div>
+</section>
+
+<section class="band" id="seasons">
+ <div class="wrap wide">
+  <div class="seasonhead">
+   <div class="head left"><h2>Best right now, and later</h2><p class="lead">Hand-picked for each season, starting with this one.</p></div>
+   <div class="seg" role="group" aria-label="Season" id="seasonseg"></div>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="row" style="margin-top:8px"><span class="small" id="stripnote"></span><div class="stripnav"><button type="button" id="sprev" aria-label="Scroll back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" id="snext" aria-label="Scroll on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div></div>
+ </div>
+</section>
+
+<section class="band bg-deep bg-grid" id="about">
+ <div class="wrap">
+  <div class="head"><h2>How this map was made</h2><p class="lead">Real ratings and hours, reviews summed up in plain words, and only openly licensed photos.</p></div>
+  <div class="stats" id="astats"></div>
+  <ol class="steps" style="margin-top:clamp(48px,6vw,72px)">
+   <li><b>Scan</b><p>Searched Google Maps for more than 30 kinds of activity in and around Jönköping and found 339 places.</p></li>
+   <li><b>Pick</b><p>Kept the 159 that are open to visitors, well rated and worth the trip, from Gränna to Store Mosse.</p></li>
+   <li><b>Read</b><p>Went through each place's reviews and visitor tags, then wrote what people love, what to watch for and a tip.</p></li>
+   <li><b>Draw</b><p>Built the map from open map data and elevation tiles, so the hills around Vättern show in 3D.</p></li>
+  </ol>
+  <div class="grid g2" style="margin-top:clamp(48px,6vw,72px);align-items:start">
+   <div><h3 style="margin-bottom:16px">Sources</h3>
+    <ul class="srcs">
+     <li><b>Ratings, reviews and hours:</b> Google Maps, collected on 15 December 2026.</li>
+     <li><b>Photos:</b> Wikimedia Commons, each with its author and licence.</li>
+     <li><b>Map:</b> Overture Maps Foundation and OpenStreetMap contributors.</li>
+     <li><b>Hills:</b> Terrain Tiles from Mapzen and Amazon Web Services.</li>
+    </ul>
+   </div>
+   <div><p class="note">Hours, prices and seasons change. Check the place's own website before a long trip, especially in winter.</p>
+    <details style="margin-top:16px"><summary>Photo credits</summary><div class="credits" id="credits"></div></details>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+<footer class="foot"><span>Jönköping activity map · data from December 2026</span><span>Map data © OpenStreetMap contributors, Overture Maps Foundation · <a href="https://ajumenon.com/projects/?tab=personal">More projects by Aju Sukumaran Menon</a></span></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script>{
+const TOTAL=2009965;
+const WL=[["Vänern",13.3065,58.5406,5560.52],["Vättern",14.45,58.2392,1892.07],["Sommen",15.0722,58.0164,130.88],["Tåkern",14.7639,58.3466,44.22],["Rusken",14.334,57.2858,33.14],["Boren",15.0973,58.5484,27.03],["Hornborgasjön",13.5609,58.3336,26.24],["Örken",14.9722,57.2007,22.69],["Solgen",15.0924,57.5788,20.32],["Åsunden",13.3825,57.7072,19.12],["Östra Lägern",15.1,57.8291,15.28],["Nömmen",14.8704,57.5306,15.04],["Örlen",14.24,58.4835,14.64],["Allgunnen",14.5998,57.2137,13.27],["Bottensjön",14.4831,58.5287,12.61],["Hindsen",14.1459,57.2073,12.24],["Västra Lägern",15.0835,57.7919,11.08],["Yttre Åsunden",13.3128,57.6505,9.94],["Bunn",14.5175,57.986,9.82],["Stråken",13.8313,57.9375,9.39],["Ören",14.579,57.985,9.02],["Sämsjön",13.3747,57.6509,8.22],["Noen",14.7341,57.9778,7.55],["Stora Nätaren",14.5643,57.8011,7.22],["Vallsjön",14.7611,57.4182,6.93],["Ylen",14.4954,57.8337,6.04],["Lönern",13.6166,57.9198,5.34],["Östen",13.912,58.5479,5.23],["Södra Vixen",14.8807,57.62,5.05],["Storesjön",14.6878,57.5341,5.02],["Landsjön",14.3122,57.8689,4.98],["Assjön",14.9517,57.7951,4.94],["Stengårdshultasjön",13.8084,57.5405,4.8],["Ralången",14.8183,57.8936,4.62],["Grumlan",15.0416,57.3992,4.14],["Hären",13.7165,57.3069,4.12],["Herrestadsjön",13.9071,57.2068,4.11],["Viken",14.4056,58.5495,4.07],["Rasjön",13.9032,57.5821,4.01],["Mullsjön",14.2032,58.3176,3.79],["Linnesjön",14.776,57.3022,3.72],["Jogen",13.6412,57.8729,3.71],["Flaten",13.9127,57.3545,3.45],["Hästsjön",14.6767,57.7346,3.45],["Frissjön",14.7731,57.2518,3.19],["Vänstern",14.7486,58.0298,3.19],["Stensjön",14.3779,57.7363,3.15],["Lagmanshagasjön",13.616,57.5415,3.03],["Majsjön",13.3666,57.2897,2.94],["Tenhultasjön",14.3427,57.6897,2.9],["Klockesjön",14.9448,57.2022,2.77],["Ryssbysjön",14.6405,57.7016,2.67],["Kyrksjön",14.402,58.5038,2.67],["Brängen",13.7481,57.9009,2.66],["Lången",13.7353,58.5088,2.59],["Stora Värmen",14.5656,57.204,2.54],["Försjön",15.0972,57.6735,2.53],["Lilla Nätaren",14.5899,57.7603,2.5],["Säbysjön",14.9381,57.9862,2.47],["Övingen",14.7112,57.2288,2.42],["Bystadsjön",13.4341,57.6365,2.4],["Hjärtasjön",15.0618,57.3077,2.25],["Flisbysjön",14.8317,57.7527,2.2],["Eckern",14.1413,57.6195,2.12],["Nässjön",13.7832,57.8469,2.06],["Fängen",14.2263,57.5589,2.04],["Anebysjön",14.8132,57.808,2.04],["Strängseredssjön",13.6716,57.7889,2.0],["Store-Malen",13.4251,57.3687,1.95],["Norra Vallsjön",13.7656,57.4763,1.95],["Tjurken",14.9299,57.4523,1.91],["Flögen",14.9852,57.4351,1.8],["Bodasjön",15.0232,57.5445,1.75],["Motala ström",15.0066,58.5265,1.74],["Gräsken",13.3021,57.3013,1.67],["Södra Gussjön",13.5996,57.3843,1.67],["Rosjön",14.915,57.7558,1.64],["Kävsjön",13.9566,57.3055,1.63],["Sandsjön",14.2281,57.5416,1.62],["Loren",14.7572,58.0772,1.62],["Ramsjön",14.4283,57.8543,1.59],["Norra Vixen",14.8749,57.6499,1.59],["Trehörningen",13.6856,57.6802,1.58],["Hästhultasjön",13.8098,57.3077,1.57],["Sjunnarydssjön",14.8215,57.6531,1.52],["Skärvsjö",13.8282,57.3963,1.51],["Domneådammen",14.017,57.824,1.51],["Davidstorpasjön",14.5766,57.5227,1.5],["Ärnanässjön",14.6348,57.332,1.49],["Norra Gussjön",13.6658,57.4704,1.46],["Mogden",13.313,57.8452,1.44],["Skärsjön",14.8514,57.2562,1.44],["Sävsjön",13.3333,57.2624,1.43],["Vrangsjön",14.8996,57.8776,1.42],["Dalstorpasjön",13.527,57.6137,1.41],["Hillen",14.5789,57.2488,1.39],["Alvasjön",14.1212,58.0835,1.38],["Storasjön",13.3194,57.2489,1.35],["Bjädesjösjön",14.9607,57.3457,1.29],["Skärvalången",13.6398,58.4223,1.28],["Nästasjön",13.9351,57.2014,1.28],["Ekhultasjön",13.7486,57.4244,1.28],["Sörsjön",14.5435,57.2847,1.26],["Hokasjön",14.2724,57.5664,1.25],["Allsarpasjön",14.5075,57.2589,1.25],["Algustorpasjön",13.6261,57.4324,1.2],["Frucken",14.7653,58.02,1.2],["Sötåsasjön",14.685,57.9407,1.2],["Eskilstorpasjö",13.7225,57.2181,1.19],["Mulserydssjön",13.8271,57.7131,1.18],["Rånnavägssjön",13.4839,57.6681,1.16],["Nordsjön",13.589,57.816,1.15],["Långanäsasjön",14.9449,57.6359,1.15],["Vikaresjön",13.6185,57.4092,1.13],["Valen",14.6907,57.9945,1.13],["Ruppen",14.527,57.9148,1.09],["Svinasjön",14.5474,57.2318,1.08],["Kåven",14.4822,57.8699,1.08],["Flämsjön",13.6743,58.457,1.07],["Marjebosjön",13.4811,57.4428,1.06],["Vässledasjön",14.7988,57.742,1.03],["Ingarpasjön",15.0012,57.5759,1.02],["Grytteredssjön",13.4268,57.5778,1.01],["Vederydssjön",14.0638,57.6191,1.01],["Ekenässjön",15.0118,57.4891,1.01],["Raklången",15.0559,57.9402,1.01],["Visjön",14.6778,58.1921,1.0],["Söljen",14.8946,57.9233,1.0],["Hjortsjön",14.1309,57.5017,0.99],["Mörke-Malen",13.4352,57.3539,0.98],["Vinsarpasjön",13.5459,57.9028,0.98],["Uppsjön",14.757,57.4747,0.95],["Kunhultasjön",14.9423,57.8212,0.95],["Elsabosjön",13.7331,57.672,0.94],["Sjögarpesjön",14.9826,58.206,0.93],["Hammarsjön",13.656,57.4535,0.92],["Munksjön",14.1659,57.7746,0.92],["Kallsjön",14.8041,57.2752,0.92],["Lannafallssjön",14.5763,57.5827,0.9],["Svansjön",13.788,57.8081,0.88],["Rolstorpasjön",14.2786,57.3687,0.87],["Rösjön",13.379,58.2574,0.86],["Vållern",13.6588,57.897,0.85],["Trehörnasjön",14.8306,58.1577,0.82],["Sandhemssjön",13.7807,57.9954,0.81],["Öasjön",14.6425,57.9486,0.81],["Skärsjösjön",14.7762,57.8278,0.8],["Norrasjön",15.0251,57.4221,0.8],["Gällsjön",14.3874,58.5274,0.79],["Sörasjön",15.0907,57.3012,0.79],["Härstensbosjön",15.0112,57.7287,0.79],["Ämten",13.6612,58.4357,0.78],["Rogbergasjön",14.2642,57.73,0.76],["Hunsnäsen",14.9894,57.6715,0.75],["Knipesjön",13.8936,57.9406,0.74],["Rakalven",13.8824,57.5591,0.74],["Almesåkrasjön",14.5965,57.554,0.74],["Älmeshultasjön",14.8674,57.7109,0.72],["Skrivaregårdssjön",13.4392,57.3312,0.71],["Rannebo Framsjö",13.7506,57.4748,0.7],["Fågelforsdammen",14.1055,57.4438,0.7],["Rydasjön",14.5518,57.2562,0.7],["Hallången",15.0976,58.104,0.7],["Södra Vallsjön",13.7032,57.4542,0.68],["Långserumssjön",14.3788,57.4888,0.66],["Mossebosjön",14.9156,58.1736,0.65],["Mosjön",13.8829,57.3811,0.65],["Långasjön",13.9817,57.3752,0.65],["Norrsjön",14.5386,57.2991,0.65],["Ribbingsnässjön",14.5345,57.7363,0.65],["Söingen",13.3943,57.2238,0.63],["Lovsjön",14.1911,57.6672,0.63],["Flugebosjön",14.7867,58.0961,0.63],["Bonderydssjön",14.7675,58.1896,0.63],["Grysjön",13.3155,57.3721,0.62],["Hökesjön",13.9764,57.902,0.62],["Gravsjön",14.9604,57.8993,0.62],["Illeråsasjön",13.466,57.3585,0.61],["Bohultasjön",14.6647,57.8896,0.61],["Bråarpasjön",13.6718,57.274,0.6],["Karshultasjön",13.4199,57.28,0.58],["Bredsjön",14.0561,58.0515,0.58],["Hultsjön",14.7218,57.3092,0.58],["Yxasjön",13.3444,57.2401,0.56],["Hökasjön",14.8166,57.2019,0.56],["Lättarpasjön",14.5195,57.7166,0.56],["Hallångssjön",14.828,58.1842,0.56],["Gissmunden",14.6712,57.2729,0.56],["Skärvingen",14.8511,57.5819,0.56],["Kalven",14.7391,58.0152,0.55],["Eksjöhovgårdssjön",14.6829,57.3889,0.55],["Simsjön",13.7805,58.3557,0.53],["Mossjö",14.4832,57.2603,0.53],["Bordsjön",14.9834,57.8389,0.53],["Hornbetasjön",13.3951,57.3422,0.52],["Flahultasjön",13.6439,57.2208,0.52],["Sjötorpasjön",13.46,58.1422,0.52],["Götarpssjön",13.7603,57.3978,0.52],["Granarpssjön",14.1384,57.6656,0.52],["Harasjön",13.3604,57.2646,0.5],["Mosserydssjön",14.6735,57.9226,0.5],["Assbrunnen",13.3534,57.277,0.49],["Gysjön",14.929,57.649,0.49],["Hällesjö",13.859,57.4537,0.48],["Mossjön",13.9431,57.5367,0.48],["Skogshyltasjön",14.0837,57.4944,0.48],["Lyngemadssjön",14.2843,57.5522,0.48],["Fjättmunn",14.8671,58.2178,0.48],["Svarten",14.8609,58.1315,0.48],["Klackasjön",15.0964,57.9116,0.48],["Södra Trollsjön",13.7878,57.4477,0.47],["Karlsforsdammen",14.068,57.2443,0.47],["Brohultasjön",14.5114,57.2791,0.46],["Rödjesjön",14.8878,58.1013,0.46],["Gimmenesjön",13.8804,58.0703,0.45],["Furusjön",14.6608,57.2513,0.45],["Hacksjön",14.735,57.2013,0.45],["Lundholmssjön",14.4496,57.354,0.45],["Stora Glan",14.624,58.051,0.44],["Hjälmåkrasjön",14.8124,57.3124,0.44],["Lillesjön",13.8522,57.5348,0.43],["Brandsjön",13.9775,57.5272,0.43],["Tängsjön",14.2256,57.5269,0.43],["Laduslättasjön",15.0288,57.3094,0.43],["Torrsjön",15.0062,58.1353,0.43],["Nässjö",13.6791,57.3693,0.42],["Feresjön",14.8636,57.2241,0.42],["Hubbestadsjön",14.2996,57.3918,0.42],["Skrapstadssjön",14.6859,57.4209,0.42],["Tapplesjön",13.3802,57.6102,0.41],["Hornsjön",14.0225,57.98,0.41],["Fällesjön",14.2808,57.4831,0.41],["Härshultasjön",14.5425,57.8732,0.41],["Nygårdssjön",13.4921,57.5529,0.4],["Holmsjön",14.6819,57.3751,0.4],["Havravikssjön",14.9883,57.6137,0.4],["Stora Skärsjön",15.0336,57.8926,0.4],["Illern",15.0154,58.0033,0.4],["Lindhultasjön",13.7058,57.8581,0.39],["Edsesjön",15.0062,57.3282,0.39],["Yttern",13.6128,57.938,0.38],["Smörhultasjön",13.4662,57.3106,0.37],["Lorasjön",14.8107,58.2283,0.37],["Albosjön",13.7781,57.2486,0.36],["Röstesjön",13.3516,57.822,0.35],["Rocksjön",14.1907,57.7759,0.35],["Käringasjön",14.2023,57.5251,0.35],["Torrmyrasjön",14.2479,57.3524,0.35],["Älgasjön",14.9813,57.239,0.35],["Bjällebosjön",14.4444,57.4297,0.35],["Hallasjön",13.3041,57.2731,0.34],["Nursjön",14.4166,57.2711,0.34],["Kvarnarpasjön",14.975,57.6475,0.34],["Hjärtnäsasjön",14.6746,57.3651,0.34],["Stora Spångasjön",13.5868,57.4811,0.33],["Höredasjön",14.9467,57.2217,0.33],["Åskogsjön",14.985,57.2767,0.33],["Älghultasjön",15.0219,57.6809,0.33],["Vagnsjön",14.7901,58.1121,0.32],["Husgärdessjön",13.6057,58.3934,0.32],["Andsjön",13.8031,57.8276,0.32],["Viredaholmssjön",14.6516,57.9097,0.32],["Västersjön",14.0778,57.7579,0.31],["Barnarpasjön",14.1822,57.7155,0.31],["Slättsjön",14.4673,57.3658,0.31],["Sjöarpasjön",13.7111,57.3437,0.3],["Gransjön",14.9916,57.284,0.29],["Kroksjön",13.5992,57.4574,0.29],["Ösjön",13.3865,57.5443,0.29],["Östra Trollsjön",13.8053,57.462,0.29],["Nackebosjön",13.8833,57.8197,0.29],["Långvattnet",13.9353,57.5585,0.29],["Nordvattnet",14.0716,58.054,0.29],["Kyrkarpssjön",14.4459,57.3385,0.29],["Hamnarydssjön",14.8449,57.6865,0.29],["Gisshultasjön",14.7861,57.6248,0.29],["Paddingetorpasjön",14.966,57.3019,0.29],["Rydssjön",13.6815,57.7561,0.28],["Grimstorpasjön",13.7723,57.9963,0.28],["Kalvasjön",13.9495,57.2667,0.28],["Ossingssjön",14.262,57.3593,0.28],["Ensjön",14.3992,57.5089,0.28],["Storsjön",14.4382,57.3141,0.28],["Övre Kvarnasjön",14.4724,57.9716,0.28],["Kopparsjön",14.3923,58.4914,0.27],["Bäsjön",14.7754,58.1034,0.27],["Bysjön",13.6063,58.4053,0.26],["Kolasjön",13.8853,57.4652,0.26],["Hörledammen",14.0582,57.2677,0.26],["Jönnen",14.1871,57.2436,0.26],["Hägghultasjön",14.5157,57.7699,0.26],["Soåsasjön",14.9209,57.6738,0.26],["Hagsjön",14.2109,57.3572,0.25],["Mellansjön",13.7961,57.4594,0.25],["Ältesjön",13.7878,57.4853,0.25],["Tranebärssjön",13.7347,58.3092,0.25],["Lillsjön",14.539,57.7856,0.25],["Rinnasjön",14.9648,58.2808,0.25],["Runnerydssjön",14.6864,57.6549,0.25],["Björnskogssjön",14.6838,57.3265,0.25],["Borrsjön",14.781,57.3687,0.25],["Fryebosjön",13.6884,57.2751,0.24],["Dagsjön",13.8345,57.7413,0.24],["Axamosjön",14.065,57.7792,0.24],["Södrasjön",14.9317,57.2455,0.24],["Ljungsjön",14.4261,57.2116,0.24],["Lilla Skärsjön",15.0253,57.8902,0.24],["Skogssjön",13.3662,57.3217,0.23],["Arvidabosjön",13.3372,57.224,0.23],["Kyrkesjön",13.5123,57.3424,0.23],["Kvarsebosjön",13.5061,57.4401,0.23],["Svanarydssjön",14.2049,57.2405,0.23],["Kojesjön",14.5448,57.8497,0.23],["Avlången",14.8299,58.037,0.23],["Ömmern",13.3363,57.925,0.22],["Tranemosjön",13.3431,57.4831,0.22],["Södra Mossebosjön",13.6875,57.5234,0.22],["Tahesjön",14.1138,57.6696,0.22],["Ängsjön",14.2097,57.6024,0.22],["Rävlingasjön",14.453,57.8833,0.22],["Knutstorpssjön",14.8526,57.7595,0.22],["Stora Bjursjön",13.6823,58.4986,0.21],["Gunnahemssjön",13.852,57.6833,0.21],["Källenässjön",13.8871,57.651,0.21],["Klingsjön",14.4067,57.4639,0.21],["Ormsjön",13.6456,58.4081,0.2],["Oxasjön",13.5333,57.6825,0.2],["Lillö sjö",13.611,57.7449,0.2],["Norra Mossebosjön",13.6944,57.5393,0.2],["Kärven",13.7284,57.2722,0.2],["Byasjön",13.8675,57.437,0.2],["Lersjön",13.9812,57.5403,0.2],["Målasjön",14.3837,57.411,0.2],["Sköldsbosjön",14.3169,57.3587,0.2],["Maren",15.0381,57.8597,0.2],["Hyngen",15.006,57.9196,0.2],["Karsjön",15.0018,57.2407,0.2],["Gällesjön",13.3743,57.2762,0.19],["Viesjön",13.4245,57.9171,0.19],["Stora Kroksjön",13.3827,57.4704,0.19],["Yasjön",13.7403,57.5303,0.19],["Töllstorpasjön",13.7675,57.366,0.19],["Björsjön",14.2875,58.3875,0.19],["Pelikroken",14.4658,57.3438,0.19],["Pukasjön",14.3916,57.8479,0.19],["Högstorpasjön",14.8847,58.0713,0.19],["Årsetsjön",14.8763,57.3117,0.19],["Björsesjön",13.3186,57.2881,0.18],["Tokebosjön",13.7834,57.8161,0.18],["Klerebodammen",14.0716,57.855,0.18],["Sydvattnet",14.0716,58.0475,0.18],["Stora Havsjön",14.0947,58.1065,0.18],["Frösjön",14.3906,57.2016,0.18],["Gettersrydsjön",14.4241,57.404,0.18],["Löbbosjön",13.3964,57.266,0.17],["Kolvåsasjön",13.5354,57.3953,0.17],["Lilla Bjursjön",13.6797,58.4927,0.17],["Eggbysjön",13.6496,58.4243,0.17],["Agnsjö",13.3399,57.8514,0.17],["Algutstorpasjön",13.4166,57.5116,0.17],["Stomsjön",13.5806,57.5629,0.17],["Lagårdssjön",13.766,57.2537,0.17],["Gravjön",13.887,57.9702,0.17],["Kyllesjön",13.9052,57.4484,0.17],["Norresjö",14.3256,57.5169,0.17],["Sjöarydssjön",14.5438,57.433,0.17],["Vässjön",14.7582,58.1162,0.17],["Klintasjön",14.83,58.2419,0.17],["Trehörningstorpssjön",14.9509,58.0762,0.17],["Kvänsåsasjön",14.9954,57.6839,0.17],["Tångerdasjön",15.0615,57.4626,0.17],["Granshultasjön",15.0601,57.2189,0.17],["Morgensjön",13.4933,57.3241,0.16],["Gärdessjön",13.8568,57.4066,0.16],["Tohultasjön",14.4024,57.5219,0.16],["Ingsbergssjön",14.7037,57.6539,0.16],["Lille-Malen",13.3934,57.3715,0.15],["Ilasjön",13.4068,57.2148,0.15],["Bjärsjön",13.6528,58.3347,0.15],["Vartoftasjön",13.6706,58.0863,0.15],["Rörsjön",13.8367,57.727,0.15],["Översjön",14.7757,58.1817,0.15],["Högakullasjön",14.8583,57.6038,0.15],["Lappsjön",14.4713,57.9024,0.14],["Stavsjön",14.3761,57.6218,0.14],["Nedre Kvarnasjön",14.463,57.9652,0.14],["Handskerydssjön",14.6988,57.6424,0.14],["Rödvattnet",13.9413,57.5497,0.13],["Dammen",14.1869,57.6055,0.13],["Järsnäsa Lillesjö",14.5571,57.771,0.13],["Laggarebosjön",14.3501,57.7485,0.13],["Långsjön",14.5621,58.0496,0.13],["Sätersforsdammen",13.9726,57.9398,0.12],["Sjövikssjön",14.0505,57.8369,0.12],["Enesjön",14.0757,58.0458,0.12],["Moagölen",14.4122,57.6957,0.12],["Uddebosjön",14.4214,57.7596,0.12],["Hovgöl",14.731,58.0696,0.12],["Ångsjön",13.8769,57.6405,0.11],["Lilla Havssjön",14.0867,58.1044,0.11],["Stora Öjasjön",14.0791,58.0647,0.11],["Krokasjön",14.2117,57.613,0.11],["Dundersjön",14.5451,57.7042,0.11],["Godebrunnasjön",14.5723,58.0561,0.11],["Gyllingesjön",14.5825,58.1047,0.11],["Adelövsjön",14.6659,58.0331,0.11],["Lillesjö",13.8757,57.8216,0.1],["Boerydssjön",14.053,57.6929,0.1],["Linnösgölen",14.2492,57.6602,0.1],["Huskvarnaån",14.3091,57.7755,0.1],["Ulvstorpasjön",14.0947,57.7568,0.09],["Svanasjön",14.0997,58.0888,0.09],["Prinsasjöarna",14.0898,58.0511,0.09],["Klackarpssjön",14.4556,57.7246,0.09],["Toen",14.665,57.9163,0.09],["Sågeviksdammen",13.8656,57.6731,0.08],["Stora Grubben",14.1081,58.0967,0.08],["Kvarnsjön",14.2156,57.5878,0.08],["Finnerydssjön",14.5432,57.7574,0.08],["Kulebosjön",14.6058,57.8302,0.08],["Fallegölen",14.7268,57.6983,0.08],["Vättern",14.24,57.87,1892.07]];
+const ICON={
+history:'<path d="M3 21h18M5 21V9h2V6h2v3h2V6h2v3h2V6h2v3h2v12"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
+museums:'<path d="M3 21h18M4 18h16M12 3 3 8h18z"/><path d="M6 11v7M10 11v7M14 11v7M18 11v7"/>',
+nature:'<path d="M12 21v-5"/><path d="M12 3 6 11h3l-4 5h14l-4-5h3z"/>',
+views:'<path d="m2 20 7-11 5 7 3-4 5 8z"/><circle cx="17" cy="6" r="2"/>',
+water:'<path d="M2 8c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 13c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 18c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2"/>',
+action:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+family:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0"/><circle cx="9" cy="9.5" r=".8" fill="currentColor"/><circle cx="15" cy="9.5" r=".8" fill="currentColor"/>',
+winter:'<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/><path d="m9 4 3 2 3-2M9 20l3-2 3 2"/>',
+food:'<path d="M4 9h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10.5h1.5a2.5 2.5 0 0 1 0 5h-2"/><path d="M8 3v3M12 3v3M4 21h14"/>',
+trips:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+open:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+season:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+free:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+kids:'<path d="M12 16c3.5 0 6-3 6-6.5S15.3 3 12 3 6 5.9 6 9.5 8.5 16 12 16z"/><path d="M12 16v2c0 2-2 2-2 4"/>',
+indoor:'<path d="M7 16a4 4 0 1 1 .9-7.9A6 6 0 0 1 19 10a3 3 0 0 1-1 6z"/><path d="m8 19-1 2M12 19l-1 2M16 19l-1 2"/>',
+view:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+dog:'<circle cx="5.5" cy="10" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 12c-3 0-6 4-6 6.5C6 20 7 21 8.5 21s2.2-1 3.5-1 2 1 3.5 1 2.5-1 2.5-2.5C18 16 15 12 12 12z"/>',
+date:'<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+access:'<circle cx="11" cy="4" r="1.8"/><path d="M11 7v6h6l2 5M11 10h5"/><path d="M8.5 11.5A5 5 0 1 0 15 18"/>',
+heart:'<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+back:'<path d="m15 18-6-6 6-6"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',
+nav:'<path d="M3 11 21 3l-8 18-2-8z"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+love:'<path d="m12 3 2.2 5.6L20 9.5l-4.5 3.9L17 19l-5-3-5 3 1.5-5.6L4 9.5l5.8-.9z"/>',
+warn:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+tip:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h8"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'};
+const CATS=[
+ {id:'history',n:'History',l:'History and churches',s:'#b45309',t:'#f59e0b'},
+ {id:'museums',n:'Museums',l:'Museums and culture',s:'#7c3aed',t:'#a78bfa'},
+ {id:'nature',n:'Nature',l:'Nature and trails',s:'#15803d',t:'#4ade80'},
+ {id:'views',n:'Views',l:'Viewpoints',s:'#0e7490',t:'#22d3ee'},
+ {id:'water',n:'Water',l:'Beaches and water',s:'#0369a1',t:'#38bdf8'},
+ {id:'action',n:'Action',l:'Sport and thrills',s:'#dc2626',t:'#f87171'},
+ {id:'family',n:'Family',l:'Kids and family',s:'#db2777',t:'#f472b6'},
+ {id:'winter',n:'Winter',l:'Winter fun',s:'#4338ca',t:'#818cf8'},
+ {id:'food',n:'Food',l:'Fika and food',s:'#c2410c',t:'#fb923c'},
+ {id:'trips',n:'Day trips',l:'Day trips',s:'#475569',t:'#94a3b8'}];
+const FLAGS=[['open','Open now'],['season','In season'],['free','Free'],['kids','Kids'],['indoor','Rainy day'],['view','Views'],['dog','Dogs welcome'],['date','Date idea'],['access','Step-free']];
+const COLLS=[
+ {id:'granna',t:'Gränna and Visingsö in a day',d:'A castle with a view, candy pulling, a polar balloon museum and the ferry to an island of ruins.',ids:['brahehus','granna','polkapojkarna','grennamuseum','grannahamn','visingso','visingsborg','brahekyrkan','kumlaby'],img:'visingsborg',h:'Full day'},
+ {id:'falls',t:'Waterfall hunt',d:'From a hidden 20 m drop in town to the mill village of Röttle and the beech gorges of Västanå.',ids:['dalvik','hassafall','dunkehalla','huskvarnafallen','pustaleden','rottle','vastana','ravafallet'],img:'rottle',h:'1–2 days'},
+ {id:'rain',t:'Rainy day in town',d:'Trolls and matches, science and puzzles, then warm water when the weather turns.',ids:['lansmuseum','tandsticksmuseet','upptech','escapehouse','finduzz','prisonisland','husqvarnamuseum','rosenlundsbadet'],img:'tandsticksmuseet',h:'Full day'},
+ {id:'winter',t:'Winter in Jönköping',d:'Skating under lights, a ski slope in town, hockey nights and a sauna with a cold dip.',ids:['skeppsbron','raslatt','jarabacken','oxnegarden','vapenvallen','hv71','finska','isaberg'],img:'hv71',h:'A winter week'},
+ {id:'sunset',t:'Sunset viewpoints',d:'The best places to watch the sun drop into Vättern, from the city shore to the cliffs.',ids:['rosenlundsbankar','bankerydutsikt','utsikten','brunstorpsberget','talludden','tegner','brahehus','tabergstoppen'],img:'utsikten',h:'Evenings'},
+ {id:'fika',t:'Fika crawl',d:'Classic pastry shops in town, then a cottage café and an apple farm on the hillside.',ids:['lindstroms','napoleon','malmborgs','bernards','rosetten','wallentins','kroatorpet','rudenstams','centralbageriet'],img:null,h:'Half day'},
+ {id:'kids',t:'Family day out',d:'Alpacas and a bird museum in the park, playgrounds, a beach and a giant by the motorway.',ids:['stadsparken','fagelmuseet','lansmuseum','kalgarden','vikingaskeppet','vatterstranden','liljeholmen','vist'],img:'fagelmuseet',h:'Full day'},
+ {id:'castles',t:'Castles and ruins',d:'Four centuries of stone, from a royal island fortress to a moated Renaissance palace.',ids:['bastion','rosenlundsherrgard','brahehus','visingsborg','nas','vadstena'],img:'brahehus',h:'1–2 days'},
+ {id:'date',t:'Date night',d:'Small plates in the old match quarter, an indie film or a concert, and a walk by the lake.',ids:['tandsticksomradet','tegel','folketsbio','spira','teater','oxo','rosenlundsbankar','finska'],img:'spira',h:'Evening'}];
+const SEASONS={
+ winter:{n:'Winter',m:[12,1,2],p:[['skeppsbron','Skate under Christmas lights by Munksjön'],['raslatt','A free 400 m loop of ice'],['jarabacken','Ski in town after work'],['hv71','Hockey season is in full swing'],['finska','Sauna, then a dip in the icy lake'],['oxnegarden','Sledding and ski tracks above Huskvarna'],['rosenlundsbadet','Warm water when it is minus outside'],['isaberg','Proper ski slopes an hour away'],['lansmuseum','John Bauer’s trolls on a dark afternoon'],['lindstroms','Coffee and cake to warm up'],['husqvarnamuseum','Guns, bikes and sewing machines indoors'],['bauergarden','A lakeside sauna in the forest']]},
+ spring:{n:'Spring',m:[3,4,5],p:[['storemosse','Cranes return to the bog in spring'],['rottle','Falls at their fullest with meltwater'],['dalvik','The gorge roars after the thaw'],['hassafall','An easy walk as the woods turn green'],['vastana','Fresh beech leaves and spring flowers'],['dumme','Birdsong along the boardwalks'],['utsikten','Clear evenings over Vättern'],['rudenstams','Apple trees in blossom in May'],['tegner','Climb above the new green forest'],['rasmuskvarn','The old mill opens in May'],['visingso','Quiet island roads before summer'],['fiskeback','Look for moose in the old forest']]},
+ summer:{n:'Summer',m:[6,7,8],p:[['vatterstranden','Swim in clear Vättern water'],['visingso','Bike the island, then ice cream'],['grannahamn','Harbour life and the island ferry'],['kajaxi','Paddle Vättern on a calm day'],['trolska','Boat through the lakes east of Gränna'],['roempke','Swim with horses on Visingsö'],['rosarium','The roses are in full bloom'],['domsand','Sandy beach and piers in Habo'],['hogtlagt','Treetop courses by Axamo lake'],['brunstorpsbadet','A heated 50 m pool with a lake view'],['nordicadventures','Wild camping by canoe'],['persgarden','Carrot cake in a farm garden']]},
+ autumn:{n:'Autumn',m:[9,10,11],p:[['stromsberg','Autumn colours in the ravine'],['hokensas','Crisp hikes on the pine ridge'],['huskvarnabergen','Golden hills above Huskvarna'],['tabergreservat','Long views from the iron mountain'],['omberg','Beech forest in full colour'],['rudenstams','Apple season at the farm shop'],['vadstena','A castle visit for a grey day'],['spira','Concert season begins'],['pustaleden','Waterfalls full after the rain'],['eksjo','The wooden town in low autumn light'],['kroatorpet','Big pastries on a cold day'],['elmia','Big fairs and DreamHack']]}};
+const SYN={swim:'beach bath bad badplats pool',beach:'swim strand',bath:'swim beach pool',fika:'cafe coffee cake bakery konditori pastry bun',coffee:'fika cafe',cafe:'fika coffee',cake:'fika konditori pastry',food:'restaurant eat lunch dinner fika',eat:'food restaurant',lunch:'restaurant food',hike:'trail walk leden nature reserve',walk:'trail hike path',trail:'hike walk leden',castle:'ruin borg slott palace manor',ruin:'castle',church:'kyrka',kids:'family children playground',family:'kids children',children:'kids family',rain:'indoor',rainy:'indoor',indoor:'rain',view:'viewpoint utsikt lookout sunset panorama',sunset:'view viewpoint',ski:'slope skiing slalom',skate:'ice rink skating',skating:'ice rink skate',ice:'skate rink hockey',sauna:'bastu',candy:'polkagris sweets',sweets:'polkagris candy',polkagris:'candy',waterfall:'fall falls fallet vattenfall',falls:'waterfall fallet',kayak:'canoe paddle kanot',canoe:'kayak paddle',paddle:'kayak canoe',boat:'ferry kayak canoe',dog:'dogs',museum:'museet exhibition',climb:'climbing ropes boulder',bike:'cycle cycling rental',golf:'disc minigolf',horse:'riding stable horses',date:'romantic',free:'gratis',shop:'shopping mall market',shopping:'shop mall',island:'visingso',christmas:'jul market'};
+const PAL={
+ light:{land:'#eef0e8',forest:'#d3e4c6',wetland:'#dde9dc',crop:'#f3f1e2',urban:'#e7e5e1',park:'#c9e4bb',reserve:'#bfe0ad',reserveLine:'#5f9a50',golf:'#cfe8bb',cem:'#d6e2cf',ind:'#e6e2e9',res:'#e8e4de',pitch:'#c5e4b8',water:'#a6d0ea',hsS:'rgba(52,72,60,.5)',hsH:'rgba(255,255,255,.55)',minor:'#ffffff',road:'#ffffff',prim:'#fff1c2',trunk:'#fbd896',mw:'#f4bd72',casing:'#cbc4b8',path:'#9c8b74',rail:'#979da4',ferry:'#3a86bd',bld:'#d8d1c8',lbl:'#1f252c',lbl2:'#59636e',halo:'rgba(255,255,255,.92)',wl:'#2b6c96',route:'#c4122f',sky:'#b9d7ee',hor:'#eaf2f7',fog:'#eef2ec'},
+ dark:{land:'#171b20',forest:'#19251f',wetland:'#1a2425',crop:'#1d2024',urban:'#212429',park:'#1c2c21',reserve:'#1e3323',reserveLine:'#3f7f4b',golf:'#1e2f21',cem:'#1c251f',ind:'#232129',res:'#1f2227',pitch:'#1e2f22',water:'#0d2a3f',hsS:'rgba(0,0,0,.62)',hsH:'rgba(130,150,170,.16)',minor:'#2b3037',road:'#383e47',prim:'#56503f',trunk:'#6b583a',mw:'#86683b',casing:'#0e1114',path:'#5a5246',rail:'#525860',ferry:'#4d9edb',bld:'#2a2f36',lbl:'#e2e6eb',lbl2:'#97a1ac',halo:'rgba(10,12,15,.9)',wl:'#7db4da',route:'#ff6b7d',sky:'#0a1320',hor:'#1b2a3a',fog:'#13191f'}};
+
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
+const BASE=location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COARSE=matchMedia('(pointer: coarse)').matches;
+const MQ=matchMedia('(max-width: 899px)');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('en-GB'),nf1=new Intl.NumberFormat('en-GB',{maximumFractionDigits:1}),nfr=new Intl.NumberFormat('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
+const svg=(k,s=18,w=1.9)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||''}</svg>`;
+const CAT={};CATS.forEach(c=>CAT[c.id]=c);
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],DAYL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const KEY='jkpg-activity-map-v1';
+const ccv=c=>`--cc:light-dark(${c.s},${c.t});--cb:${c.s};--pc:${c.s}`;
+let P=[],byId={},T=nowSE();
+const S={q:'',cats:new Set(),flags:new Set(),sort:'top',coll:null,sel:null,tab:'ex'};
+let day=[];try{day=(JSON.parse(localStorage.getItem(KEY))||{}).day||[]}catch(e){}
+const saveDay=()=>{try{localStorage.setItem(KEY,JSON.stringify({day}))}catch(e){}};
+
+/* ---------- time and status ---------- */
+function nowSE(){
+ const f=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Stockholm',weekday:'short',hour:'2-digit',minute:'2-digit',month:'numeric',hourCycle:'h23'}).formatToParts(new Date());
+ const g=t=>(f.find(p=>p.type===t)||{}).value;
+ return {wd:Math.max(0,DAYS.indexOf(g('weekday'))),min:(+g('hour'))*60+(+g('minute')),mon:+g('month'),hh:g('hour'),mm:g('minute')};
+}
+const hm=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const monthsText=m=>!m?'All year':m.length===1?MON[m[0]-1]:MON[m[0]-1]+'–'+MON[m[m.length-1]-1];
+const inSeason=p=>!p.m||p.m.includes(T.mon);
+function status(p){
+ if(p.tc)return{k:'c',t:'Temporarily closed',open:false};
+ if(!inSeason(p))return{k:'s',t:'Out of season',x:monthsText(p.m),open:false};
+ const h=p.h;if(!h)return{k:'u',open:null};
+ const iv=d=>(h[((d%7)+7)%7]||[]).map(([o,c])=>[o,c<=o?c+1440:c]);
+ for(const[o,c]of iv(T.wd))if(T.min>=o&&T.min<c)return o===0&&c>=1440?{k:'o',t:'Open 24 hours',open:true}:{k:'o',t:'Open',x:'until '+hm(c),open:true};
+ for(const[o,c]of iv(T.wd-1))if(c>1440&&T.min<c-1440)return{k:'o',t:'Open',x:'until '+hm(c),open:true};
+ for(const[o]of iv(T.wd))if(o>T.min)return{k:'c',t:'Closed',x:'opens '+hm(o),open:false};
+ for(let k=1;k<=7;k++){const l=iv(T.wd+k);if(l.length)return{k:'c',t:'Closed',x:'opens '+(k===1?'tomorrow ':DAYS[(T.wd+k)%7]+' ')+hm(l[0][0]),open:false}}
+ return{k:'c',t:'Closed',open:false};
+}
+function stHTML(p,withKm=true){
+ const s=status(p);const parts=[];
+ if(s.k!=='u')parts.push(`<span class="${s.k}">${esc(s.t)}</span>${s.x?' '+esc(s.x):''}`);
+ if(withKm)parts.push(p.km<1?'In the centre':nf1.format(p.km)+' km away');
+ return parts.join(' · ');
+}
+const hav=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r;const x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+function durH(d){if(!d)return 1;d=d.toLowerCase();if(d.includes('full'))return 7;if(d.includes('half'))return 4;if(d.includes('day'))return 8;
+ const n=d.match(/[\d.]+/g)||['1'];const v=n.length>1?(+n[0]+ +n[1])/2:+n[0];return d.includes('min')?v/60:v}
+const fmtH=h=>h<1?Math.round(h*60/5)*5+' min':(Math.round(h*2)/2)+' h';
+
+/* ---------- search ---------- */
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function buildIndex(p){
+ const c=CAT[p.c],tg=(p.tg||[]).map(t=>(FLAGS.find(f=>f[0]===t)||[0,t])[1]).join(' ');
+ p._ix=[[norm(p.n),5],[norm(p.a),2.5],[norm(c.n+' '+c.l),2],[norm(tg),2],[norm((p.rt||[]).map(r=>r[0]).join(' ')),1.2],[norm([p.b,p.lo,p.tp,p.hd,p.pn].join(' ')),1]].map(([s,w])=>[s.split(' '),w]);
+}
+function matchTok(p,t){
+ let best=0;
+ for(const[ws,w]of p._ix){if(w<=best)continue;for(const x of ws){if(x.startsWith(t)||(t.length>=4&&x.includes(t))){best=w;break}}}
+ return best;
+}
+function score(p,toks){
+ let s=0;
+ for(const t of toks){
+  let b=matchTok(p,t);
+  for(const a of (SYN[t]||'').split(' ').filter(Boolean)){if(b>=5)break;const v=matchTok(p,norm(a))*.75;if(v>b)b=v}
+  if(!b)return 0;s+=b;
+ }
+ return s;
+}
+const bayes=p=>p.r?(p.rc/(p.rc+40))*p.r+(40/(p.rc+40))*4.3:4.15;
+
+/* ---------- filtering ---------- */
+function filtered(opts={}){
+ const toks=norm(S.q).split(' ').filter(t=>t.length>1||/\d/.test(t));
+ const coll=S.coll&&COLLS.find(c=>c.id===S.coll);
+ let L=coll?coll.ids.map(id=>byId[id]).filter(Boolean):P.slice();
+ const out=[];
+ for(const p of L){
+  if(!opts.noCat&&S.cats.size&&!S.cats.has(p.c))continue;
+  let ok=true;
+  for(const f of S.flags){
+   if(f==='open'){if(status(p).open!==true){ok=false;break}}
+   else if(f==='season'){if(!inSeason(p)||p.tc){ok=false;break}}
+   else if(!(p.tg||[]).includes(f)){ok=false;break}
+  }
+  if(!ok)continue;
+  p._s=toks.length?score(p,toks):1;
+  if(!p._s)continue;
+  out.push(p);
+ }
+ if(coll&&!toks.length)return out;
+ const by={top:(a,b)=>bayes(b)-bayes(a),pop:(a,b)=>(b.rc||0)-(a.rc||0),near:(a,b)=>a.km-b.km,az:(a,b)=>a.n.localeCompare(b.n,'sv')}[S.sort];
+ out.sort((a,b)=>toks.length&&b._s!==a._s?b._s-a._s:by(a,b));
+ return out;
+}
+
+/* ---------- UI pieces ---------- */
+const thumb=(p,cls='')=>p.img?`<img src="img/s/${esc(p.img)}.jpg" alt="" loading="lazy" decoding="async">`:`<span class="icotile ${cls}" style="--pc:${CAT[p.c].s}">${svg(p.c,40,1.6)}</span>`;
+const catLine=p=>{const c=CAT[p.c];return`<span class="cat" style="${ccv(c)}"><i class="dot"></i>${esc(c.l)}${p.a?`<span class="ar">· ${esc(p.a)}</span>`:''}</span>`};
+const rateLine=p=>p.r?`<span class="rate"><span class="stars" style="--r:${p.r}"></span><b>${nfr.format(p.r)}</b><span>(${nf.format(p.rc)})</span></span>`:`<span class="rate">No Google rating</span>`;
+function card(p,i,num){
+ const inDay=day.includes(p.id);
+ return`<article class="pc" data-id="${p.id}" style="--i:${Math.min(i,14)}"><button class="pc-main" type="button" data-open="${p.id}"><span class="ph">${thumb(p)}${num?`<span class="num">${num}</span>`:''}</span><span class="bd">${catLine(p)}<span class="h">${esc(p.n)}</span>${rateLine(p)}<span class="st">${stHTML(p)}</span></span></button><button class="fav" type="button" data-fav="${p.id}" aria-pressed="${inDay}" aria-label="${inDay?'Remove from':'Add to'} my day: ${esc(p.n)}">${svg('heart',20)}</button></article>`;
+}
+
+let RES=[];
+function renderList(){
+ RES=filtered();
+ const coll=S.coll&&COLLS.find(c=>c.id===S.coll);
+ const list=$('#list');
+ if(!RES.length){
+  list.innerHTML=`<div class="empty">${svg('search',36,1.6)}<p><b>Nothing matches that.</b><br>Try fewer filters or another word.</p><button class="btn soft" type="button" id="reset2">Reset filters</button></div>`;
+  $('#reset2').onclick=resetAll;
+ }else list.innerHTML=RES.map((p,i)=>card(p,i,coll&&!S.q?coll.ids.indexOf(p.id)+1:0)).join('');
+ list.scrollTop=0;
+ const n=RES.length;
+ $('#res').textContent=n===P.length?`All ${n} places`:`${n} of ${P.length} places`;
+ renderChips();
+ const cb=$('#collbar');
+ if(coll){cb.hidden=false;cb.innerHTML=`<span>${svg('route',18)}</span><span><b>${esc(coll.t)}</b> · ${coll.ids.length} stops</span><button class="linkbtn" type="button" id="colladd">Add all to my day</button><button class="iconbtn" type="button" id="collx" aria-label="Close collection">${svg('x',18)}</button>`;
+  $('#collx').onclick=()=>setColl(null);$('#colladd').onclick=()=>{coll.ids.forEach(id=>{if(!day.includes(id))day.push(id)});saveDay();updDayCount(true);toast('Added '+coll.ids.length+' stops to my day');renderList()}}
+ else cb.hidden=true;
+ updatePts();
+}
+function renderChips(){
+ const base=filtered({noCat:true}),cnt={};base.forEach(p=>cnt[p.c]=(cnt[p.c]||0)+1);
+ $('#cats').innerHTML=CATS.map(c=>`<button class="chip" type="button" data-cat="${c.id}" aria-pressed="${S.cats.has(c.id)}" style="${ccv(c)}">${svg(c.id,16)}${esc(c.n)}<small>${cnt[c.id]||0}</small></button>`).join('');
+ $('#flags').innerHTML=FLAGS.map(([k,l])=>`<button class="chip flag" type="button" data-flag="${k}" aria-pressed="${S.flags.has(k)}">${svg(k,16)}${esc(l)}</button>`).join('');
+}
+function resetAll(){S.q='';$('#q').value='';$('#qx').hidden=true;S.cats.clear();S.flags.clear();S.coll=null;clearRoute();renderList();fitTo(P)}
+
+/* ---------- detail ---------- */
+function nearby(p,n=5){return P.filter(x=>x!==p).map(x=>[x,hav([p.lat,p.lng],[x.lat,x.lng])]).sort((a,b)=>a[1]-b[1]).slice(0,n)}
+function detailHTML(p){
+ const c=CAT[p.c],inDay=day.includes(p.id),s=status(p);
+ const photo=p.img?`<img src="img/${esc(p.img)}.jpg" alt="${esc(p.n)}"><a class="credit" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.ph.f.replace(/ /g,'_'))}" target="_blank" rel="noopener">Photo: ${esc(p.ph.a)} · ${esc(p.ph.l)}</a>`:`<span class="icotile" style="--pc:${c.s}">${svg(p.c,80,1.4)}</span>`;
+ const ins=[['love','What people love',p.lo,'var(--good)'],['warn','Good to know',p.hd,'var(--warn)'],['tip','Local tip',p.tp,'var(--accent)']].filter(x=>x[2]);
+ const dist=p.d&&p.rc?(()=>{const mx=Math.max(...p.d);return`<h3 class="dh">How visitors rate it</h3><div class="dist">${[4,3,2,1,0].map(i=>`<div class="bar"><span>${i+1}★</span><i style="--v:0%" data-v="${mx?(p.d[i]/mx*100).toFixed(1):0}%"></i><b>${nf.format(p.d[i])}</b></div>`).join('')}</div>`})():'';
+ const ment=(p.rt||[]).length?`<h3 class="dh">Visitors often mention</h3><div class="mentions">${p.rt.map(([t,n])=>`<span>${esc(t)} <small>${nf.format(n)}</small></span>`).join('')}</div>`:'';
+ const price=['Free','Low cost','Mid price','Pricey'][p.pr||0];
+ const facts=`<h3 class="dh">At a glance</h3><div class="facts"><div class="fact"><span>Price</span><b>${price}</b>${p.pn?`<small>${esc(p.pn)}</small>`:''}</div><div class="fact"><span>Time to spend</span><b>${esc(p.du||'Up to you')}</b></div><div class="fact"><span>Season</span><b>${monthsText(p.m)}</b>${!inSeason(p)?'<small>Not open this month</small>':''}</div><div class="fact"><span>From the centre</span><b>${p.km<1?'In the centre':nf1.format(p.km)+' km'}</b><small>Straight line</small></div></div>`;
+ let hours='';
+ if(p.h){hours=`<h3 class="dh">Opening hours</h3><table class="hours"><tbody>${p.h.map((d,i)=>`<tr class="${i===T.wd?'today':''}"><td>${DAYL[i]}</td><td>${!d.length?'Closed':d.map(([o,c])=>o===0&&c>=1440?'Open 24 hours':hm(o)+'–'+hm(c)).join(', ')}</td></tr>`).join('')}</tbody></table><p class="fine">Hours from Google Maps, December 2026. Holidays can differ.</p>`}
+ const near=`<h3 class="dh">Nearby</h3><div class="near">${nearby(p).map(([x,k])=>`<button type="button" data-open="${x.id}"><span class="t">${thumb(x)}</span><span><b>${esc(x.n)}</b><small>${esc(CAT[x.c].l)}</small></span><em>${k<1?Math.round(k*1000)+' m':nf1.format(k)+' km'}</em></button>`).join('')}</div>`;
+ const dir=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+ return`<div class="dtop"><button class="back" type="button" id="dback">${svg('back',20,2.2)}${S.tab==='day'?'My day':S.coll?'Collection':'All places'}</button><span class="sp"></span><button class="iconbtn" type="button" id="dcopy" aria-label="Copy details">${svg('copy',20)}</button><button class="iconbtn" type="button" data-fav="${p.id}" aria-pressed="${inDay}" aria-label="${inDay?'Remove from':'Add to'} my day">${svg('heart',20)}</button></div>
+ <div class="dbody"><div class="dphoto">${photo}</div><div class="dsec">${catLine(p)}<h2>${esc(p.n)}</h2>
+ ${p.r?`<div class="drate"><span class="score">${nfr.format(p.r)}</span><span class="stars lg" style="--r:${p.r}"></span><span>${nf.format(p.rc)} Google reviews</span></div>`:''}
+ ${s.k!=='u'?`<p class="dstat"><span class="${s.k}">${esc(s.t)}</span>${s.x?' '+esc(s.x):''}</p>`:''}
+ <p class="dblurb">${esc(p.b)}</p>
+ <div class="dacts"><a class="btn" href="${dir}" target="_blank" rel="noopener">${svg('nav',18)}Directions</a>${p.w&&/^https?:/.test(p.w)?`<a class="btn soft" href="${esc(p.w)}" target="_blank" rel="noopener">${svg('globe',18)}Website</a>`:''}<a class="btn soft" href="${esc(p.g)}" target="_blank" rel="noopener">${svg('pin',18)}Google Maps</a></div>
+ ${ins.length?`<div class="insights">${ins.map(([k,t,v,col])=>`<div class="ins"><span class="ic" style="--ic:${col}">${svg(k,18)}</span><div><b>${t}</b><p>${esc(v)}</p></div></div>`).join('')}</div>`:''}
+ ${facts}${dist}${ment}${hours}${near}</div></div>`;
+}
+function openDetail(id,o={}){
+ const p=byId[id];if(!p)return;
+ S.sel=id;const d=$('#detail');d.hidden=false;d.innerHTML=detailHTML(p);
+ d.querySelector('.dbody').scrollTop=0;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>d.querySelectorAll('.dist i').forEach(i=>i.style.setProperty('--v',i.dataset.v))));
+ $('#dback').onclick=closeDetail;
+ $('#dcopy').onclick=async e=>{const b=e.currentTarget;const txt=`${p.n}\n${CAT[p.c].l}${p.a?', '+p.a:''}\n${p.b}${p.r?`\nRated ${p.r} from ${nf.format(p.rc)} Google reviews`:''}\n${p.g}`;try{await navigator.clipboard.writeText(txt);toast('Details copied')}catch(err){toast('Copy was blocked here')}};
+ try{history.replaceState(null,'','#p-'+id)}catch(e){}
+ selMarker(p);
+ if(o.fly!==false&&map&&mapReady){
+  const z=Math.max(map.getZoom(),p.c==='trips'?10.5:12.6);
+  map.flyTo({center:[p.lng,p.lat],zoom:z,padding:mapPad(),duration:RM?0:1500,essential:true});
+ }
+ if(MQ.matches&&sheet==='peek')setSheet('half');
+}
+function closeDetail(){
+ S.sel=null;$('#detail').hidden=true;$('#detail').innerHTML='';selMarker(null);
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+}
+
+/* ---------- my day ---------- */
+function updDayCount(bump){const c=$('#daycount');c.hidden=!day.length;c.textContent=day.length;if(bump&&!RM){c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}}
+function toggleDay(id,btn){
+ const i=day.indexOf(id);if(i>=0)day.splice(i,1);else day.push(id);saveDay();updDayCount(i<0);
+ $$(`[data-fav="${id}"]`).forEach(b=>{const on=day.includes(id);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(on?'Remove from':'Add to')+' my day'+(b.classList.contains('fav')?': '+byId[id].n:''));if(on&&!RM){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}});
+ toast(i<0?'Added to my day: '+byId[id].n:'Removed from my day');
+ if(S.tab==='day')renderDay();
+}
+let clearArm=0;
+function renderDay(){
+ const items=day.map(id=>byId[id]).filter(Boolean),el=$('#day');
+ if(!items.length){
+  el.innerHTML=`<div class="empty" style="padding:28px 8px 12px">${svg('heart',36,1.6)}<p><b>Your day is empty.</b><br>Tap the heart on any place to add it, or start from a ready-made day:</p></div><div class="sugg">${COLLS.slice(0,5).map(c=>`<button type="button" data-coll="${c.id}">${svg('route',18)}${esc(c.t)}<small>${c.ids.length} stops</small></button>`).join('')}</div>`;
+  showRoute([]);return;
+ }
+ let km=0,h=0;items.forEach((p,i)=>{h+=durH(p.du);if(i)km+=hav([items[i-1].lat,items[i-1].lng],[p.lat,p.lng])});
+ const pts=items.map(p=>p.lat+','+p.lng);
+ const gm=`https://www.google.com/maps/dir/?api=1&origin=${pts[0]}&destination=${pts[pts.length-1]}${pts.length>2?'&waypoints='+encodeURIComponent(pts.slice(1,-1).slice(0,8).join('|')):''}&travelmode=driving`;
+ el.innerHTML=`<div class="daysum"><div><b>${items.length}</b><span>Stops</span></div><div><b>${fmtH(h)}</b><span>At the places</span></div><div><b>${nf.format(Math.round(km))} km</b><span>Straight-line hops</span></div></div>
+ <ol class="dlist">${items.map((p,i)=>`${i?`<div class="leg">${svg('down',14)}${nf1.format(hav([items[i-1].lat,items[i-1].lng],[p.lat,p.lng]))} km</div>`:''}<li style="--pc:${CAT[p.c].s};animation-delay:${i*40}ms"><span class="n">${i+1}</span><button class="nm" type="button" data-open="${p.id}">${esc(p.n)}<small>${esc(p.du||'')}${p.a?' · '+esc(p.a):''}</small></button><span class="ops"><button type="button" data-mv="${i},-1" aria-label="Move up" ${i?'':'disabled'}>${svg('up',18)}</button><button type="button" data-mv="${i},1" aria-label="Move down" ${i<items.length-1?'':'disabled'}>${svg('down',18)}</button><button type="button" data-rm="${p.id}" aria-label="Remove ${esc(p.n)}">${svg('x',18)}</button></span></li>`).join('')}</ol>
+ <div class="dayacts"><a class="btn" href="${gm}" target="_blank" rel="noopener">${svg('nav',18)}Route in Google Maps</a><button class="btn soft" type="button" id="daycopy">${svg('copy',18)}Copy list</button><button class="btn line" type="button" id="dayclear">${svg('trash',18)}Clear</button></div>
+ ${items.length>10?'<p class="fine">Google Maps takes up to 10 stops, so the route link uses the first 10.</p>':''}
+ <p class="fine">Time is a rough guide for the visits, not the driving.</p>`;
+ $('#daycopy').onclick=async()=>{const t='My day around Jönköping\n'+items.map((p,i)=>`${i+1}. ${p.n}${p.a?' ('+p.a+')':''} · ${p.g}`).join('\n');try{await navigator.clipboard.writeText(t);toast('List copied')}catch(e){toast('Copy was blocked here')}};
+ $('#dayclear').onclick=e=>{const b=e.currentTarget;if(Date.now()-clearArm<3000){day=[];saveDay();updDayCount();renderDay();renderList();toast('Day cleared')}else{clearArm=Date.now();b.lastChild.textContent='Tap again to clear';setTimeout(()=>{if(b.isConnected)b.lastChild.textContent='Clear'},3000)}};
+ showRoute(items);
+}
+function setTab(t){
+ S.tab=t;$('#tab-ex').setAttribute('aria-selected',t==='ex');$('#tab-day').setAttribute('aria-selected',t==='day');
+ $('#v-ex').hidden=t!=='ex';$('#v-day').hidden=t!=='day';
+ if(t==='day'){closeDetail();renderDay();if(day.length)fitTo(day.map(id=>byId[id]).filter(Boolean))}
+ else{if(S.coll){const c=COLLS.find(c=>c.id===S.coll);showRoute(c.ids.map(id=>byId[id]))}else clearRoute()}
+ updatePts();
+}
+function setColl(id){
+ S.coll=id;S.q='';$('#q').value='';$('#qx').hidden=true;S.cats.clear();S.flags.clear();closeDetail();
+ if(S.tab!=='ex')setTab('ex');
+ renderList();
+ if(id){const c=COLLS.find(c=>c.id===id),pl=c.ids.map(i=>byId[i]).filter(Boolean);showRoute(pl);fitTo(pl)}
+ else{clearRoute();fitTo(RES)}
+}
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg,ms=2200){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');$('.mapwrap').appendChild(t)}t.textContent=msg;clearTimeout(toastT);if(ms)toastT=setTimeout(()=>t.remove(),ms)}
+
+/* ---------- binary map layers ---------- */
+function decode(buf){
+ const dv=new DataView(buf),hl=dv.getUint32(0,true),hdr=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hl))),u=new Uint8Array(buf,4+hl);let i=0;
+ const rv=()=>{let r=0,s=0,b;do{b=u[i++];r+=(b&0x7f)*2**s;s+=7}while(b&0x80);return r};
+ const zz=v=>v%2?-(v+1)/2:v/2;let x=0,y=0;
+ const pt=()=>{x+=zz(rv());y+=zz(rv());return[x/1e5,y/1e5]};
+ const line=()=>{const n=rv(),a=new Array(n);for(let k=0;k<n;k++)a[k]=pt();return a};
+ const many=f=>{const n=rv(),a=new Array(n);for(let k=0;k<n;k++)a[k]=f();return a};
+ const feats=new Array(hdr.n);
+ for(let f=0;f<hdr.n;f++){
+  const t=rv();let g;
+  if(t===1)g={type:'Point',coordinates:pt()};else if(t===2)g={type:'LineString',coordinates:line()};
+  else if(t===3)g={type:'Polygon',coordinates:many(line)};else if(t===4)g={type:'MultiLineString',coordinates:many(line)};
+  else g={type:'MultiPolygon',coordinates:many(()=>many(line))};
+  const pr={};for(const[k,ty]of hdr.cols){const v=rv();if(ty==='s'){if(v)pr[k]=hdr.s[v-1]}else pr[k]=ty==='f'?zz(v)/1000:zz(v)}
+  feats[f]={type:'Feature',geometry:g,properties:pr};
+ }
+ return{type:'FeatureCollection',features:feats};
+}
+let loaded=0;
+const b64=s=>{const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer};
+let gotGlyphs;const glyphsReady=new Promise(r=>gotGlyphs=r);
+async function getJSON(url,count=true){return JSON.parse(new TextDecoder().decode(await getBuf(url,count)))}
+async function getBuf(url,count=true){
+ const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
+ if(!r.body||!r.body.getReader){const b=await r.arrayBuffer();if(count)prog(b.byteLength);return b}
+ const rd=r.body.getReader(),ch=[];let n=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;if(count)prog(value.length)}
+ const out=new Uint8Array(n);let o=0;for(const c of ch){out.set(c,o);o+=c.length}return out.buffer;
+}
+let mapFailed=false;
+function prog(n){loaded+=n;if(mapFailed)return;const p=Math.min(100,loaded/TOTAL*100);$('#loadbar').style.width=p.toFixed(1)+'%';$('#loadtxt').textContent=`Loading the map · ${(loaded/1048576).toFixed(1)} of ${(TOTAL/1048576).toFixed(1)} MB`}
+
+/* ---------- map style ---------- */
+const isDark=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
+const EMPTY={type:'FeatureCollection',features:[]};
+const t2lon=(x,z)=>x/2**z*360-180,t2lat=(y,z)=>{const n=Math.PI*(1-2*y/2**z);return 180/Math.PI*Math.atan(Math.sinh(n))};
+const tb=(z,x0,x1,y0,y1,e=.002)=>[t2lon(x0,z)+e,t2lat(y1+1,z)+e,t2lon(x1+1,z)-e,t2lat(y0,z)-e];
+const DEM=(z0,z1,b)=>({type:'raster-dem',tiles:[BASE+'t/{z}/{x}/{y}.png'],tileSize:512,encoding:'terrarium',minzoom:z0,maxzoom:z1,bounds:b});
+const rw=(add=0)=>['interpolate',['exponential',1.5],['zoom'],
+ 7,['match',['get','k'],'motorway',1+add*.4,'trunk',.9+add*.4,'primary',.5,0],
+ 10,['match',['get','k'],'motorway',2.4+add,'trunk',2+add,'primary',1.4+add*.7,'secondary',1+add*.5,'tertiary',.6,0],
+ 13,['match',['get','k'],'motorway',5+add,'trunk',4.5+add,'primary',3.6+add,'secondary',3+add,'tertiary',2.4+add,'residential',1.4+add*.7,'pedestrian',1.4,0],
+ 16,['match',['get','k'],'motorway',12+add,'trunk',11+add,'primary',10+add,'secondary',9+add,'tertiary',8+add,'residential',6+add,'pedestrian',5+add,0]];
+const MAIN=['motorway','trunk','primary','secondary','tertiary','residential','pedestrian'];
+const halo=P=>({'text-color':P.lbl,'text-halo-color':P.halo,'text-halo-width':1.6,'text-halo-blur':.4});
+function layers(P){
+ const HS={'hillshade-shadow-color':P.hsS,'hillshade-highlight-color':P.hsH,'hillshade-accent-color':P.hsS,'hillshade-exaggeration':.5,'hillshade-illumination-direction':315};
+ return[
+ {id:'bg',type:'background',paint:{'background-color':P.land}},
+ {id:'cover',type:'fill',source:'cover',paint:{'fill-color':['match',['get','k'],'forest',P.forest,'wetland',P.wetland,'crop',P.crop,'urban',P.urban,P.land],'fill-antialias':false}},
+ {id:'landuse',type:'fill',source:'landuse',filter:['!=',['get','k'],'farm'],paint:{'fill-color':['match',['get','k'],'park',P.park,'reserve',P.reserve,'golf',P.golf,'cem',P.cem,'ind',P.ind,'res',P.res,'pitch',P.pitch,'camp',P.park,'orchard',P.park,P.res],'fill-opacity':['interpolate',['linear'],['zoom'],9,['match',['get','k'],'reserve',.5,'res',0,1],11,['match',['get','k'],'reserve',.5,1]]}},
+ {id:'reserve-line',type:'line',source:'landuse',minzoom:10,filter:['==',['get','k'],'reserve'],paint:{'line-color':P.reserveLine,'line-width':1.1,'line-dasharray':[3,2],'line-opacity':.65}},
+ {id:'hs6',type:'hillshade',source:'dem6',maxzoom:9,paint:HS},
+ {id:'hs9',type:'hillshade',source:'dem9',minzoom:9,paint:HS},
+ {id:'water',type:'fill',source:'water',paint:{'fill-color':P.water}},
+ {id:'waterways',type:'line',source:'waterways',minzoom:9,layout:{'line-cap':'round'},paint:{'line-color':P.water,'line-width':['interpolate',['linear'],['zoom'],9,['match',['get','c'],'river',1.2,'canal',1,.4],15,['match',['get','c'],'river',5,'canal',4,1.8]]}},
+ {id:'path',type:'line',source:'roads',minzoom:13.5,filter:['match',['get','k'],['footway','path','cycleway'],true,false],paint:{'line-color':P.path,'line-width':['interpolate',['linear'],['zoom'],13.5,.6,17,1.8],'line-dasharray':[2.5,1.5],'line-opacity':.85}},
+ {id:'rail',type:'line',source:'roads',minzoom:9,filter:['==',['get','k'],'rail'],paint:{'line-color':P.rail,'line-width':['interpolate',['linear'],['zoom'],9,.7,15,2],'line-dasharray':[4,2]}},
+ {id:'ferry',type:'line',source:'roads',minzoom:8,filter:['==',['get','k'],'ferry'],paint:{'line-color':P.ferry,'line-width':['interpolate',['linear'],['zoom'],8,1,14,2.4],'line-dasharray':[3,2.5],'line-opacity':.8}},
+ {id:'road-case',type:'line',source:'roads',minzoom:9.5,filter:['match',['get','k'],MAIN,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':P.casing,'line-width':rw(1.6),'line-opacity':['interpolate',['linear'],['zoom'],9.5,0,11,1]}},
+ {id:'road',type:'line',source:'roads',filter:['match',['get','k'],MAIN,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','k'],'motorway',P.mw,'trunk',P.trunk,'primary',P.prim,'secondary',P.road,'tertiary',P.road,P.minor],'line-width':rw(0)}},
+ {id:'bld',type:'fill',source:'buildings',minzoom:13.5,paint:{'fill-color':P.bld,'fill-opacity':['interpolate',['linear'],['zoom'],13.5,0,14.5,1]}},
+ {id:'bld3d',type:'fill-extrusion',source:'buildings',minzoom:14,layout:{visibility:'none'},paint:{'fill-extrusion-color':P.bld,'fill-extrusion-height':['max',['get','h'],6],'fill-extrusion-opacity':.85}},
+ {id:'route-case',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':P.halo,'line-width':7,'line-opacity':.9}},
+ {id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':P.route,'line-width':3.5,'line-dasharray':[0,4,3]}},
+ {id:'road-lbl',type:'symbol',source:'roads',minzoom:13,filter:['all',['has','n'],['!=',['get','n'],''],['match',['get','k'],['motorway','trunk','primary','secondary','tertiary','residential','pedestrian'],true,false]],layout:{'symbol-placement':'line','text-field':['get','n'],'text-font':['reg'],'text-size':11.5,'text-max-angle':30},paint:{...halo(P),'text-color':P.lbl2}},
+ {id:'wl-big',type:'symbol',source:'wl',filter:['>=',['get','a'],20],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':['interpolate',['linear'],['zoom'],7,13,11,18],'text-letter-spacing':.15,'symbol-sort-key':['-',0,['get','a']]},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}},
+ {id:'wl-mid',type:'symbol',source:'wl',minzoom:9.5,filter:['all',['>=',['get','a'],1],['<',['get','a'],20]],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':12.5,'symbol-sort-key':['-',0,['get','a']]},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}},
+ {id:'wl-small',type:'symbol',source:'wl',minzoom:11.5,filter:['<',['get','a'],1],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':11.5},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}},
+ {id:'pl-hamlet',type:'symbol',source:'places',minzoom:11,filter:['==',['get','r'],5],layout:{'text-field':['get','n'],'text-font':['reg'],'text-size':11},paint:{...halo(P),'text-color':P.lbl2}},
+ {id:'pl-hood',type:'symbol',source:'places',minzoom:12,filter:['==',['get','r'],4],layout:{'text-field':['get','n'],'text-font':['reg'],'text-size':11.5},paint:{...halo(P),'text-color':P.lbl2}},
+ {id:'pl-village',type:'symbol',source:'places',minzoom:9.3,filter:['==',['get','r'],3],layout:{'text-field':['get','n'],'text-font':['reg'],'text-size':12.5,'symbol-sort-key':['-',0,['get','p']]},paint:halo(P)},
+ {id:'pl-town',type:'symbol',source:'places',minzoom:7.5,filter:['==',['get','r'],2],layout:{'text-field':['get','n'],'text-font':['semi'],'text-size':['interpolate',['linear'],['zoom'],8,12.5,12,15],'symbol-sort-key':['-',0,['get','p']]},paint:halo(P)},
+ {id:'pl-city',type:'symbol',source:'places',filter:['==',['get','r'],1],layout:{'text-field':['get','n'],'text-font':['semi'],'text-size':['interpolate',['linear'],['zoom'],7,14,12,19]},paint:{...halo(P),'text-halo-width':2}},
+ {id:'pts-hit',type:'circle',source:'pts',paint:{'circle-radius':1,'circle-opacity':0,'circle-stroke-opacity':0}}];
+}
+const sky=P=>({'sky-color':P.sky,'horizon-color':P.hor,'fog-color':P.fog,'sky-horizon-blend':.6,'horizon-fog-blend':.7,'fog-ground-blend':.75,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,9,1,13,0]});
+function styleFor(P){
+ const cp={};CATS.forEach(c=>cp[c.id]=['+',['case',['==',['get','c'],c.id],1,0]]);
+ return{version:8,glyphs:'gly://{fontstack}/{range}',sky:sky(P),
+  sources:{cover:{type:'geojson',data:EMPTY,tolerance:.5},landuse:{type:'geojson',data:EMPTY},water:{type:'geojson',data:EMPTY,tolerance:.3},waterways:{type:'geojson',data:EMPTY},roads:{type:'geojson',data:EMPTY},places:{type:'geojson',data:EMPTY},wl:{type:'geojson',data:EMPTY},buildings:{type:'geojson',data:EMPTY},
+   dem6:DEM(6,6,tb(6,34,34,19,19)),dem9:DEM(8,9,tb(9,275,277,153,155)),demT:DEM(8,9,tb(9,275,277,153,155)),
+   pts:{type:'geojson',data:EMPTY,cluster:true,clusterRadius:46,clusterMaxZoom:11,clusterProperties:cp},route:{type:'geojson',data:EMPTY}},
+  layers:layers(P)};
+}
+function applyPalette(){
+ if(!map||!map.isStyleLoaded||!mapReady)return;const P=PAL[isDark()?'dark':'light'];
+ for(const l of layers(P))for(const[k,v]of Object.entries(l.paint||{}))if(k!=='line-dasharray'){try{map.setPaintProperty(l.id,k,v)}catch(e){}}
+ try{map.setSky(sky(P))}catch(e){}
+}
+
+/* ---------- map ---------- */
+let map=null,mapReady=false,dataReady=false,is3D=false,sheet='peek';
+const mk={};let live={};let routeMk=[],selMk=null,tipPop=null;
+function mapPad(){
+ if(!MQ.matches)return{top:40,bottom:40,left:40,right:70};
+ const ph=$('#panel').clientHeight,sy=parseFloat(getComputedStyle($('#panel')).getPropertyValue('--sy'))||ph-210;
+ return{top:30,left:30,right:70,bottom:Math.max(40,Math.min(ph-sy,$('#map-el').clientHeight*.6))};
+}
+function pinHTML(p,n){const c=CAT[p.c];return`<span class="pin" style="--pc:${c.s};--d:${RM?0:Math.round(Math.random()*450)}ms"><span class="sh"></span><span class="b"></span><span class="g">${svg(p.c,17,2.2)}</span></span>${n?`<span class="nb">${n}</span>`:''}`}
+function pinMarker(p,n,extra=''){
+ const b=document.createElement('button');b.type='button';b.className='mk '+extra;b.dataset.id=p.id;b.setAttribute('aria-label',p.n+(n?', stop '+n:''));b.innerHTML=pinHTML(p,n);
+ b.addEventListener('click',e=>{e.stopPropagation();hideTip();openDetail(p.id)});
+ b.addEventListener('mouseenter',()=>showTip(p));b.addEventListener('mouseleave',hideTip);
+ b.addEventListener('focus',()=>showTip(p));b.addEventListener('blur',hideTip);
+ return new maplibregl.Marker({element:b,anchor:'bottom'}).setLngLat([p.lng,p.lat]);
+}
+function clusterMarker(pr,coords){
+ const n=pr.point_count,sz=n<10?40:n<30?48:56;let acc=0;const st=[];
+ for(const c of CATS){const v=pr[c.id]||0;if(!v)continue;const a=acc/n*360;acc+=v;st.push(`${c.s} ${a.toFixed(1)}deg ${(acc/n*360).toFixed(1)}deg`)}
+ const b=document.createElement('button');b.type='button';b.className='cl';b.style.cssText=`--sz:${sz}px;--ring-bg:conic-gradient(${st.join(',')})`;
+ b.setAttribute('aria-label',n+' places, zoom in');b.innerHTML=`<span>${n}</span>`;
+ b.addEventListener('click',async e=>{e.stopPropagation();try{const z=await map.getSource('pts').getClusterExpansionZoom(pr.cluster_id);map.easeTo({center:coords,zoom:Math.min(z+.4,14),duration:RM?0:700})}catch(err){map.easeTo({center:coords,zoom:map.getZoom()+2})}});
+ return new maplibregl.Marker({element:b}).setLngLat(coords);
+}
+let syncQ=false;
+function syncMarkers(){
+ syncQ=false;if(!map||!map.getSource('pts'))return;
+ const next={};
+ for(const f of map.querySourceFeatures('pts')){
+  const pr=f.properties;let key,m;
+  if(pr.cluster){key='c'+pr.cluster_id;m=mk[key]||(mk[key]=clusterMarker(pr,f.geometry.coordinates))}
+  else{key=pr.id;const p=byId[key];if(!p)continue;m=mk[key]||(mk[key]=pinMarker(p))}
+  if(next[key])continue;next[key]=m;if(!live[key])m.addTo(map);
+ }
+ for(const k in live)if(!next[k])live[k].remove();
+ live=next;
+ if(S.sel&&live[S.sel])live[S.sel].getElement().style.visibility='hidden';
+}
+const qSync=()=>{if(!syncQ){syncQ=true;requestAnimationFrame(syncMarkers)}};
+function updatePts(){
+ if(!map||!mapReady)return;
+ const show=S.tab==='ex'&&!S.coll?RES:[];
+ for(const k in mk)if(k[0]==='c'&&!byId[k]){mk[k].remove();delete mk[k];delete live[k]}
+ map.getSource('pts').setData({type:'FeatureCollection',features:show.map(p=>({type:'Feature',properties:{id:p.id,c:p.c},geometry:{type:'Point',coordinates:[p.lng,p.lat]}}))});
+}
+function showTip(p){
+ if(COARSE||!map)return;
+ if(!tipPop)tipPop=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:{'bottom':[0,-46],'bottom-left':[0,-46],'bottom-right':[0,-46],'top':[0,6],'top-left':[0,6],'top-right':[0,6],'left':[22,-24],'right':[-22,-24],'center':[0,-24]},className:'tip',maxWidth:'280px'});
+ tipPop.setLngLat([p.lng,p.lat]).setHTML(`<div class="tipc"><span class="t" style="--pc:${CAT[p.c].s}">${thumb(p)}</span><span><b>${esc(p.n)}</b><small>${p.r?'★ '+nfr.format(p.r)+' · ':''}${esc(CAT[p.c].l)}</small></span></div>`).addTo(map);
+}
+function hideTip(){if(tipPop)tipPop.remove()}
+function selMarker(p){
+ if(selMk){selMk.remove();selMk=null}
+ for(const k in mk)if(byId[k])mk[k].getElement().style.visibility='';
+ if(!p||!map)return;
+ selMk=pinMarker(p,0,'sel');selMk.getElement().style.zIndex=5;selMk.addTo(map);
+ if(live[p.id])live[p.id].getElement().style.visibility='hidden';
+}
+function clearRoute(){showRoute([])}
+let antT=null,antStep=0;
+const DASH=[[0,4,3],[.5,4,2.5],[1,4,2],[1.5,4,1.5],[2,4,1],[2.5,4,.5],[3,4,0],[0,.5,3,3.5],[0,1,3,3],[0,1.5,3,2.5],[0,2,3,2],[0,2.5,3,1.5],[0,3,3,1],[0,3.5,3,.5]];
+function showRoute(pl){
+ routeMk.forEach(m=>m.remove());routeMk=[];
+ if(!map||!mapReady)return;
+ map.getSource('route').setData(pl.length>1?{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:pl.map(p=>[p.lng,p.lat])}}:EMPTY);
+ pl.forEach((p,i)=>{const m=pinMarker(p,i+1);m.addTo(map);routeMk.push(m)});
+ clearInterval(antT);
+ if(pl.length>1&&!RM)antT=setInterval(()=>{antStep=(antStep+1)%DASH.length;try{map.setPaintProperty('route','line-dasharray',DASH[antStep])}catch(e){}},70);
+ updatePts();
+}
+function fitTo(pl){
+ if(!map||!mapReady||!pl.length)return;
+ if(pl.length===1){map.flyTo({center:[pl[0].lng,pl[0].lat],zoom:12.5,padding:mapPad(),duration:RM?0:1200});return}
+ let a=[180,90,-180,-90];for(const p of pl){a[0]=Math.min(a[0],p.lng);a[1]=Math.min(a[1],p.lat);a[2]=Math.max(a[2],p.lng);a[3]=Math.max(a[3],p.lat)}
+ map.fitBounds([[a[0],a[1]],[a[2],a[3]]],{padding:mapPad(),maxZoom:13,duration:RM?0:1400});
+}
+function set3D(on){
+ is3D=on;$('#b3d').setAttribute('aria-pressed',on);
+ if(on){map.setTerrain({source:'demT',exaggeration:1.7});map.setLayoutProperty('bld3d','visibility','visible');map.setLayoutProperty('bld','visibility','none');
+  map.easeTo({pitch:62,bearing:map.getBearing()||-18,zoom:Math.max(map.getZoom(),10.3),duration:RM?0:1700});toast('3D on: drag with right click or two fingers to tilt and turn',3200)}
+ else{map.setTerrain(null);map.setLayoutProperty('bld3d','visibility','none');map.setLayoutProperty('bld','visibility','visible');map.easeTo({pitch:0,bearing:0,duration:RM?0:1000})}
+}
+let bldLoaded=false;
+async function loadBuildings(){if(bldLoaded)return;bldLoaded=true;try{const B=await getJSON('g/buildings.json',false);map.getSource('buildings').setData(decode(b64(B.buildings)))}catch(e){bldLoaded=false}}
+function initMap(){
+ if(typeof maplibregl==='undefined'){mapFailed=true;$('#loadtxt').textContent='The map library did not load. The list still works.';return}
+ maplibregl.addProtocol('gly',async p=>{const G=await glyphsReady;const s=G[p.url.replace('gly://','').replace(/\.pbf$/,'')];return{data:s?b64(s):new ArrayBuffer(0)}});
+ map=new maplibregl.Map({container:'map-el',style:styleFor(PAL[isDark()?'dark':'light']),center:[14.3,57.9],zoom:7.3,minZoom:6.5,maxZoom:18,maxPitch:75,
+  maxBounds:[[12.4,56.75],[16.1,59.0]],attributionControl:false,cooperativeGestures:COARSE,fadeDuration:180});
+ map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'© OpenStreetMap contributors · Overture Maps Foundation · Terrain: Mapzen, AWS'}),'bottom-right');
+ map.addControl(new maplibregl.ScaleControl({maxWidth:90}),'bottom-left');
+ map.on('load',()=>{mapReady=true;maybeStart()});
+ map.on('error',e=>{if(e&&e.error&&!/t\/\d+/.test(String(e.error.url||'')))console.warn('map',e.error&&e.error.message)});
+ map.on('data',e=>{if(e.sourceId==='pts'&&e.isSourceLoaded)qSync()});
+ map.on('move',qSync);map.on('moveend',qSync);
+ map.on('zoomend',()=>{if(map.getZoom()>=13)loadBuildings()});
+ map.on('rotate',()=>{$('#compass').style.rotate=(-map.getBearing())+'deg'});
+ map.on('click',()=>hideTip());
+ $('#zin').onclick=()=>map.zoomIn();$('#zout').onclick=()=>map.zoomOut();
+ $('#b3d').onclick=()=>set3D(!is3D);
+ $('#bfit').onclick=()=>{if(S.tab==='day')fitTo(day.map(i=>byId[i]).filter(Boolean));else if(S.coll)fitTo(COLLS.find(c=>c.id===S.coll).ids.map(i=>byId[i]));else fitTo(RES)};
+ $('#bnorth').onclick=()=>map.easeTo({bearing:0,pitch:is3D?map.getPitch():0,duration:RM?0:600});
+ new MutationObserver(applyPalette).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyPalette);
+}
+let layerData=null;
+async function loadLayers(){
+ const names=['cover','landuse','water','waterways','roads','places'];
+ const B=await getJSON('g/base.json');
+ gotGlyphs(B.glyphs||{});
+ layerData={};names.forEach(n=>layerData[n]=decode(b64(B[n])));
+ layerData.wl={type:'FeatureCollection',features:WL.map(([n,x,y,a])=>({type:'Feature',properties:{n,a},geometry:{type:'Point',coordinates:[x,y]}}))};
+ maybeStart();
+}
+let started=false;
+function maybeStart(){
+ if(started||!mapReady||!layerData||!dataReady)return;started=true;
+ for(const k in layerData)map.getSource(k).setData(layerData[k]);
+ updatePts();
+ $('#loading').classList.add('done');setTimeout(()=>$('#loading').hidden=true,700);
+ const target={center:[14.24,57.88],zoom:MQ.matches?8.4:9.15,padding:mapPad()};
+ if(S.sel){const p=byId[S.sel];map.jumpTo({center:[p.lng,p.lat],zoom:12.6,padding:mapPad()});selMarker(p)}
+ else if(S.coll){const c=COLLS.find(c=>c.id===S.coll);showRoute(c.ids.map(i=>byId[i]))}
+ else map.flyTo({...target,duration:RM?0:2600,curve:1.25,essential:false});
+ if(S.tab==='day')renderDay();
+}
+
+/* ---------- mobile sheet ---------- */
+function snapY(s){const h=$('#panel').clientHeight;return s==='full'?0:s==='half'?Math.round(h*.46):h-210}
+function setSheet(s){sheet=s;if(!MQ.matches){$('#panel').style.removeProperty('--sy');return}$('#panel').style.setProperty('--sy',snapY(s)+'px')}
+function initSheet(){
+ const pan=$('#panel'),h=$('#handle');let y0=0,s0=0,t0=0,moved=false,dragging=false;
+ h.addEventListener('pointerdown',e=>{if(!MQ.matches)return;dragging=true;moved=false;y0=e.clientY;t0=performance.now();s0=snapY(sheet);pan.classList.add('drag');h.setPointerCapture(e.pointerId)});
+ h.addEventListener('pointermove',e=>{if(!dragging)return;const dy=e.clientY-y0;if(Math.abs(dy)>4)moved=true;pan.style.setProperty('--sy',Math.max(0,Math.min(snapY('peek'),s0+dy))+'px')});
+ const end=e=>{if(!dragging)return;dragging=false;pan.classList.remove('drag');
+  if(!moved){setSheet(sheet==='peek'?'half':sheet==='half'?'full':'peek');return}
+  const y=s0+(e.clientY-y0),v=(e.clientY-y0)/(performance.now()-t0);
+  const opts=['full','half','peek'].map(s=>[s,Math.abs(snapY(s)-(y+v*180))]).sort((a,b)=>a[1]-b[1]);setSheet(opts[0][0])};
+ h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+ MQ.addEventListener('change',()=>{setSheet(MQ.matches?'peek':'half');if(map)setTimeout(()=>map.resize(),60)});
+ window.addEventListener('resize',()=>{if(MQ.matches)setSheet(sheet)});
+ setSheet('peek');
+}
+
+/* ---------- collections, seasons, about ---------- */
+function miniRoute(pl,stroke='#c4122f'){
+ let a=[180,90,-180,-90];for(const p of pl){a[0]=Math.min(a[0],p.lng);a[1]=Math.min(a[1],p.lat);a[2]=Math.max(a[2],p.lng);a[3]=Math.max(a[3],p.lat)}
+ const k=Math.cos(57.9*Math.PI/180),w=(a[2]-a[0])*k||.01,h=(a[3]-a[1])||.01,s=64/Math.max(w,h),ox=(80-w*s)/2,oy=(80-h*s)/2;
+ const xy=pl.map(p=>[ox+(p.lng-a[0])*k*s,oy+(a[3]-p.lat)*s]);
+ return`<svg class="route" viewBox="0 0 80 80" aria-hidden="true"><path d="M${xy.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')}" fill="none" stroke="${stroke}" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((q,i)=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i?3.2:4.2}" fill="${CAT[pl[i].c].s}" stroke="#fff" stroke-width="1.4"/>`).join('')}</svg>`;
+}
+function renderColls(){
+ $('#colls').innerHTML=COLLS.map(c=>{const pl=c.ids.map(i=>byId[i]).filter(Boolean);const im=c.img&&P.some(p=>p.img===c.img)?c.img:null;const c0=CAT[pl[0].c];
+  const cov=im?`<img src="img/${esc(im)}.jpg" alt="" loading="lazy">`:`<span class="icotile" style="--pc:${c0.s}">${svg(pl[0].c,80,1.3)}</span>`;
+  return`<article class="coll"><div class="cv">${cov}${miniRoute(pl)}</div><div class="cb"><h3>${esc(c.t)}</h3><p>${esc(c.d)}</p><span class="meta">${pl.length} stops · ${esc(c.h)} · ${nf1.format(Math.max(...pl.map(p=>p.km)))} km from the centre at most</span><button class="btn soft" type="button" data-coll="${c.id}">${svg('route',18)}Show on the map</button></div></article>`}).join('');
+}
+const seasonOf=m=>m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';
+let curSeason=seasonOf(T.mon);
+function renderSeasons(){
+ $('#seasonseg').innerHTML=Object.entries(SEASONS).map(([k,v])=>`<button type="button" data-season="${k}" aria-pressed="${k===curSeason}">${v.n}${k===seasonOf(T.mon)?' (now)':''}</button>`).join('');
+ const sv=SEASONS[curSeason];
+ $('#strip').innerHTML=sv.p.filter(([id])=>byId[id]).map(([id,why],i)=>{const p=byId[id];return`<button class="pick" type="button" data-open="${id}" data-scroll="1" style="--i:${i}"><span class="pv">${p.img?`<img src="img/${esc(p.img)}.jpg" alt="" loading="lazy">`:`<span class="icotile" style="--pc:${CAT[p.c].s}">${svg(p.c,60,1.4)}</span>`}</span><span class="pb">${catLine(p)}<b>${esc(p.n)}</b><span>${esc(why)}</span></span></button>`}).join('');
+ $('#strip').scrollLeft=0;
+ $('#stripnote').textContent=sv.p.length+' picks for '+sv.n.toLowerCase();
+}
+function renderAbout(){
+ const rv=P.reduce((s,p)=>s+(p.rc||0),0),ph=new Set(P.filter(p=>p.img).map(p=>p.img));
+ $('#astats').innerHTML=[[339,'Places scanned on Google Maps'],[P.length,'Picked for this map'],[nf.format(rv),'Google reviews behind the ratings'],[ph.size,'Openly licensed photos']].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+ const seen=new Set();
+ $('#credits').innerHTML=P.filter(p=>p.img&&!seen.has(p.img)&&seen.add(p.img)).map(p=>`<p><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.ph.f.replace(/ /g,'_'))}" target="_blank" rel="noopener">${esc(p.ph.f.replace(/\.[a-z]+$/i,''))}</a> by ${esc(p.ph.a)}, ${esc(p.ph.l)}. Shown for ${esc(p.n)}.</p>`).join('');
+}
+function tick(){
+ T=nowSE();const open=P.filter(p=>status(p).open===true).length;
+ $('#now').innerHTML=`<i class="live"></i><span>${DAYL[T.wd]} ${T.hh}:${T.mm} in Jönköping · ${open} places open now</span>`;
+ $('#k4').textContent=open;
+}
+
+/* ---------- surprise ---------- */
+let rolling=false;
+async function surprise(){
+ if(rolling||!P.length)return;rolling=true;
+ const btn=$('#surprise');btn.classList.add('spin');setTimeout(()=>btn.classList.remove('spin'),1200);
+ let pool=(RES.length?RES:P).filter(p=>inSeason(p)&&!p.tc);if(!pool.length)pool=P;
+ const pick=pool[Math.floor(Math.random()*pool.length)];
+ const app=$('#map');if(app.getBoundingClientRect().top>200||app.getBoundingClientRect().bottom<200)app.scrollIntoView({behavior:RM?'auto':'smooth'});
+ if(S.tab!=='ex')setTab('ex');
+ if(!RM){for(let i=0;i<12;i++){toast(pool[Math.floor(Math.random()*pool.length)].n,0);await new Promise(r=>setTimeout(r,60+i*12))}}
+ toast('How about this one?',2400);
+ openDetail(pick.id);rolling=false;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-open],[data-fav],[data-cat],[data-flag],[data-coll],[data-season],[data-mv],[data-rm]');if(!t)return;
+ const d=t.dataset;
+ if(d.fav){e.stopPropagation();toggleDay(d.fav,t);return}
+ if(d.open){openDetail(d.open);if(d.scroll){const app=$('#map');app.scrollIntoView({behavior:RM?'auto':'smooth'})}return}
+ if(d.cat){if(S.cats.has(d.cat))S.cats.delete(d.cat);else S.cats.add(d.cat);closeDetail();renderList();return}
+ if(d.flag){if(S.flags.has(d.flag))S.flags.delete(d.flag);else S.flags.add(d.flag);closeDetail();renderList();return}
+ if(d.coll){setColl(d.coll);$('#map').scrollIntoView({behavior:RM?'auto':'smooth'});return}
+ if(d.season){curSeason=d.season;renderSeasons();return}
+ if(d.mv){const[i,dir]=d.mv.split(',').map(Number),j=i+dir;if(j<0||j>=day.length)return;[day[i],day[j]]=[day[j],day[i]];saveDay();renderDay();return}
+ if(d.rm){toggleDay(d.rm);return}
+});
+$('#list').addEventListener('mouseover',e=>{const a=e.target.closest('.pc');$$('.mk.hot').forEach(m=>m.classList.remove('hot'));if(a&&live[a.dataset.id])live[a.dataset.id].getElement().classList.add('hot')});
+$('#list').addEventListener('mouseleave',()=>$$('.mk.hot').forEach(m=>m.classList.remove('hot')));
+let qT;
+$('#q').addEventListener('input',e=>{S.q=e.target.value;$('#qx').hidden=!S.q;clearTimeout(qT);qT=setTimeout(()=>{if(S.coll&&S.q){S.coll=null;clearRoute()}closeDetail();renderList()},140)});
+$('#q').addEventListener('focus',()=>{if(MQ.matches&&sheet!=='full')setSheet('full')});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&RES[0]){openDetail(RES[0].id);e.target.blur()}});
+$('#qx').onclick=()=>{S.q='';$('#q').value='';$('#qx').hidden=true;renderList();$('#q').focus()};
+$('#sort').addEventListener('change',e=>{S.sort=e.target.value;renderList()});
+$('#tab-ex').onclick=()=>setTab('ex');$('#tab-day').onclick=()=>setTab('day');
+$('#surprise').onclick=surprise;
+$('#sprev').onclick=()=>$('#strip').scrollBy({left:-600,behavior:RM?'auto':'smooth'});
+$('#snext').onclick=()=>$('#strip').scrollBy({left:600,behavior:RM?'auto':'smooth'});
+document.addEventListener('keydown',e=>{
+ if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#q').focus()}
+ if(e.key==='Escape'&&!$('#detail').hidden)closeDetail();
+});
+window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#p-([a-z0-9]+)$/);if(m&&byId[m[1]])openDetail(m[1])});
+const PH=['waterfall','fika','castle','swim','sauna','polkagris','ski','alpacas','sunset','museum','kayak'];let phI=0;
+if(!RM)setInterval(()=>{if(document.activeElement!==$('#q')&&!S.q){phI=(phI+1)%PH.length;$('#q').placeholder='Search: '+PH[phI]+'…'}},2600);
+
+/* ---------- start ---------- */
+initSheet();
+try{initMap()}catch(e){map=null;mapFailed=true;$('#loading').querySelector('svg').style.animation='none';$('#loadtxt').textContent='This browser could not start the map, but the list, search and planner all work.'}
+fetch('places.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(txt=>{
+ prog(new Blob([txt]).size);
+ P=JSON.parse(txt);P.forEach(p=>{byId[p.id]=p;buildIndex(p)});
+ day=day.filter(id=>byId[id]);updDayCount();
+ const rv=P.reduce((s,p)=>s+(p.rc||0),0);
+ $('#kcount').textContent=P.length;$('#k1').textContent=P.length;$('#k2').textContent=nf.format(rv);$('#k3').textContent=CATS.length;
+ tick();setInterval(()=>{tick();if(S.flags.has('open'))renderList()},60000);
+ renderList();renderColls();renderSeasons();renderAbout();
+ const m=location.hash.match(/^#p-([a-z0-9]+)$/);if(m&&byId[m[1]])openDetail(m[1],{fly:false});
+ dataReady=true;maybeStart();
+}).catch(err=>{$('#list').innerHTML=`<div class="empty"><p><b>The places did not load.</b><br>Reload the page to try again.</p></div>`;$('#loadtxt').textContent='The places did not load.'});
+loadLayers().catch(()=>{gotGlyphs({});layerData={};maybeStart()});
+
+}</script>
+</body>
+</html>
