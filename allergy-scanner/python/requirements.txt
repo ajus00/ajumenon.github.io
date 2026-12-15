@@ -1,0 +1,4 @@
+# Only needed for camera / photo scanning. Typing barcodes and pasting ingredients work without them.
+opencv-python>=4.8
+# Optional, more reliable barcode reading (needs the zbar library: `brew install zbar` on macOS)
+# pyzbar>=0.1.9

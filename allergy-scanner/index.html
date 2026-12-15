@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Allergy Scanner</title>
+<meta name="description" content="Scan food barcodes and QR codes and get warned about your allergies. Family profiles, hidden ingredient names, allergy card.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<style>
+/* webpage-design base */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b0c0f);--bg-2:light-dark(#f4f5f7,#131419);--surface:light-dark(#fff,#1b1d23);--well:light-dark(#eceef2,#262931);
+--ink:light-dark(#111216,#f2f3f5);--ink-2:light-dark(#474b53,#b9bec7);--ink-3:light-dark(#60656e,#8f949d);
+--line:light-dark(rgb(17 18 22/.1),rgb(255 255 255/.1));--ring:light-dark(rgb(17 18 22/.06),rgb(255 255 255/.08));
+--sh:light-dark(rgb(16 24 40/.16),rgb(0 0 0/.5));--hl:light-dark(rgb(255 255 255/.8),rgb(255 255 255/.07));
+--accent:light-dark(#0f766e,#2dd4bf);--accent-bg:light-dark(#0f766e,#0f766e);--on-accent:#fff;--accent-soft:light-dark(#e6f4f2,#0f2a28);--a1:#0c6861;--a2:#084642;
+--good:light-dark(#18794e,#3dd68c);--warn:light-dark(#a35200,#ffb224);--bad:light-dark(#cd2b31,#ff6369);
+--glow-1:light-dark(rgb(15 118 110/.14),rgb(45 212 191/.2));--glow-2:light-dark(rgb(0 150 160/.12),rgb(0 160 170/.2));--glow-3:light-dark(rgb(120 135 160/.2),rgb(120 135 160/.14));
+--grid:light-dark(rgb(10 60 140/.07),rgb(150 185 255/.08));--spot:light-dark(#fff,rgb(140 160 195/.2));--floor:light-dark(#e3e6eb,#050608);
+--m1:light-dark(#f3f4f6,#2a2d34);--m2:light-dark(#dde0e5,#17191e);--raised:light-dark(#fff,#363a43);
+--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+--r-sm:12px;--r-md:18px;--r-lg:28px;--w:1120px;--band:clamp(64px,9vw,136px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* type */
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{margin:0;color:var(--ink);font-weight:600;text-wrap:balance}
+h1{font-size:clamp(2.5rem,1.5rem + 4vw,3.75rem);line-height:1.05;letter-spacing:-.025em}
+h2{font-size:clamp(2rem,1.4rem + 2.4vw,3rem);line-height:1.08;letter-spacing:-.022em}
+h3{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+p,figure,ol,ul{margin:0}p{text-wrap:pretty}
+.lead{font-size:clamp(1.1875rem,1.05rem + .5vw,1.375rem);line-height:1.42;color:var(--ink-2);letter-spacing:-.014em}
+.eyebrow{font-weight:600;color:var(--accent)}.muted{color:var(--ink-2)}.small{font-size:.875rem;color:var(--ink-3)}.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.more{font-weight:500}.more::after{content:"\00a0\203a"}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:8px}
+img,svg{max-width:100%}img{height:auto}[hidden]{display:none!important}
+/* layout */
+.band{position:relative;padding-block:var(--band);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--w);margin-inline:auto}.wrap.wide{max-width:1240px}.wrap.text{max-width:680px}
+.head{display:grid;gap:14px;max-width:760px;margin:0 auto clamp(40px,5vw,64px);text-align:center}.head.left{margin-left:0;text-align:left}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}.head .actions,.hero .actions{justify-content:center}.head .actions{margin-top:14px}
+.grid{display:grid;gap:clamp(16px,2vw,24px)}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.span2{grid-column:span 2}
+@media(max-width:860px){.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.g2{grid-template-columns:minmax(0,1fr)}.span2{grid-column:auto}}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,88px);align-items:center}
+.split.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.split.flip>:first-child{order:2}
+@media(max-width:820px){.split,.split.flip{grid-template-columns:minmax(0,1fr)}.split.flip>:first-child{order:0}}
+/* nav, hero, footer */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:28px;min-height:60px;padding-inline:max(5vw,16px);background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);border-bottom:1px solid var(--line)}
+.nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.nav .links{display:flex;gap:26px;margin-left:auto}.nav .links a{color:var(--ink-2);font-size:.9375rem;white-space:nowrap}.nav .links a:hover{color:var(--ink);text-decoration:none}
+.nav .btn{position:relative;min-height:38px;padding:0 18px;font-size:.9375rem}.nav .btn::after{content:"";position:absolute;inset:-4px}
+@media(max-width:900px){.nav .links{display:none}.nav .btn{margin-left:auto}}
+.hero{text-align:center;padding-top:clamp(40px,5vw,72px);padding-bottom:clamp(40px,5vw,72px)}
+.hero h1{max-width:18ch;margin:10px auto 0}.hero .lead{max-width:40ch;margin:18px auto 0}.hero .actions{margin-top:28px}
+.pic{position:relative;margin-top:clamp(32px,4vw,56px)}.pic svg{display:block;width:100%;height:auto}
+.lbl{position:absolute;translate:-50% -50%;font-size:.875rem;font-weight:500;color:var(--ink-2);white-space:nowrap;pointer-events:none}.lbl.l{translate:-100% -50%}.lbl.r{translate:0 -50%}
+@media(max-width:560px){.opt{display:none}}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:28px max(5vw,16px) 36px;border-top:1px solid var(--line);color:var(--ink-3);font-size:.875rem}.foot a{color:var(--ink-2)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--accent-bg);color:var(--on-accent);font:500 1rem/1 var(--font);letter-spacing:-.01em;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background-color .2s,transform .15s}
+.btn:hover{background:color-mix(in srgb,var(--accent-bg) 86%,#000);text-decoration:none}.btn:active{transform:scale(.98)}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}.btn.line{background:none;color:var(--accent);box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.soft:hover,.btn.line:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* surfaces */
+.card{background:var(--surface);border-radius:var(--r-lg);padding:clamp(24px,3vw,36px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.tile{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-height:clamp(280px,32vw,420px);padding:clamp(28px,4vw,44px);border-radius:var(--r-lg);background:var(--bg-2)}
+.bg-soft .tile{background:var(--surface)}.tile .art{display:block;margin-top:auto;padding-top:20px;align-self:center;width:min(100%,360px);height:auto}
+.glass{background:color-mix(in srgb,var(--surface) 62%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.metal{background:linear-gradient(180deg,var(--m1),var(--m2));box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)}
+/* content blocks */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(24px,4vw,48px)}
+.stat b{display:block;font-size:clamp(2.5rem,1.8rem + 2.4vw,3.75rem);font-weight:600;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.stat b small,.big small{font-size:max(.42em,13px);font-weight:500;letter-spacing:-.01em;color:var(--ink-2);margin-left:.2em}.stat>span{display:block;margin-top:10px;max-width:28ch;font-size:.9375rem;color:var(--ink-2)}
+.big{font-size:clamp(3rem,2rem + 4vw,5rem);font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:clamp(24px,3vw,40px);padding:0;list-style:none}
+.steps li{position:relative;padding-top:28px;border-top:2px solid var(--line)}.steps li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent-bg)}
+.steps b{display:block;margin-bottom:6px;font-size:1.125rem;font-weight:600;letter-spacing:-.015em}.steps p{font-size:.9375rem;color:var(--ink-2)}
+.bars{display:grid;gap:14px}.bar{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) 5.5rem;gap:16px;align-items:center;font-size:.9375rem}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.bar i::before{content:"";display:block;width:var(--v,0%);height:100%;border-radius:inherit;background:var(--ink-3);transition:width .4s cubic-bezier(.2,.7,.2,1)}
+.bar.on i::before{background:var(--accent-bg)}.bar.on span{color:var(--ink);font-weight:600}.bar b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.bar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.bar i{grid-column:1/-1;grid-row:2}}
+.note{padding:16px 20px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--ink);font-size:.9375rem}
+details{padding:0 22px;border-radius:var(--r-md);background:color-mix(in srgb,var(--ink) 4%,transparent)}details+details{margin-top:10px}
+summary{display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ink-3);font-weight:400}details[open] summary::after{content:"\2212"}details>:not(summary){padding-bottom:20px;color:var(--ink-2)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
+th{padding:12px 16px;text-align:left;font-size:.875rem;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--line)}td{padding:14px 16px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}.r{text-align:right}
+/* forms and tools */
+label,.label{display:grid;gap:8px;font-size:.9375rem;font-weight:500;color:var(--ink-2)}
+input,select,textarea{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:500 1rem var(--font);font-variant-numeric:tabular-nums}
+textarea{min-height:120px;padding:12px 14px}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--accent-bg)}input[type=checkbox],input[type=radio]{width:20px;min-height:20px;accent-color:var(--accent-bg)}
+.field{position:relative}.field input{padding-right:3.75rem}.unit{position:absolute;right:14px;top:50%;translate:0 -50%;font-size:.9375rem;color:var(--ink-3);pointer-events:none}
+.hint{font-size:.8125rem;font-weight:400;color:var(--ink-3)}.hint.err{color:var(--bad)}.hint:empty{display:none}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:24px;background:var(--well)}
+.seg button{flex:1 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink-2);font:500 .9375rem var(--font);cursor:pointer}.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px var(--sh)}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 32px 64px -32px var(--sh)}
+.controls{display:grid;gap:22px;align-content:start;padding:clamp(24px,3vw,40px);border-right:1px solid var(--line)}.readout{display:grid;gap:28px;align-content:start;padding:clamp(24px,3vw,40px)}
+@media(max-width:820px){.tool{grid-template-columns:minmax(0,1fr)}.controls{border-right:0;border-bottom:1px solid var(--line)}}
+/* backgrounds */
+.bg-soft{background:var(--bg-2)}
+.bg-studio{background:radial-gradient(70% 60% at 50% 0%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg) 35%,var(--floor))}
+.bg-aurora{background:radial-gradient(55% 60% at 8% 8%,var(--glow-1),transparent 70%),radial-gradient(45% 55% at 96% 12%,var(--glow-2),transparent 70%),radial-gradient(70% 60% at 50% 115%,var(--glow-3),transparent 70%),var(--bg)}
+.bg-deep{color-scheme:dark;color:var(--ink);background:radial-gradient(80% 70% at 50% 0%,#262b35,#0b0c0f 72%)}
+.bg-accent{color-scheme:dark;--ink:#fff;--ink-2:rgb(255 255 255/.9);--ink-3:rgb(255 255 255/.82);--accent:#fff;--accent-bg:#fff;--on-accent:var(--a2);--line:rgb(255 255 255/.24);color:var(--ink);background:radial-gradient(45% 80% at 100% 0%,rgb(255 255 255/.1),transparent 70%),linear-gradient(160deg,var(--a1),var(--a2))}
+.bg-grid,.grain{isolation:isolate}
+.bg-grid::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px;-webkit-mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent);mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent)}
+.grain::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.08;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* access and print */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.nav,.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media print{.nav{display:none}.band{padding-block:24px}}
+/* page */
+.hero h1{max-width:20ch}
+.scanbox{position:relative;aspect-ratio:4/3;border-radius:var(--r-md);overflow:hidden;background:#0b0c0f;display:grid;place-items:center}
+.scanbox video,#reader{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#reader video{object-fit:cover}
+.scanbox .frame{position:absolute;inset:22% 12%;border:3px solid rgb(255 255 255/.85);border-radius:16px;box-shadow:0 0 0 999px rgb(0 0 0/.25);pointer-events:none}
+.scanbox .idle{position:relative;display:grid;gap:12px;justify-items:center;color:#b9bec7;text-align:center;padding:24px;font-size:.9375rem}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.or{display:flex;align-items:center;gap:12px;color:var(--ink-3);font-size:.875rem}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.inline{display:flex;gap:10px}.inline input{flex:1}
+.verdict{display:grid;gap:14px;padding:28px;border-radius:var(--r-lg);color:#fff}
+.verdict h3{color:#fff;font-size:clamp(1.75rem,1.4rem + 1.4vw,2.5rem)}
+.verdict p{color:rgb(255 255 255/.92)}
+.v-danger{background:linear-gradient(160deg,#d92d3a,#9e1420)}.v-caution{background:linear-gradient(160deg,#c26a00,#8a4500)}
+.v-safe{background:linear-gradient(160deg,#15803d,#0d5a2a)}.v-unknown{background:linear-gradient(160deg,#5b616b,#33373e)}
+.verdict svg{width:44px;height:44px}
+.who{font-size:.875rem;font-weight:600;color:rgb(255 255 255/.85)}
+.finds{display:grid;gap:10px;padding:0;list-style:none}
+.finds li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--r-sm);background:var(--bg-2);font-size:.9375rem}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.8125rem;font-weight:600;white-space:nowrap}
+.t-contains{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}.t-may{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.t-safe{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}.t-unknown{background:var(--well);color:var(--ink-2)}
+.prod{display:flex;gap:16px;align-items:center}.prod img{width:64px;height:64px;object-fit:contain;border-radius:12px;background:#fff}
+.ingr{font-size:.9375rem;color:var(--ink-2)}.ingr mark{background:color-mix(in srgb,var(--bad) 22%,transparent);color:var(--ink);border-radius:4px;padding:0 2px}
+.ingr mark.m{background:color-mix(in srgb,var(--warn) 25%,transparent)}
+.empty{display:grid;gap:10px;justify-items:center;text-align:center;padding:40px 16px;color:var(--ink-3)}
+.empty svg{width:56px;height:56px;color:var(--ink-3)}
+.algrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.al{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-md);background:var(--surface);box-shadow:0 0 0 1px var(--ring)}
+.al.on{box-shadow:0 0 0 2px var(--accent)}
+.al label{display:flex;align-items:center;gap:10px;flex:1;color:var(--ink);font-weight:500;cursor:pointer}
+.al select{width:auto;min-height:38px;padding:0 8px;font-size:.875rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 6px 0 14px;border-radius:99px;background:var(--well);font-size:.9375rem}
+.chip button{width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer;font-size:1.1rem}
+.people{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.people button.p{min-height:44px;padding:0 18px;border-radius:99px;border:0;background:var(--well);color:var(--ink);font:500 .9375rem var(--font);cursor:pointer}
+.people button.p[aria-pressed=true]{background:var(--accent-bg);color:var(--on-accent)}
+.hist{display:grid;gap:10px;padding:0;list-style:none}
+.hist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px;border-radius:var(--r-md);background:var(--bg-2)}
+.hist .dot{width:12px;height:12px;border-radius:50%}
+.d-danger{background:var(--bad)}.d-caution{background:var(--warn)}.d-safe{background:var(--good)}.d-unknown{background:var(--ink-3)}
+.hist button{border:0;background:none;color:var(--accent);font:500 .9375rem var(--font);cursor:pointer;min-height:44px}
+.acard{max-width:640px;margin-inline:auto;display:grid;gap:18px;padding:clamp(28px,4vw,44px);border-radius:var(--r-lg);background:#fff;color:#111216;box-shadow:0 32px 64px -24px rgb(0 0 0/.6)}
+.acard h3{color:#111216;font-size:1.75rem}.acard ul{display:grid;gap:6px;padding-left:1.2em;font-size:1.25rem;font-weight:600}
+.acard .warnline{padding:14px 18px;border-radius:12px;background:#fdecee;color:#9e1420;font-weight:600}
+.acard .small{color:#474b53}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:99;padding:12px 20px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:.9375rem;box-shadow:0 12px 32px -12px var(--sh)}
+@media print{body *{visibility:hidden}.acard,.acard *{visibility:visible}.acard{position:absolute;left:0;top:0;box-shadow:none}}
+</style>
+</head>
+<body>
+<header class="nav"><a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Allergy Scanner</a>
+<nav class="links"><a href="#top">Scan</a><a href="#profile">My allergies</a><a href="#history">History</a><a href="#card">Allergy card</a></nav>
+<a class="btn" href="#top" id="navScan">Scan food</a></header>
+<main>
+<section class="band hero bg-studio" id="top"><div class="wrap">
+  <p class="eyebrow">Food allergy check</p>
+  <h1>Know before you eat</h1>
+  <p class="lead">Scan a package barcode or QR code and see at once if it's safe for you.</p>
+  <div class="tool" style="margin-top:clamp(32px,4vw,56px);text-align:left">
+    <div class="controls">
+      <div class="label">Checking for<div class="people" id="scanPeople"></div></div>
+      <div class="scanbox" id="scanbox">
+        <div class="idle" id="idle"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Camera is off</div>
+      </div>
+      <div class="row"><button class="btn" id="camBtn" type="button">Start camera</button>
+        <label class="btn soft" style="display:inline-flex" for="photo">Scan a photo<input id="photo" type="file" accept="image/*" hidden></label></div>
+      <div class="or">or</div>
+      <label for="code"><span>Type the barcode number</span><div class="inline"><input id="code" inputmode="numeric" autocomplete="off" placeholder="e.g. 3017624010701"><button class="btn soft" id="codeBtn" type="button">Check</button></div><span class="hint" id="codeHint"></span></label>
+      <details><summary>Paste an ingredient list instead</summary><div style="display:grid;gap:10px"><textarea id="ingr" placeholder="Sugar, wheat flour, milk powder… May contain nuts."></textarea><button class="btn soft" id="ingrBtn" type="button">Check ingredients</button></div></details>
+    </div>
+    <div class="readout" id="result" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<section class="band bg-soft" id="profile"><div class="wrap">
+  <div class="head"><h2>Your allergies</h2><p class="lead">Add each person in your family. Pick their allergies and how severe each one is.</p></div>
+  <div class="card" style="display:grid;gap:28px">
+    <div class="label">People<div class="people" id="people"></div></div>
+    <div class="row"><button class="btn soft" id="addPerson" type="button">Add a person</button><button class="btn line" id="renamePerson" type="button">Rename</button><button class="btn line" id="delPerson" type="button">Delete</button></div>
+    <div class="label">Common allergens<div class="algrid" id="algrid"></div></div>
+    <label for="customIn"><span>Anything else? (e.g. kiwi, coconut, banana)</span><div class="inline"><input id="customIn" autocomplete="off" placeholder="Type and press Add"><button class="btn soft" id="customBtn" type="button">Add</button></div></label>
+    <div class="chips" id="customChips"></div>
+    <details><summary>Emergency info for the allergy card</summary><div class="grid g2" style="padding-top:4px">
+      <label><span>Emergency medication</span><input id="emMed" placeholder="EpiPen in my bag"></label>
+      <label><span>Emergency contact</span><input id="emContact" placeholder="Name and phone"></label>
+      <label class="span2"><span>Notes for helpers</span><input id="emNotes" placeholder="I also have asthma"></label></div></details>
+    <p class="small">Saved on this device only. Nothing is uploaded except the barcode you look up.</p>
+  </div>
+</div></section>
+
+<section class="band" id="history"><div class="wrap text">
+  <div class="head"><h2>Recent scans</h2><p class="lead">Your last 50 products, with the result for each person.</p></div>
+  <ul class="hist" id="hist"></ul>
+  <div class="row" style="justify-content:center;margin-top:24px"><button class="btn line" id="clearHist" type="button">Clear history</button></div>
+</div></section>
+
+<section class="band bg-deep bg-grid" id="card"><div class="wrap">
+  <div class="head"><h2>Your allergy card</h2><p class="lead">Show it to restaurant staff, or print it for school and travel.</p></div>
+  <div class="acard" id="acard"></div>
+  <div class="actions" style="justify-content:center;margin-top:28px"><button class="btn" id="printCard" type="button">Print card</button></div>
+</div></section>
+
+<section class="band bg-soft"><div class="wrap text">
+  <div class="head"><h2>How the check works</h2></div>
+  <details><summary>Where product data comes from</summary><div>Barcodes are looked up in Open Food Facts, a free, community-built food database. Products scanned before are saved on this device so they also work offline. QR codes in the GS1 Digital Link format carry the product barcode and are read the same way. A QR code that holds plain text is checked as an ingredient list.</div></details>
+  <details><summary>What the colours mean</summary><div>Red: the product contains one of your allergens, or may contain one you marked severe. Amber: it may contain traces. Green: nothing matched. Grey: there is not enough data to tell.</div></details>
+  <details><summary>Hidden names it knows</summary><div>Each allergen has a list of other names. Milk also matches whey, casein, lactose and ghee; egg matches albumen; sesame matches tahini; wheat matches semolina, spelt and malt. Look-alikes such as cocoa butter, coconut milk, nutmeg and buckwheat are ignored.</div></details>
+  <p class="note" style="margin-top:24px">This app helps, but product data can be wrong or out of date. Always read the label, and ask when eating out.</p>
+</div></section>
+</main>
+<footer class="foot"><span>Allergy Scanner by <a href="../">Aju Menon</a>. Product data from Open Food Facts (ODbL).</span><span><a href="https://github.com/ajus00/ajumenon.github.io/tree/main/allergy-scanner" target="_blank" rel="noopener">Source</a> · Not medical advice.</span></footer>
+<div id="toast" hidden></div>
+<script>
+{
+const DATA={"version":1,"trace_markers":["may contain","may also contain","may contain traces of","traces of","trace amounts of","produced in a facility","made in a facility","manufactured in a facility","processed in a facility","made on shared equipment","made on equipment","processed on equipment","packed in a facility","made in a factory","not suitable for","cannot guarantee"],"allergens":[{"id":"peanuts","name":"Peanuts","off_tags":["en:peanuts"],"keywords":["peanut","peanuts","groundnut","groundnuts","arachis","arachide","monkey nut","monkey nuts","goober","beer nuts","mandelonas"],"exclude":[]},{"id":"tree_nuts","name":"Tree nuts","off_tags":["en:nuts"],"keywords":["almond","almonds","hazelnut","hazelnuts","walnut","walnuts","cashew","cashews","pecan","pecans","pistachio","pistachios","macadamia","brazil nut","brazil nuts","pine nut","pine nuts","praline","marzipan","nougat","gianduja","filbert","filberts","nut","nuts"],"exclude":["nutmeg","butternut","coconut","doughnut","donut","peanut","peanuts","groundnut","groundnuts","nutrition","nutritional","nutrient","nutrients","nut free","nut-free","water chestnut"]},{"id":"milk","name":"Milk","off_tags":["en:milk"],"keywords":["milk","dairy","butter","buttermilk","cream","cheese","yogurt","yoghurt","whey","casein","caseinate","caseinates","lactose","lactalbumin","lactoglobulin","ghee","curd","curds","kefir","custard","paneer","milk solids","milk powder","skimmed milk"],"exclude":["cocoa butter","shea butter","peanut butter","nut butter","almond butter","coconut milk","coconut cream","almond milk","oat milk","soy milk","soya milk","rice milk","cream of tartar","dairy free","dairy-free","milk free","milk-free","lactose free","lactose-free"]},{"id":"eggs","name":"Eggs","off_tags":["en:eggs"],"keywords":["egg","eggs","albumen","albumin","ovalbumin","ovomucoid","lysozyme","mayonnaise","meringue","egg white","egg yolk","egg powder"],"exclude":["eggplant","egg free","egg-free","nutmeg"]},{"id":"gluten","name":"Wheat / gluten","off_tags":["en:gluten"],"keywords":["wheat","gluten","barley","rye","oat","oats","spelt","kamut","semolina","durum","farina","bulgur","couscous","malt","seitan","triticale","einkorn","emmer","flour"],"exclude":["buckwheat","gluten free","gluten-free","rice flour","corn flour","cornflour","maize flour","coconut flour","almond flour","chickpea flour","potato flour","tapioca flour","oat milk"]},{"id":"soy","name":"Soy","off_tags":["en:soybeans"],"keywords":["soy","soya","soybean","soybeans","soja","tofu","tempeh","edamame","miso","natto","shoyu","tamari","soy lecithin","soya lecithin"],"exclude":["soy free","soy-free"]},{"id":"fish","name":"Fish","off_tags":["en:fish"],"keywords":["fish","anchovy","anchovies","salmon","tuna","cod","haddock","pollock","sardine","sardines","mackerel","trout","tilapia","herring","fish sauce","fish oil","worcestershire"],"exclude":["shellfish","fish free"]},{"id":"shellfish","name":"Shellfish (crustaceans)","off_tags":["en:crustaceans"],"keywords":["shellfish","shrimp","shrimps","prawn","prawns","crab","lobster","crayfish","langoustine","krill","scampi","crustacean","crustaceans"],"exclude":[]},{"id":"molluscs","name":"Molluscs","off_tags":["en:molluscs"],"keywords":["mollusc","molluscs","mollusk","mollusks","clam","clams","mussel","mussels","oyster","oysters","scallop","scallops","squid","calamari","octopus","snail","escargot","oyster sauce"],"exclude":[]},{"id":"sesame","name":"Sesame","off_tags":["en:sesame-seeds"],"keywords":["sesame","tahini","tahina","halva","halvah","gomasio","benne","til","gingelly"],"exclude":[]},{"id":"mustard","name":"Mustard","off_tags":["en:mustard"],"keywords":["mustard","mustard seed","mustard seeds"],"exclude":[]},{"id":"celery","name":"Celery","off_tags":["en:celery"],"keywords":["celery","celeriac","celery salt","celery seed"],"exclude":[]},{"id":"lupin","name":"Lupin","off_tags":["en:lupin"],"keywords":["lupin","lupine","lupini"],"exclude":[]},{"id":"sulphites","name":"Sulphites","off_tags":["en:sulphur-dioxide-and-sulphites"],"keywords":["sulphite","sulphites","sulfite","sulfites","sulphur dioxide","sulfur dioxide","metabisulphite","metabisulfite","e220","e221","e222","e223","e224","e225","e226","e227","e228"],"exclude":[]}]};
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
+const A=Object.fromEntries(DATA.allergens.map(a=>[a.id,a]));
+const SEV=['mild','moderate','severe'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- engine (same rules as the Python and iPhone apps) ---------- */
+const norm=t=>String(t||'').toLowerCase().replace(/_/g,' ').replace(/\s+/g,' ');
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const pat=(w,g)=>new RegExp('(^|[^a-z])'+reEsc(w)+'(?![a-z])',g?'g':'');
+function splitTraces(text){const t=norm(text);let first=-1;
+  for(const m of DATA.trace_markers){const i=t.indexOf(m);if(i>=0&&(first<0||i<first))first=i}
+  return first<0?[t,'']:[t.slice(0,first),t.slice(first)]}
+function findKeywords(text,kws,exclude){
+  for(const ex of [...exclude].sort((a,b)=>b.length-a.length))text=text.replace(pat(ex,true),(m,p)=>p+' '.repeat(ex.length));
+  return kws.filter((k,i)=>pat(k).test(text)&&kws.indexOf(k)===i)}
+function def(id){if(A[id])return A[id];const term=id.split(':').slice(1).join(':').trim().toLowerCase();
+  return{id,name:term.charAt(0).toUpperCase()+term.slice(1),off_tags:['en:'+term.replace(/ /g,'-')],keywords:term.endsWith('s')?[term]:[term,term+'s'],exclude:[]}}
+function analyze(p,allergens){
+  const ids=Object.keys(allergens||{});
+  if(!ids.length)return{status:'unknown',findings:[],message:'This person has no allergies saved yet.'};
+  const has=(p.ingredients_text||'').trim()||p.allergens_tags?.length||p.traces_tags?.length;
+  if(!has)return{status:'unknown',findings:[],message:'No ingredient or allergen information for this product. Read the label.'};
+  const [main,tr]=splitTraces(p.ingredients_text);
+  const at=new Set((p.allergens_tags||[]).map(t=>t.toLowerCase())),tt=new Set((p.traces_tags||[]).map(t=>t.toLowerCase()));
+  const findings=[];
+  for(const id of ids){const d=def(id),sev=allergens[id];
+    const tag=d.off_tags.filter(t=>at.has(t)),word=findKeywords(main,d.keywords,d.exclude);
+    if(tag.length||word.length){findings.push({id,name:d.name,severity:sev,kind:'contains',evidence:[...tag,...word]});continue}
+    const ttag=d.off_tags.filter(t=>tt.has(t)),tword=findKeywords(tr,d.keywords,d.exclude);
+    if(ttag.length||tword.length)findings.push({id,name:d.name,severity:sev,kind:'may_contain',evidence:[...ttag,...tword]})}
+  const contains=findings.filter(f=>f.kind==='contains'),sevTr=findings.filter(f=>f.kind==='may_contain'&&f.severity==='severe');
+  if(contains.length||sevTr.length){const parts=[];
+    if(contains.length)parts.push('Contains '+contains.map(f=>f.name).join(', ')+'.');
+    if(sevTr.length)parts.push('May contain '+sevTr.map(f=>f.name).join(', ')+' (marked severe).');
+    return{status:'danger',findings,message:'Do not eat. '+parts.join(' ')}}
+  if(findings.length)return{status:'caution',findings,message:'Caution. May contain '+findings.map(f=>f.name).join(', ')+'.'};
+  if(!(p.ingredients_text||'').trim())return{status:'unknown',findings:[],message:'No listed allergens match, but the ingredient list is missing. Check the label.'};
+  return{status:'safe',findings:[],message:'No matching allergens found. Always double-check the label.'}}
+function barcodeFromScan(data){const s=String(data).trim();
+  if(/^(\d{8}|\d{12,14})$/.test(s))return s;
+  const m=s.match(/\/01\/(\d{8,14})/)||s.match(/\(01\)(\d{14})/);
+  if(m){let g=m[1];if(g.length===14&&g[0]==='0')g=g.slice(1);return g}return null}
+
+/* ---------- storage ---------- */
+const KEY='allergy-scanner-v1';
+let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}})()||{profiles:{Me:{allergens:{},emergency:{}}},active:'Me',scanFor:'active',history:[],cache:{}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const prof=()=>S.profiles[S.active];
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2200)}
+
+/* ---------- profile UI ---------- */
+function renderPeople(){
+  const names=Object.keys(S.profiles);
+  $('#people').innerHTML=names.map(n=>`<button class="p" type="button" aria-pressed="${n===S.active}" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+  $('#scanPeople').innerHTML=names.map(n=>`<button class="p" type="button" aria-pressed="${S.scanFor==='active'&&n===S.active}" data-n="${esc(n)}">${esc(n)}</button>`).join('')+
+    (names.length>1?`<button class="p" type="button" aria-pressed="${S.scanFor==='all'}" data-all="1">Everyone</button>`:'');
+}
+function renderAllergens(){
+  const al=prof().allergens;
+  $('#algrid').innerHTML=DATA.allergens.map(a=>{const on=a.id in al;
+    return `<div class="al${on?' on':''}"><label><input type="checkbox" data-a="${a.id}" ${on?'checked':''}>${esc(a.name)}</label>
+    <select data-s="${a.id}" aria-label="${esc(a.name)} severity" ${on?'':'hidden'}>${SEV.map(s=>`<option ${al[a.id]===s?'selected':''}>${s}</option>`).join('')}</select></div>`}).join('');
+  const custom=Object.keys(al).filter(k=>k.startsWith('custom:'));
+  $('#customChips').innerHTML=custom.map(k=>`<span class="chip">${esc(def(k).name)} <select data-s="${esc(k)}" aria-label="severity" style="width:auto;min-height:32px;border:0;background:none;padding:0 4px;font-size:.875rem">${SEV.map(s=>`<option ${al[k]===s?'selected':''}>${s}</option>`).join('')}</select><button type="button" data-rm="${esc(k)}" aria-label="Remove ${esc(def(k).name)}">×</button></span>`).join('');
+  const em=prof().emergency||{};$('#emMed').value=em.medication||'';$('#emContact').value=em.contact||'';$('#emNotes').value=em.notes||'';
+}
+function renderCard(){
+  const p=prof(),em=p.emergency||{},list=Object.entries(p.allergens);
+  $('#acard').innerHTML=`<p class="small">Allergy card</p><h3>Food allergies: ${esc(S.active)}</h3>
+   ${list.length?`<p>Please make sure my food does not contain:</p><ul>${list.map(([k,s])=>`<li>${esc(def(k).name)} <span class="small" style="font-weight:500">(${s})</span></li>`).join('')}</ul>`:'<p>No allergies saved yet. Add them under "Your allergies".</p>'}
+   <p class="warnline">Shared pans, oil, knives and boards can also make me ill. Please tell me if you are unsure.</p>
+   ${em.medication?`<p><b>In an emergency:</b> ${esc(em.medication)}. Call emergency services.</p>`:''}
+   ${em.contact?`<p><b>Emergency contact:</b> ${esc(em.contact)}</p>`:''}${em.notes?`<p><b>Notes:</b> ${esc(em.notes)}</p>`:''}`}
+function renderAll(){renderPeople();renderAllergens();renderCard();renderHistory()}
+
+$('#people').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;S.active=b.dataset.n;save();renderAll()});
+$('#scanPeople').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.all)S.scanFor='all';else{S.scanFor='active';S.active=b.dataset.n}save();renderAll();if(last)showResult(last)});
+$('#algrid').addEventListener('change',e=>{const al=prof().allergens;
+  if(e.target.dataset.a){const id=e.target.dataset.a;if(e.target.checked)al[id]='severe';else delete al[id]}
+  if(e.target.dataset.s)al[e.target.dataset.s]=e.target.value;save();renderAllergens();renderCard();if(last)showResult(last)});
+$('#customChips').addEventListener('change',e=>{if(e.target.dataset.s){prof().allergens[e.target.dataset.s]=e.target.value;save();renderCard()}});
+$('#customChips').addEventListener('click',e=>{const k=e.target.dataset.rm;if(k){delete prof().allergens[k];save();renderAllergens();renderCard()}});
+function addCustom(){const v=$('#customIn').value.trim().toLowerCase();if(!v)return;
+  for(const t of v.split(',').map(s=>s.trim()).filter(Boolean)){const known=DATA.allergens.find(a=>a.keywords.includes(t));prof().allergens[known?known.id:'custom:'+t]='severe'}
+  $('#customIn').value='';save();renderAllergens();renderCard()}
+$('#customBtn').addEventListener('click',addCustom);$('#customIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCustom()}});
+for(const id of ['emMed','emContact','emNotes'])$('#'+id).addEventListener('input',()=>{prof().emergency={medication:$('#emMed').value,contact:$('#emContact').value,notes:$('#emNotes').value};save();renderCard()});
+$('#addPerson').addEventListener('click',()=>{const n=(prompt('Name of the person')||'').trim();if(!n||S.profiles[n])return;S.profiles[n]={allergens:{},emergency:{}};S.active=n;save();renderAll()});
+$('#renamePerson').addEventListener('click',()=>{const n=(prompt('New name',S.active)||'').trim();if(!n||S.profiles[n])return;S.profiles[n]=S.profiles[S.active];delete S.profiles[S.active];S.active=n;save();renderAll()});
+$('#delPerson').addEventListener('click',()=>{if(Object.keys(S.profiles).length<2){toast('Keep at least one person');return}
+  if(!confirm('Delete '+S.active+'?'))return;delete S.profiles[S.active];S.active=Object.keys(S.profiles)[0];save();renderAll()});
+$('#printCard').addEventListener('click',()=>print());
+
+/* ---------- results ---------- */
+const ICON={danger:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+ caution:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>',safe:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',unknown:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>'};
+const TITLE={danger:'Not safe',caution:'Caution',safe:'Looks safe',unknown:'Not sure'};
+const RANK={danger:0,caution:1,unknown:2,safe:3};
+let last=null;
+function highlight(text,findings){let html=esc(text);
+  const words=[...new Set(findings.flatMap(f=>f.evidence.filter(e=>!e.startsWith('en:')).map(w=>[w,f.kind])))];
+  for(const [w,k] of words.sort((a,b)=>b[0].length-a[0].length))html=html.replace(new RegExp('(^|[^a-zA-Z>])('+reEsc(w)+')(?![a-zA-Z])','gi'),`$1<mark class="${k==='contains'?'':'m'}">$2</mark>`);
+  return html}
+function emptyState(){$('#result').innerHTML=`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><h3 style="color:var(--ink)">Ready to scan</h3><p>Point the camera at a barcode or QR code on the package. Try the sample: <a href="#" id="sample">3017624010701</a></p></div>`;
+  $('#sample').addEventListener('click',e=>{e.preventDefault();lookup('3017624010701')})}
+function showResult(p){last=p;
+  const who=S.scanFor==='all'?Object.keys(S.profiles):[S.active];
+  const res=who.map(n=>({n,r:analyze(p,S.profiles[n].allergens)}));
+  const worst=res.reduce((a,b)=>RANK[b.r.status]<RANK[a.r.status]?b:a);
+  const allF=res.flatMap(x=>x.r.findings);
+  $('#result').innerHTML=`
+   <div class="prod">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:''}<div><h3>${esc(p.name||'Product')}</h3><p class="small">${esc([p.brand,p.barcode].filter(Boolean).join(' · '))}</p></div></div>
+   <div class="verdict v-${worst.r.status}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${ICON[worst.r.status]}</svg>
+     <h3>${TITLE[worst.r.status]}</h3><p>${who.length>1?esc(worst.n)+': ':''}${esc(worst.r.message)}</p></div>
+   ${res.map(({n,r})=>`${who.length>1?`<p class="small" style="font-weight:600;color:var(--ink-2)">${esc(n)} <span class="tag t-${r.status==='danger'?'contains':r.status==='caution'?'may':r.status}">${TITLE[r.status]}</span></p>`:''}
+     ${r.findings.length?`<ul class="finds">${r.findings.map(f=>`<li><span><b>${esc(f.name)}</b> <span class="small">${f.severity}</span><br><span class="small">Found: ${esc(f.evidence.map(e=>e.replace(/^en:/,'')).join(', '))}</span></span><span class="tag ${f.kind==='contains'?'t-contains">Contains':'t-may">May contain'}</span></li>`).join('')}</ul>`:''}`).join('')}
+   ${p.ingredients_text?`<details><summary>Ingredients</summary><p class="ingr">${highlight(p.ingredients_text,allF)}</p></details>`:''}
+   <div class="row">${p.barcode?`<a class="btn soft" href="https://world.openfoodfacts.org/product/${encodeURIComponent(p.barcode)}" target="_blank" rel="noopener">Open product page</a>`:''}<button class="btn line" type="button" id="again">Scan another</button></div>
+   <p class="small">Always read the label. Product data can be wrong or out of date.</p>`;
+  $('#again').addEventListener('click',()=>{emptyState();startCam()});
+  if(navigator.vibrate&&worst.r.status==='danger')navigator.vibrate([200,100,200]);
+  return res}
+function record(p,res){if(!p.barcode)return;
+  S.history=S.history.filter(h=>h.barcode!==p.barcode);
+  S.history.unshift({barcode:p.barcode,name:p.name,brand:p.brand,time:Date.now(),results:res.map(({n,r})=>({n,s:r.status}))});
+  S.history=S.history.slice(0,50);save();renderHistory()}
+function renderHistory(){
+  $('#hist').innerHTML=S.history.length?S.history.map(h=>{const w=h.results.reduce((a,b)=>RANK[b.s]<RANK[a.s]?b:a);
+    return `<li><span class="dot d-${w.s}" title="${TITLE[w.s]}"></span><span><b>${esc(h.name)}</b><br><span class="small">${new Date(h.time).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})} · ${h.results.map(r=>esc(r.n)+': '+TITLE[r.s]).join(', ')}</span></span><button type="button" data-b="${esc(h.barcode)}">Recheck</button></li>`}).join('')
+    :'<li style="grid-template-columns:1fr;text-align:center;background:none" class="small">No scans yet.</li>'}
+$('#hist').addEventListener('click',e=>{const b=e.target.dataset.b;if(b){location.hash='top';lookup(b)}});
+$('#clearHist').addEventListener('click',()=>{S.history=[];save();renderHistory()});
+
+/* ---------- lookup ---------- */
+async function lookup(code){
+  $('#result').innerHTML=`<div class="empty"><h3 style="color:var(--ink)">Looking up ${esc(code)}…</h3></div>`;
+  let p=null,offline=false;
+  try{const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,ingredients_text,ingredients_text_en,allergens_tags,traces_tags,image_front_small_url`);
+    if(r.ok||r.status===404){const d=await r.json();if(d.status===1){const x=d.product;
+      p={barcode:code,name:x.product_name||'Unnamed product',brand:x.brands||'',ingredients_text:x.ingredients_text_en||x.ingredients_text||'',allergens_tags:x.allergens_tags||[],traces_tags:x.traces_tags||[],image_url:x.image_front_small_url||''};
+      S.cache[code]=p;const ks=Object.keys(S.cache);if(ks.length>300)delete S.cache[ks[0]];save()}}
+    else offline=true}catch{offline=true}
+  if(!p&&offline&&S.cache[code]){p=S.cache[code];toast('Offline: using the saved copy')}
+  if(!p){$('#result').innerHTML=`<div class="empty"><h3 style="color:var(--ink)">${offline?'Could not reach the product database':'Product not found'}</h3>
+     <p>${offline?'Check your connection and try again.':'This barcode is not in Open Food Facts yet.'} You can paste the ingredient list from the package instead.</p>
+     ${offline?'':`<a class="more" href="https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${encodeURIComponent(code)}" target="_blank" rel="noopener">Add it to Open Food Facts</a>`}</div>`;return}
+  record(p,showResult(p))}
+function handleScan(data){stopCam();
+  const code=barcodeFromScan(data);
+  if(code)return lookup(code);
+  if(data.length>15&&!/^https?:/i.test(data)){showResult({name:'Text from QR code',ingredients_text:data});return}
+  $('#result').innerHTML=`<div class="empty"><h3 style="color:var(--ink)">Not a food barcode</h3><p>This code holds: ${esc(data)}</p></div>`}
+$('#codeBtn').addEventListener('click',()=>{const v=$('#code').value.replace(/\s/g,'');
+  if(!/^\d{8,14}$/.test(v)){$('#codeHint').textContent='Enter the 8 to 14 digits under the barcode';$('#codeHint').classList.add('err');return}
+  $('#codeHint').textContent='';lookup(v)});
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#codeBtn').click()});
+$('#ingr').addEventListener('input',()=>{});
+$('#ingrBtn').addEventListener('click',()=>{const t=$('#ingr').value.trim();if(t)showResult({name:'Pasted ingredients',ingredients_text:t})});
+
+/* ---------- camera ---------- */
+const FORMATS=['ean_13','ean_8','upc_a','upc_e','qr_code','code_128','data_matrix'];
+let stream=null,raf=0,h5=null,native=null;
+const LIB='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+async function getNative(){if(native!==null)return native;native=false;
+  try{if('BarcodeDetector' in window){const ok=await BarcodeDetector.getSupportedFormats();const f=FORMATS.filter(x=>ok.includes(x));if(f.includes('ean_13'))native=new BarcodeDetector({formats:f})}}catch{}
+  return native}
+function loadLib(){return window.Html5Qrcode?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src=LIB;s.onload=res;s.onerror=()=>rej(new Error('Could not load the scanner library'));document.head.append(s)})}
+async function startCam(){
+  if(stream||h5)return;
+  $('#camBtn').textContent='Stop camera';$('#idle').hidden=true;
+  const det=await getNative();
+  try{
+    if(det){const v=document.createElement('video');v.playsInline=true;v.muted=true;$('#scanbox').prepend(v);
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});v.srcObject=stream;await v.play();
+      const fr=document.createElement('div');fr.className='frame';$('#scanbox').append(fr);
+      const tick=async()=>{if(!stream)return;try{const c=await det.detect(v);if(c.length){handleScan(c[0].rawValue);return}}catch{}raf=setTimeout(tick,180)};tick()}
+    else{await loadLib();const d=document.createElement('div');d.id='reader';$('#scanbox').prepend(d);
+      h5=new Html5Qrcode('reader',{verbose:false,formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.QR_CODE,Html5QrcodeSupportedFormats.DATA_MATRIX]});
+      await h5.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>({width:Math.floor(w*.8),height:Math.floor(h*.5)})},t=>handleScan(t),()=>{})}
+  }catch(e){stopCam();toast(e.name==='NotAllowedError'?'Camera permission was refused':'Camera not available: '+(e.message||e))}}
+function stopCam(){clearTimeout(raf);
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  if(h5){const x=h5;h5=null;x.stop().catch(()=>{}).finally(()=>{try{x.clear()}catch{}})}
+  $$('#scanbox video:not(#reader video),#scanbox .frame').forEach(el=>el.remove());$('#reader')?.remove();
+  $('#idle').hidden=false;$('#camBtn').textContent='Start camera'}
+$('#camBtn').addEventListener('click',()=>stream||h5?stopCam():startCam());
+$('#navScan').addEventListener('click',()=>setTimeout(startCam,300));
+$('#photo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{const det=await getNative();
+    if(det){const bmp=await createImageBitmap(f);const c=await det.detect(bmp);if(c.length)return handleScan(c[0].rawValue)}
+    else{await loadLib();const tmp=document.createElement('div');tmp.id='tmpreader';tmp.hidden=true;document.body.append(tmp);
+      try{const t=await new Html5Qrcode('tmpreader').scanFile(f,false);return handleScan(t)}catch{}finally{tmp.remove()}}
+    toast('No barcode or QR code found in that photo')}catch(err){toast('Could not read the photo')}});
+
+renderAll();emptyState();
+}
+</script>
+</body>
+</html>

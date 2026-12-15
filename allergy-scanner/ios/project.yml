@@ -1,0 +1,21 @@
+# Generate the Xcode project with XcodeGen:  brew install xcodegen && xcodegen
+name: AllergyScanner
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  AllergyScanner:
+    type: application
+    platform: iOS
+    sources: [AllergyScanner]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.AllergyScanner
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "The camera is used to scan barcodes and QR codes on food packages."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick a photo of a barcode to check a product."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Allergy Scanner"
+        TARGETED_DEVICE_FAMILY: "1,2"
