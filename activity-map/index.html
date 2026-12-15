@@ -378,13 +378,51 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
  .toast{max-width:calc(100% - 90px)}
 }
 
+/* phones: full-screen map mode, grab bars, small screens */
+.mmbtn{display:none}
+@media(max-width:480px){
+ .nav{gap:12px}
+ .nav .brand{font-size:1rem}
+ .nav .btn{width:44px;min-height:44px;padding:0;flex:none}
+ .nav .btn .sl{display:none}
+ .nav .btn svg{width:20px;height:20px}
+}
+@media(max-width:899px){
+ html{-webkit-tap-highlight-color:transparent}
+ button,a,select,.chip{touch-action:manipulation}
+ .app{height:calc(100svh - 116px);min-height:470px;overflow:clip}
+ .mmbtn{position:absolute;left:10px;top:10px;z-index:2;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px 0 13px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);font:600 .9375rem var(--font);box-shadow:0 0 0 1px var(--ring),0 6px 16px -6px var(--sh);cursor:pointer}
+ body:not(.mapmode) #mmopen{display:inline-flex}
+ body.mapmode #mmclose{display:grid;width:44px;padding:0}
+ body.mapmode{overflow:hidden}
+ body.mapmode .app{position:fixed;inset:0;z-index:90;height:100vh;height:100dvh;min-height:0;border-bottom:0}
+ body.mapmode .panel{height:calc(100% - 64px)}
+ .panel{padding-bottom:env(safe-area-inset-bottom)}
+ .handle,.tabs,.dtop{touch-action:none}
+ .handle{height:30px}
+ .dtop{position:relative;padding-top:20px}
+ .dtop::before{content:"";position:absolute;left:50%;top:8px;width:44px;height:5px;margin-left:-22px;border-radius:99px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+ .sortsel select{font-size:16px}
+ .toast{max-width:calc(100% - 140px)}
+ .seasonhead .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+ .seasonhead .seg::-webkit-scrollbar{display:none}
+ .seasonhead .seg button{flex:none;padding:0 12px;font-size:.875rem}
+ .stripnav{display:none}
+}
+@media(max-width:899px) and (max-height:520px){
+ #v-ex{overflow-y:auto;overscroll-behavior:contain}
+ #v-ex>*{flex:none}
+ #v-ex .list{overflow:visible;min-height:auto}
+ .dphoto{aspect-ratio:auto;height:190px}
+}
+
 </style>
 </head>
 <body>
 <header class="nav">
  <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#c4122f" stroke-width="2"/><path d="M16 1a15 15 0 0 1 10.6 4.4L16 16zM31 16a15 15 0 0 1-4.4 10.6L16 16zM16 31a15 15 0 0 1-10.6-4.4L16 16zM1 16A15 15 0 0 1 5.4 5.4L16 16z" fill="#c4122f"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg>Jönköping activity map</a>
  <nav class="links" aria-label="Sections"><a href="#map">Map</a><a href="#collections">Collections</a><a href="#seasons">Seasons</a><a href="#about">About</a></nav>
- <button class="btn" type="button" id="surprise"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>Surprise me</button>
+ <button class="btn" type="button" id="surprise" aria-label="Surprise me"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span class="sl">Surprise me</span></button>
 </header>
 <main>
 <section class="band hero lake" id="top">
@@ -393,7 +431,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
    <p class="eyebrow">Jönköping, Vättern and around</p>
    <h1><span id="kcount">159</span> things to do around Jönköping</h1>
    <p class="lead">Rated from Google reviews, with photos, local tips and opening hours. Search, filter and plan your day on a map of Vättern.</p>
-   <div class="actions"><a class="btn white" href="#map">Open the map</a><a class="more" href="#collections">Ready-made days</a></div>
+   <div class="actions"><a class="btn white" href="#map" id="openmap">Open the map</a><a class="more" href="#collections">Ready-made days</a></div>
   </div>
   <div class="kpis" aria-label="Key figures">
    <div class="kpi"><b id="k1">159</b><span>Places picked from 339</span></div>
@@ -442,6 +480,8 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
    <button type="button" id="bfit" aria-label="Fit map to results" title="Fit map to results"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
    <button type="button" id="bnorth" aria-label="Reset bearing" title="Reset bearing"><svg width="20" height="20" viewBox="0 0 24 24" id="compass" aria-hidden="true"><path d="M12 3l4 9h-8z" fill="#c4122f"/><path d="M12 21l-4-9h8z" fill="currentColor" opacity=".45"/></svg></button>
   </div>
+  <button class="mmbtn" id="mmopen" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Full screen</button>
+  <button class="mmbtn" id="mmclose" type="button" aria-label="Back to the page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
   <div class="loading" id="loading"><div class="loadbox"><svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#c4122f" stroke-width="2"/><path d="M16 1a15 15 0 0 1 10.6 4.4L16 16zM31 16a15 15 0 0 1-4.4 10.6L16 16zM16 31a15 15 0 0 1-10.6-4.4L16 16zM1 16A15 15 0 0 1 5.4 5.4L16 16z" fill="#c4122f"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg><span id="loadtxt">Loading the map…</span><div class="prog"><i id="loadbar"></i></div></div></div>
  </div>
 </section>
@@ -720,7 +760,7 @@ function openDetail(id,o={}){
  requestAnimationFrame(()=>requestAnimationFrame(()=>d.querySelectorAll('.dist i').forEach(i=>i.style.setProperty('--v',i.dataset.v))));
  $('#dback').onclick=closeDetail;
  $('#dcopy').onclick=async e=>{const b=e.currentTarget;const txt=`${p.n}\n${CAT[p.c].l}${p.a?', '+p.a:''}\n${p.b}${p.r?`\nRated ${p.r} from ${nf.format(p.rc)} Google reviews`:''}\n${p.g}`;try{await navigator.clipboard.writeText(txt);toast('Details copied')}catch(err){toast('Copy was blocked here')}};
- try{history.replaceState(null,'','#p-'+id)}catch(e){}
+ try{history.replaceState(history.state,'','#p-'+id)}catch(e){}
  selMarker(p);
  if(o.fly!==false&&map&&mapReady){
   const z=Math.max(map.getZoom(),p.c==='trips'?10.5:12.6);
@@ -730,7 +770,7 @@ function openDetail(id,o={}){
 }
 function closeDetail(){
  S.sel=null;$('#detail').hidden=true;$('#detail').innerHTML='';selMarker(null);
- try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+ try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}
 }
 
 /* ---------- my day ---------- */
@@ -761,6 +801,7 @@ function renderDay(){
  showRoute(items);
 }
 function setTab(t){
+ if(MQ.matches&&sheet==='peek')setSheet('half');
  S.tab=t;$('#tab-ex').setAttribute('aria-selected',t==='ex');$('#tab-day').setAttribute('aria-selected',t==='day');
  $('#v-ex').hidden=t!=='ex';$('#v-day').hidden=t!=='day';
  if(t==='day'){closeDetail();renderDay();if(day.length)fitTo(day.map(id=>byId[id]).filter(Boolean))}
@@ -999,21 +1040,54 @@ function maybeStart(){
 }
 
 /* ---------- mobile sheet ---------- */
-function snapY(s){const h=$('#panel').clientHeight;return s==='full'?0:s==='half'?Math.round(h*.46):h-210}
+function snapY(s){const h=$('#panel').clientHeight;return s==='full'?0:s==='half'?Math.round(h*.46):h-Math.min(210,Math.round(h*.42))}
 function setSheet(s){sheet=s;if(!MQ.matches){$('#panel').style.removeProperty('--sy');return}$('#panel').style.setProperty('--sy',snapY(s)+'px')}
 function initSheet(){
- const pan=$('#panel'),h=$('#handle');let y0=0,s0=0,t0=0,moved=false,dragging=false;
- h.addEventListener('pointerdown',e=>{if(!MQ.matches)return;dragging=true;moved=false;y0=e.clientY;t0=performance.now();s0=snapY(sheet);pan.classList.add('drag');h.setPointerCapture(e.pointerId)});
- h.addEventListener('pointermove',e=>{if(!dragging)return;const dy=e.clientY-y0;if(Math.abs(dy)>4)moved=true;pan.style.setProperty('--sy',Math.max(0,Math.min(snapY('peek'),s0+dy))+'px')});
- const end=e=>{if(!dragging)return;dragging=false;pan.classList.remove('drag');
-  if(!moved){setSheet(sheet==='peek'?'half':sheet==='half'?'full':'peek');return}
+ const pan=$('#panel');let y0=0,s0=0,t0=0,moved=false,dragging=false,armed=false,pid=null,src=null;
+ const start=()=>{dragging=true;pan.classList.add('drag');try{src.setPointerCapture(pid)}catch(_){}};
+ pan.addEventListener('pointerdown',e=>{if(!MQ.matches||e.button>0)return;src=e.target.closest('.handle,.tabs,.dtop');if(!src)return;
+  armed=true;moved=false;dragging=false;y0=e.clientY;t0=performance.now();s0=snapY(sheet);pid=e.pointerId;if(src.id==='handle')start()});
+ pan.addEventListener('pointermove',e=>{if(!armed||e.pointerId!==pid)return;const dy=e.clientY-y0;
+  if(!dragging){if(Math.abs(dy)<8)return;start()}
+  if(Math.abs(dy)>4)moved=true;pan.style.setProperty('--sy',Math.max(0,Math.min(snapY('peek'),s0+dy))+'px')});
+ const end=e=>{if(!armed||e.pointerId!==pid)return;armed=false;if(!dragging)return;dragging=false;pan.classList.remove('drag');
+  if(e.type==='pointercancel'){setSheet(sheet);return}
+  if(!moved){if(src.id==='handle')setSheet(sheet==='peek'?'half':sheet==='half'?'full':'peek');return}
+  const eat=ev=>{ev.stopPropagation();ev.preventDefault()};window.addEventListener('click',eat,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',eat,{capture:true}),350);
   const y=s0+(e.clientY-y0),v=(e.clientY-y0)/(performance.now()-t0);
   const opts=['full','half','peek'].map(s=>[s,Math.abs(snapY(s)-(y+v*180))]).sort((a,b)=>a[1]-b[1]);setSheet(opts[0][0])};
- h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
- MQ.addEventListener('change',()=>{setSheet(MQ.matches?'peek':'half');if(map)setTimeout(()=>map.resize(),60)});
+ pan.addEventListener('pointerup',end);pan.addEventListener('pointercancel',end);
+ MQ.addEventListener('change',()=>{if(!MQ.matches)exitMap();setSheet(MQ.matches?'peek':'half');if(map)setTimeout(()=>map.resize(),60)});
  window.addEventListener('resize',()=>{if(MQ.matches)setSheet(sheet)});
  setSheet('peek');
 }
+
+/* ---------- phones: full-screen map mode ---------- */
+const inMM=()=>document.body.classList.contains('mapmode');
+function mmRefresh(){requestAnimationFrame(()=>{setSheet(sheet);if(map)map.resize()})}
+function enterMap(){
+ if(!MQ.matches||inMM())return;
+ document.body.classList.add('mapmode');
+ try{history.pushState({mm:1},'',location.href)}catch(e){}
+ if(map){try{map.cooperativeGestures.disable()}catch(e){}}
+ mmRefresh();
+}
+function exitMap(fromHistory){
+ if(!inMM())return;
+ document.body.classList.remove('mapmode');
+ if(map&&COARSE){try{map.cooperativeGestures.enable()}catch(e){}}
+ sheet='peek';mmRefresh();
+ if(!fromHistory&&history.state&&history.state.mm){try{history.back()}catch(e){}}
+}
+function showApp(){
+ if(MQ.matches){enterMap();return}
+ const r=$('#map').getBoundingClientRect();if(r.top>200||r.bottom<200)$('#map').scrollIntoView({behavior:RM?'auto':'smooth'});
+}
+window.addEventListener('popstate',()=>{if(inMM()&&!(history.state&&history.state.mm))exitMap(true)});
+$('#map').addEventListener('click',e=>{if(MQ.matches&&!inMM()&&!e.target.closest('#mmclose'))enterMap()},true);
+$('#mmopen').onclick=()=>enterMap();
+$('#mmclose').onclick=()=>exitMap();
+$('#openmap').addEventListener('click',e=>{if(MQ.matches){e.preventDefault();enterMap()}});
 
 /* ---------- collections, seasons, about ---------- */
 function miniRoute(pl,stroke='#c4122f'){
@@ -1055,7 +1129,7 @@ async function surprise(){
  const btn=$('#surprise');btn.classList.add('spin');setTimeout(()=>btn.classList.remove('spin'),1200);
  let pool=(RES.length?RES:P).filter(p=>inSeason(p)&&!p.tc);if(!pool.length)pool=P;
  const pick=pool[Math.floor(Math.random()*pool.length)];
- const app=$('#map');if(app.getBoundingClientRect().top>200||app.getBoundingClientRect().bottom<200)app.scrollIntoView({behavior:RM?'auto':'smooth'});
+ showApp();
  if(S.tab!=='ex')setTab('ex');
  if(!RM){for(let i=0;i<12;i++){toast(pool[Math.floor(Math.random()*pool.length)].n,0);await new Promise(r=>setTimeout(r,60+i*12))}}
  toast('How about this one?',2400);
@@ -1067,10 +1141,10 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('[data-open],[data-fav],[data-cat],[data-flag],[data-coll],[data-season],[data-mv],[data-rm]');if(!t)return;
  const d=t.dataset;
  if(d.fav){e.stopPropagation();toggleDay(d.fav,t);return}
- if(d.open){openDetail(d.open);if(d.scroll){const app=$('#map');app.scrollIntoView({behavior:RM?'auto':'smooth'})}return}
+ if(d.open){if(d.scroll)showApp();openDetail(d.open);return}
  if(d.cat){if(S.cats.has(d.cat))S.cats.delete(d.cat);else S.cats.add(d.cat);closeDetail();renderList();return}
  if(d.flag){if(S.flags.has(d.flag))S.flags.delete(d.flag);else S.flags.add(d.flag);closeDetail();renderList();return}
- if(d.coll){setColl(d.coll);$('#map').scrollIntoView({behavior:RM?'auto':'smooth'});return}
+ if(d.coll){showApp();setColl(d.coll);return}
  if(d.season){curSeason=d.season;renderSeasons();return}
  if(d.mv){const[i,dir]=d.mv.split(',').map(Number),j=i+dir;if(j<0||j>=day.length)return;[day[i],day[j]]=[day[j],day[i]];saveDay();renderDay();return}
  if(d.rm){toggleDay(d.rm);return}
@@ -1089,7 +1163,7 @@ $('#sprev').onclick=()=>$('#strip').scrollBy({left:-600,behavior:RM?'auto':'smoo
 $('#snext').onclick=()=>$('#strip').scrollBy({left:600,behavior:RM?'auto':'smooth'});
 document.addEventListener('keydown',e=>{
  if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#q').focus()}
- if(e.key==='Escape'&&!$('#detail').hidden)closeDetail();
+ if(e.key==='Escape'){if(!$('#detail').hidden)closeDetail();else exitMap()}
 });
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#p-([a-z0-9]+)$/);if(m&&byId[m[1]])openDetail(m[1])});
 const PH=['waterfall','fika','castle','swim','sauna','polkagris','ski','alpacas','sunset','museum','kayak'];let phI=0;
@@ -1106,7 +1180,7 @@ fetch('places.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()
  $('#kcount').textContent=P.length;$('#k1').textContent=P.length;$('#k2').textContent=nf.format(rv);$('#k3').textContent=CATS.length;
  tick();setInterval(()=>{tick();if(S.flags.has('open'))renderList()},60000);
  renderList();renderColls();renderSeasons();renderAbout();
- const m=location.hash.match(/^#p-([a-z0-9]+)$/);if(m&&byId[m[1]])openDetail(m[1],{fly:false});
+ const m=location.hash.match(/^#p-([a-z0-9]+)$/);if(m&&byId[m[1]]){enterMap();openDetail(m[1],{fly:false})}
  dataReady=true;maybeStart();
 }).catch(err=>{$('#list').innerHTML=`<div class="empty"><p><b>The places did not load.</b><br>Reload the page to try again.</p></div>`;$('#loadtxt').textContent='The places did not load.'});
 loadLayers().catch(()=>{gotGlyphs({});layerData={};maybeStart()});
