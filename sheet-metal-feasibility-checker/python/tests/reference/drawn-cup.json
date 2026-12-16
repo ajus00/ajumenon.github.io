@@ -1,0 +1,610 @@
+{
+ "sample": "drawn-cup",
+ "settings": {
+  "matId": "dc04",
+  "volume": 20000
+ },
+ "analysis": {
+  "isSheet": true,
+  "t": 1,
+  "formedFraction": 0.6807208288915965,
+  "faces": 15,
+  "bends": [],
+  "drawnWalls": 1,
+  "flatOuter": 1,
+  "flatInner": 4
+ },
+ "passes": [
+  {
+   "mods": [],
+   "ok": true,
+   "verdict": {
+    "score": 91,
+    "label": "Manufacturable, minor improvements",
+    "c": 0,
+    "M": 0,
+    "m": 3
+   },
+   "issues": [
+    {
+     "code": "draw-stages",
+     "sev": "minor",
+     "title": "Draw ratio 2.47 needs 2 draws",
+     "fixes": [],
+     "mod": null
+    },
+    {
+     "code": "draw-wrinkle",
+     "sev": "minor",
+     "title": "Thin blank for drawing (100·t/D0 = 0.81)",
+     "fixes": [
+      "Plan a blank holder"
+     ],
+     "mod": null
+    },
+    {
+     "code": "draw-radius-die",
+     "sev": "minor",
+     "title": "Die radius 4.5 mm is tight (< 5 t)",
+     "fixes": [
+      "Set die radius 5.0 mm"
+     ],
+     "mod": {
+      "type": "drawR",
+      "which": "die",
+      "R": 5
+     }
+    },
+    {
+     "code": "earing",
+     "sev": "info",
+     "title": "Earing expected (Δr = 0.55)",
+     "fixes": [],
+     "mod": null
+    }
+   ],
+   "t": 1,
+   "mat": "dc04",
+   "meas": {
+    "area": 11973.616329096614,
+    "cut": 387.9423739226795,
+    "w": 123.45767963448131,
+    "h": 123.45767963448131,
+    "holes": 0,
+    "pairs": 0
+   },
+   "strips": {
+    "blank": {
+     "kind": "double",
+     "deg": 4,
+     "p": 124.67879594194304,
+     "W": 234.75029681123112,
+     "util": 0.8181945531742424
+    },
+    "blankSingle": {
+     "kind": "single",
+     "deg": 4,
+     "p": 124.67879594194304,
+     "W": 125.88119035181431,
+     "util": 0.7629075228403166
+    },
+    "blankDouble": {
+     "kind": "double",
+     "deg": 4,
+     "p": 124.67879594194304,
+     "W": 234.75029681123112,
+     "util": 0.8181945531742424
+    },
+    "prog": {
+     "kind": "single",
+     "deg": 4,
+     "p": 124.98007521280826,
+     "W": 134.4811903518143,
+     "util": 0.7123985250932271
+    }
+   },
+   "S": {
+    "L": 123.45767963448131,
+    "W": 123.45767963448131,
+    "area": 11973.616329096614,
+    "cut": 387.9423739226795,
+    "nHoles": 4,
+    "sizes": [
+     3.2
+    ],
+    "flat": true,
+    "rollable": false,
+    "formed": true,
+    "groups": 0
+   },
+   "stations": [
+    {
+     "op": "pierce",
+     "name": "Pilot holes",
+     "F": 5.01360488401088,
+     "note": "19 mm cut"
+    },
+    {
+     "op": "lance",
+     "name": "Lance carrier (hourglass relief)",
+     "F": 56.289109379576686,
+     "note": "233 mm lance"
+    },
+    {
+     "op": "draw",
+     "name": "First draw (β 2.19)",
+     "F": 106.10888707422754,
+     "note": "draw + blank holder"
+    },
+    {
+     "op": "draw",
+     "name": "Redraw 1 (β 1.13)",
+     "F": 33.02182068251598,
+     "note": "redraw + holder"
+    },
+    {
+     "op": "restrike",
+     "name": "Restrike radii and flange",
+     "F": 29.216811678385074,
+     "note": "sizing"
+    },
+    {
+     "op": "pierce",
+     "name": "Pierce holes after drawing",
+     "F": 10.689428185344214,
+     "note": "40 mm cut"
+    },
+    {
+     "op": "cut",
+     "name": "Trim flange and cut off",
+     "F": 66.84806512014508,
+     "note": "251 mm trim"
+    }
+   ],
+   "frc": {
+    "totalKN": 353.26588605483624,
+    "tonnes": 36.01079368550828,
+    "press": 63,
+    "brake": []
+   },
+   "opts": [
+    {
+     "id": "laser",
+     "name": "Laser cutting",
+     "ok": false,
+     "why": [
+      "drawn shape cannot be made by cutting and bending"
+     ],
+     "tool": 3000,
+     "mat": 0.10546527117413934,
+     "cycle": 0.5952353672952748,
+     "setup": 22,
+     "util": 0.8781945531742423,
+     "note": "No hard tooling; best for prototypes and low volumes.",
+     "unit": 0.7439006384694141
+    },
+    {
+     "id": "turret",
+     "name": "Turret punching",
+     "ok": false,
+     "why": [
+      "drawn shape"
+     ],
+     "tool": 1800,
+     "mat": 0.10837824409966915,
+     "cycle": 0.44115,
+     "setup": 33.88,
+     "util": 0.8518487165790151,
+     "note": "17 hits per part; louvers and extrusions possible with forming tools.",
+     "unit": 0.5878562440996692
+    },
+    {
+     "id": "compound",
+     "name": "Compound blanking die",
+     "ok": false,
+     "why": [
+      "drawn shape"
+     ],
+     "tool": 9301.018787206845,
+     "mat": 0.11237214613878402,
+     "cycle": 0.07233333333333335,
+     "setup": 55.800000000000004,
+     "util": 0.8181945531742424,
+     "note": "Blank and pierce in one stroke: flat, accurate, burr on one side.",
+     "unit": 0.3111956673441858
+    },
+    {
+     "id": "prog",
+     "name": "Progressive die",
+     "ok": true,
+     "why": [],
+     "tool": 49918.72399556519,
+     "mat": 0.1273851444019444,
+     "cycle": 0.048605576448002286,
+     "setup": 180,
+     "util": 0.7123985250932271,
+     "note": "7 stations at about 41 strokes/min on a 63 t press.",
+     "unit": 0.7831779608055986
+    },
+    {
+     "id": "transfer",
+     "name": "Transfer die",
+     "ok": true,
+     "why": [],
+     "tool": 152778.33816972323,
+     "mat": 0.11769283032598271,
+     "cycle": 0.1734576796344813,
+     "setup": 450,
+     "util": 0.8181945531742424,
+     "note": "7 operations; suits large or deep-drawn parts the strip cannot carry.",
+     "unit": 2.088933891657696
+    },
+    {
+     "id": "draw-single",
+     "name": "Single-stage draw dies (hydraulic press)",
+     "ok": true,
+     "why": [],
+     "tool": 57420.01549217199,
+     "mat": 0.11237214613878402,
+     "cycle": 0.8266666666666667,
+     "setup": 148.8,
+     "util": 0.8181945531742424,
+     "note": "Blank, 2 draw die(s), trim/pierce die.",
+     "unit": 1.6025189677271703
+    },
+    {
+     "id": "hydro",
+     "name": "Sheet hydroforming / spinning",
+     "ok": true,
+     "why": [],
+     "tool": 7938.307185379253,
+     "mat": 0.11769283032598271,
+     "cycle": 2.375,
+     "setup": 95,
+     "util": 0.7772848255155302,
+     "note": "One rigid tool half; slow cycle, good for prototypes and low volume.",
+     "unit": 2.629075902179775
+    }
+   ],
+   "rec": {
+    "best": "prog",
+    "unit": 0.7831779608055986,
+    "ranked": [
+     "prog",
+     "draw-single",
+     "transfer",
+     "hydro"
+    ],
+    "cross": [
+     {
+      "V": 5012,
+      "from": "hydro",
+      "to": "prog"
+     }
+    ]
+   },
+   "netMass": 0.09399288818340842,
+   "draw": {
+    "D0": 116.29556293711161,
+    "Dblank": 123.5,
+    "d": 50,
+    "h": 30,
+    "H": 40,
+    "punchR": 4.5,
+    "dieR": 4.5,
+    "flangeD": 80.00000000000001,
+    "trimAllow": 3.4218750000000004,
+    "thin": 0.2,
+    "beta": 2.47,
+    "ldr": 2.3532856002708504,
+    "F": 86189.59445123599,
+    "BHF": 24302.728158013295,
+    "pBH": 2.6555553250000012,
+    "stages": [
+     {
+      "from": 123.5,
+      "to": 56.42991182602193,
+      "beta": 2.188555608251891
+     },
+     {
+      "from": 56.42991182602193,
+      "to": 50,
+      "beta": 1.1285982365204386
+     }
+    ]
+   }
+  },
+  {
+   "mods": [
+    {
+     "type": "drawR",
+     "which": "die",
+     "R": 5
+    }
+   ],
+   "ok": true,
+   "verdict": {
+    "score": 94,
+    "label": "Manufacturable, minor improvements",
+    "c": 0,
+    "M": 0,
+    "m": 2
+   },
+   "issues": [
+    {
+     "code": "draw-stages",
+     "sev": "minor",
+     "title": "Draw ratio 2.47 needs 2 draws",
+     "fixes": [],
+     "mod": null
+    },
+    {
+     "code": "draw-wrinkle",
+     "sev": "minor",
+     "title": "Thin blank for drawing (100·t/D0 = 0.81)",
+     "fixes": [
+      "Plan a blank holder"
+     ],
+     "mod": null
+    },
+    {
+     "code": "earing",
+     "sev": "info",
+     "title": "Earing expected (Δr = 0.55)",
+     "fixes": [],
+     "mod": null
+    }
+   ],
+   "t": 1,
+   "mat": "dc04",
+   "meas": {
+    "area": 11973.616329096614,
+    "cut": 387.9423739226795,
+    "w": 123.45767963448131,
+    "h": 123.45767963448131,
+    "holes": 0,
+    "pairs": 0
+   },
+   "strips": {
+    "blank": {
+     "kind": "double",
+     "deg": 4,
+     "p": 124.67879594194304,
+     "W": 234.75029681123112,
+     "util": 0.8181945531742424
+    },
+    "blankSingle": {
+     "kind": "single",
+     "deg": 4,
+     "p": 124.67879594194304,
+     "W": 125.88119035181431,
+     "util": 0.7629075228403166
+    },
+    "blankDouble": {
+     "kind": "double",
+     "deg": 4,
+     "p": 124.67879594194304,
+     "W": 234.75029681123112,
+     "util": 0.8181945531742424
+    },
+    "prog": {
+     "kind": "single",
+     "deg": 4,
+     "p": 124.98007521280826,
+     "W": 134.4811903518143,
+     "util": 0.7123985250932271
+    }
+   },
+   "S": {
+    "L": 123.45767963448131,
+    "W": 123.45767963448131,
+    "area": 11973.616329096614,
+    "cut": 387.9423739226795,
+    "nHoles": 4,
+    "sizes": [
+     3.2
+    ],
+    "flat": true,
+    "rollable": false,
+    "formed": true,
+    "groups": 0
+   },
+   "stations": [
+    {
+     "op": "pierce",
+     "name": "Pilot holes",
+     "F": 5.01360488401088,
+     "note": "19 mm cut"
+    },
+    {
+     "op": "lance",
+     "name": "Lance carrier (hourglass relief)",
+     "F": 56.289109379576686,
+     "note": "233 mm lance"
+    },
+    {
+     "op": "draw",
+     "name": "First draw (β 2.19)",
+     "F": 106.10888707422754,
+     "note": "draw + blank holder"
+    },
+    {
+     "op": "draw",
+     "name": "Redraw 1 (β 1.13)",
+     "F": 33.02182068251598,
+     "note": "redraw + holder"
+    },
+    {
+     "op": "restrike",
+     "name": "Restrike radii and flange",
+     "F": 29.216811678385074,
+     "note": "sizing"
+    },
+    {
+     "op": "pierce",
+     "name": "Pierce holes after drawing",
+     "F": 10.689428185344214,
+     "note": "40 mm cut"
+    },
+    {
+     "op": "cut",
+     "name": "Trim flange and cut off",
+     "F": 66.84806512014508,
+     "note": "251 mm trim"
+    }
+   ],
+   "frc": {
+    "totalKN": 353.26588605483624,
+    "tonnes": 36.01079368550828,
+    "press": 63,
+    "brake": []
+   },
+   "opts": [
+    {
+     "id": "laser",
+     "name": "Laser cutting",
+     "ok": false,
+     "why": [
+      "drawn shape cannot be made by cutting and bending"
+     ],
+     "tool": 3000,
+     "mat": 0.10546527117413934,
+     "cycle": 0.5952353672952748,
+     "setup": 22,
+     "util": 0.8781945531742423,
+     "note": "No hard tooling; best for prototypes and low volumes.",
+     "unit": 0.7439006384694141
+    },
+    {
+     "id": "turret",
+     "name": "Turret punching",
+     "ok": false,
+     "why": [
+      "drawn shape"
+     ],
+     "tool": 1800,
+     "mat": 0.10837824409966915,
+     "cycle": 0.44115,
+     "setup": 33.88,
+     "util": 0.8518487165790151,
+     "note": "17 hits per part; louvers and extrusions possible with forming tools.",
+     "unit": 0.5878562440996692
+    },
+    {
+     "id": "compound",
+     "name": "Compound blanking die",
+     "ok": false,
+     "why": [
+      "drawn shape"
+     ],
+     "tool": 9301.018787206845,
+     "mat": 0.11237214613878402,
+     "cycle": 0.07233333333333335,
+     "setup": 55.800000000000004,
+     "util": 0.8181945531742424,
+     "note": "Blank and pierce in one stroke: flat, accurate, burr on one side.",
+     "unit": 0.3111956673441858
+    },
+    {
+     "id": "prog",
+     "name": "Progressive die",
+     "ok": true,
+     "why": [],
+     "tool": 49918.72399556519,
+     "mat": 0.1273851444019444,
+     "cycle": 0.048605576448002286,
+     "setup": 180,
+     "util": 0.7123985250932271,
+     "note": "7 stations at about 41 strokes/min on a 63 t press.",
+     "unit": 0.7831779608055986
+    },
+    {
+     "id": "transfer",
+     "name": "Transfer die",
+     "ok": true,
+     "why": [],
+     "tool": 152778.33816972323,
+     "mat": 0.11769283032598271,
+     "cycle": 0.1734576796344813,
+     "setup": 450,
+     "util": 0.8181945531742424,
+     "note": "7 operations; suits large or deep-drawn parts the strip cannot carry.",
+     "unit": 2.088933891657696
+    },
+    {
+     "id": "draw-single",
+     "name": "Single-stage draw dies (hydraulic press)",
+     "ok": true,
+     "why": [],
+     "tool": 57420.01549217199,
+     "mat": 0.11237214613878402,
+     "cycle": 0.8266666666666667,
+     "setup": 148.8,
+     "util": 0.8181945531742424,
+     "note": "Blank, 2 draw die(s), trim/pierce die.",
+     "unit": 1.6025189677271703
+    },
+    {
+     "id": "hydro",
+     "name": "Sheet hydroforming / spinning",
+     "ok": true,
+     "why": [],
+     "tool": 7938.307185379253,
+     "mat": 0.11769283032598271,
+     "cycle": 2.375,
+     "setup": 95,
+     "util": 0.7772848255155302,
+     "note": "One rigid tool half; slow cycle, good for prototypes and low volume.",
+     "unit": 2.629075902179775
+    }
+   ],
+   "rec": {
+    "best": "prog",
+    "unit": 0.7831779608055986,
+    "ranked": [
+     "prog",
+     "draw-single",
+     "transfer",
+     "hydro"
+    ],
+    "cross": [
+     {
+      "V": 5012,
+      "from": "hydro",
+      "to": "prog"
+     }
+    ]
+   },
+   "netMass": 0.09399288818340842,
+   "draw": {
+    "D0": 116.29556293711161,
+    "Dblank": 123.5,
+    "d": 50,
+    "h": 30,
+    "H": 40,
+    "punchR": 4.5,
+    "dieR": 5,
+    "flangeD": 80.00000000000001,
+    "trimAllow": 3.4218750000000004,
+    "thin": 0.2,
+    "beta": 2.47,
+    "ldr": 2.3532856002708504,
+    "F": 86189.59445123599,
+    "BHF": 24302.728158013295,
+    "pBH": 2.6555553250000012,
+    "stages": [
+     {
+      "from": 123.5,
+      "to": 56.42991182602193,
+      "beta": 2.188555608251891
+     },
+     {
+      "from": 56.42991182602193,
+      "to": 50,
+      "beta": 1.1285982365204386
+     }
+    ]
+   }
+  }
+ ]
+}

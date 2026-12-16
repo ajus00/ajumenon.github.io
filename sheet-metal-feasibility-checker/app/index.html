@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheet metal feasibility checker</title>
+<meta name="claude:search" content="Sheet metal feasibility checker: upload a STEP file to check manufacturability against design rules, get one-click design fixes, the cheapest process and tooling cost by volume, a progressive die strip layout and the forming physics (springback, forming limits, anisotropy, deep drawing).">
+<meta name="description" content="Upload a STEP file of a sheet metal part: design-rule findings with one-click fixes, the cheapest process and tooling cost by volume, strip layout, die stations and forming physics.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<style>
+/* webpage-design base */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b0c0f);--bg-2:light-dark(#f4f5f7,#131419);--surface:light-dark(#fff,#1b1d23);--well:light-dark(#eceef2,#262931);
+--ink:light-dark(#111216,#f2f3f5);--ink-2:light-dark(#474b53,#b9bec7);--ink-3:light-dark(#60656e,#8f949d);
+--line:light-dark(rgb(17 18 22/.1),rgb(255 255 255/.1));--ring:light-dark(rgb(17 18 22/.06),rgb(255 255 255/.08));
+--sh:light-dark(rgb(16 24 40/.16),rgb(0 0 0/.5));--hl:light-dark(rgb(255 255 255/.8),rgb(255 255 255/.07));
+--accent:light-dark(#0a5bd3,#5b9dff);--accent-bg:light-dark(#0a5bd3,#2569da);--on-accent:#fff;--accent-soft:light-dark(#e8f0fd,#14243d);--a1:#0b58cc;--a2:#083f99;
+--good:light-dark(#18794e,#3dd68c);--warn:light-dark(#a35200,#ffb224);--bad:light-dark(#cd2b31,#ff6369);
+--glow-1:light-dark(rgb(10 91 211/.14),rgb(42 114 229/.28));--glow-2:light-dark(rgb(0 150 160/.12),rgb(0 160 170/.2));--glow-3:light-dark(rgb(120 135 160/.2),rgb(120 135 160/.14));
+--grid:light-dark(rgb(10 60 140/.07),rgb(150 185 255/.08));--spot:light-dark(#fff,rgb(140 160 195/.2));--floor:light-dark(#e3e6eb,#050608);
+--m1:light-dark(#f3f4f6,#2a2d34);--m2:light-dark(#dde0e5,#17191e);--raised:light-dark(#fff,#363a43);
+--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+--r-sm:12px;--r-md:18px;--r-lg:28px;--w:1120px;--band:clamp(64px,9vw,136px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* type */
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{margin:0;color:var(--ink);font-weight:600;text-wrap:balance}
+h1{font-size:clamp(2.5rem,1.5rem + 4vw,3.75rem);line-height:1.05;letter-spacing:-.025em}
+h2{font-size:clamp(2rem,1.4rem + 2.4vw,3rem);line-height:1.08;letter-spacing:-.022em}
+h3{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+p,figure,ol,ul{margin:0}p{text-wrap:pretty}
+.lead{font-size:clamp(1.1875rem,1.05rem + .5vw,1.375rem);line-height:1.42;color:var(--ink-2);letter-spacing:-.014em}
+.eyebrow{font-weight:600;color:var(--accent)}.muted{color:var(--ink-2)}.small{font-size:.875rem;color:var(--ink-3)}.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.more{font-weight:500}.more::after{content:"\00a0\203a"}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:8px}
+img,svg{max-width:100%}img{height:auto}[hidden]{display:none!important}
+/* layout */
+.band{position:relative;padding-block:var(--band);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--w);margin-inline:auto}.wrap.wide{max-width:1240px}.wrap.text{max-width:680px}
+.head{display:grid;gap:14px;max-width:760px;margin:0 auto clamp(40px,5vw,64px);text-align:center}.head.left{margin-left:0;text-align:left}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}.head .actions,.hero .actions{justify-content:center}.head .actions{margin-top:14px}
+.grid{display:grid;gap:clamp(16px,2vw,24px)}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.span2{grid-column:span 2}
+@media(max-width:860px){.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.g2{grid-template-columns:minmax(0,1fr)}.span2{grid-column:auto}}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,88px);align-items:center}
+.split.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.split.flip>:first-child{order:2}
+@media(max-width:820px){.split,.split.flip{grid-template-columns:minmax(0,1fr)}.split.flip>:first-child{order:0}}
+/* nav, hero, footer */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:28px;min-height:60px;padding-inline:max(5vw,16px);background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);border-bottom:1px solid var(--line)}
+.nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.nav .links{display:flex;gap:26px;margin-left:auto}.nav .links a{color:var(--ink-2);font-size:.9375rem;white-space:nowrap}.nav .links a:hover{color:var(--ink);text-decoration:none}
+.nav .btn{position:relative;min-height:38px;padding:0 18px;font-size:.9375rem}.nav .btn::after{content:"";position:absolute;inset:-4px}
+@media(max-width:900px){.nav .links{display:none}.nav .btn{margin-left:auto}}
+.hero{text-align:center;padding-top:clamp(40px,5vw,72px);padding-bottom:clamp(40px,5vw,72px)}
+.hero h1{max-width:18ch;margin:10px auto 0}.hero .lead{max-width:40ch;margin:18px auto 0}.hero .actions{margin-top:28px}
+.pic{position:relative;margin-top:clamp(32px,4vw,56px)}.pic svg{display:block;width:100%;height:auto}
+.lbl{position:absolute;translate:-50% -50%;font-size:.875rem;font-weight:500;color:var(--ink-2);white-space:nowrap;pointer-events:none}.lbl.l{translate:-100% -50%}.lbl.r{translate:0 -50%}
+@media(max-width:560px){.opt{display:none}}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:28px max(5vw,16px) 36px;border-top:1px solid var(--line);color:var(--ink-3);font-size:.875rem}.foot a{color:var(--ink-2)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--accent-bg);color:var(--on-accent);font:500 1rem/1 var(--font);letter-spacing:-.01em;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background-color .2s,transform .15s}
+.btn:hover{background:color-mix(in srgb,var(--accent-bg) 86%,#000);text-decoration:none}.btn:active{transform:scale(.98)}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}.btn.line{background:none;color:var(--accent);box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.soft:hover,.btn.line:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* surfaces */
+.card{background:var(--surface);border-radius:var(--r-lg);padding:clamp(24px,3vw,36px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.tile{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-height:clamp(280px,32vw,420px);padding:clamp(28px,4vw,44px);border-radius:var(--r-lg);background:var(--bg-2)}
+.bg-soft .tile{background:var(--surface)}.tile .art{display:block;margin-top:auto;padding-top:20px;align-self:center;width:min(100%,360px);height:auto}
+.glass{background:color-mix(in srgb,var(--surface) 62%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.metal{background:linear-gradient(180deg,var(--m1),var(--m2));box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)}
+/* content blocks */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(24px,4vw,48px)}
+.stat b{display:block;font-size:clamp(2.5rem,1.8rem + 2.4vw,3.75rem);font-weight:600;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.stat b small,.big small{font-size:max(.42em,13px);font-weight:500;letter-spacing:-.01em;color:var(--ink-2);margin-left:.2em}.stat>span{display:block;margin-top:10px;max-width:28ch;font-size:.9375rem;color:var(--ink-2)}
+.big{font-size:clamp(3rem,2rem + 4vw,5rem);font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:clamp(24px,3vw,40px);padding:0;list-style:none}
+.steps li{position:relative;padding-top:28px;border-top:2px solid var(--line)}.steps li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent-bg)}
+.steps b{display:block;margin-bottom:6px;font-size:1.125rem;font-weight:600;letter-spacing:-.015em}.steps p{font-size:.9375rem;color:var(--ink-2)}
+.bars{display:grid;gap:14px}.bar{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) 5.5rem;gap:16px;align-items:center;font-size:.9375rem}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.bar i::before{content:"";display:block;width:var(--v,0%);height:100%;border-radius:inherit;background:var(--ink-3);transition:width .4s cubic-bezier(.2,.7,.2,1)}
+.bar.on i::before{background:var(--accent-bg)}.bar.on span{color:var(--ink);font-weight:600}.bar b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.bar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.bar i{grid-column:1/-1;grid-row:2}}
+.note{padding:16px 20px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--ink);font-size:.9375rem}
+details{padding:0 22px;border-radius:var(--r-md);background:color-mix(in srgb,var(--ink) 4%,transparent)}details+details{margin-top:10px}
+summary{display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ink-3);font-weight:400}details[open] summary::after{content:"\2212"}details>:not(summary){padding-bottom:20px;color:var(--ink-2)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
+th{padding:12px 16px;text-align:left;font-size:.875rem;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--line)}td{padding:14px 16px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}.r{text-align:right}
+/* forms and tools */
+label,.label{display:grid;gap:8px;font-size:.9375rem;font-weight:500;color:var(--ink-2)}
+input,select,textarea{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:500 1rem var(--font);font-variant-numeric:tabular-nums}
+textarea{min-height:120px;padding:12px 14px}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--accent-bg)}input[type=checkbox],input[type=radio]{width:20px;min-height:20px;accent-color:var(--accent-bg)}
+.field{position:relative}.field input{padding-right:3.75rem}.unit{position:absolute;right:14px;top:50%;translate:0 -50%;font-size:.9375rem;color:var(--ink-3);pointer-events:none}
+.hint{font-size:.8125rem;font-weight:400;color:var(--ink-3)}.hint.err{color:var(--bad)}.hint:empty{display:none}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:24px;background:var(--well)}
+.seg button{flex:1 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink-2);font:500 .9375rem var(--font);cursor:pointer}.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px var(--sh)}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 32px 64px -32px var(--sh)}
+.controls{display:grid;gap:22px;align-content:start;padding:clamp(24px,3vw,40px);border-right:1px solid var(--line)}.readout{display:grid;gap:28px;align-content:start;padding:clamp(24px,3vw,40px)}
+@media(max-width:820px){.tool{grid-template-columns:minmax(0,1fr)}.controls{border-right:0;border-bottom:1px solid var(--line)}}
+/* backgrounds */
+.bg-soft{background:var(--bg-2)}
+.bg-studio{background:radial-gradient(70% 60% at 50% 0%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg) 35%,var(--floor))}
+.bg-aurora{background:radial-gradient(55% 60% at 8% 8%,var(--glow-1),transparent 70%),radial-gradient(45% 55% at 96% 12%,var(--glow-2),transparent 70%),radial-gradient(70% 60% at 50% 115%,var(--glow-3),transparent 70%),var(--bg)}
+.bg-deep{color-scheme:dark;color:var(--ink);background:radial-gradient(80% 70% at 50% 0%,#262b35,#0b0c0f 72%)}
+.bg-accent{color-scheme:dark;--ink:#fff;--ink-2:rgb(255 255 255/.9);--ink-3:rgb(255 255 255/.82);--accent:#fff;--accent-bg:#fff;--on-accent:var(--a2);--line:rgb(255 255 255/.24);color:var(--ink);background:radial-gradient(45% 80% at 100% 0%,rgb(255 255 255/.1),transparent 70%),linear-gradient(160deg,var(--a1),var(--a2))}
+.bg-grid,.grain{isolation:isolate}
+.bg-grid::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px;-webkit-mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent);mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent)}
+.grain::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.08;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* access and print */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.nav,.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media print{.nav{display:none}.band{padding-block:24px}}
+
+/* page: sheet metal feasibility checker */
+:root{--metal-fill:light-dark(#e4e7ec,#2b2f37);--part-fill:light-dark(#cfd5de,#444a55);--formed-fill:light-dark(#d6e4fb,#23395c);--bend-fill:light-dark(rgb(10 91 211/.1),rgb(91 157 255/.16));
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
+--q1:light-dark(#84b9f3,#9dc8f7);--q2:light-dark(#257de0,#338ced);--q3:light-dark(#0e3d7e,#1b64be);
+--st-crit:#dc3c3d;--st-serious:#f18a59;--st-warn:#fbb315;--st-good:#0aac23}
+.nav .brand svg{color:var(--accent)}
+.claude-ui{display:flex;align-items:center;gap:8px}
+.hero .head{margin-bottom:clamp(28px,3.5vw,44px)}
+.hero h1{max-width:20ch}
+.tool{text-align:left}
+.tool .controls{gap:20px}
+.drop{position:relative;display:grid;place-items:center;gap:6px;padding:26px 18px;border:1.5px dashed color-mix(in srgb,var(--ink) 22%,transparent);border-radius:var(--r-md);background:color-mix(in srgb,var(--accent) 4%,transparent);text-align:center;cursor:pointer;color:var(--ink-2);transition:border-color .2s,background-color .2s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop b{color:var(--ink);font-size:1.0625rem}
+.drop svg{color:var(--accent)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+.detected{font-size:.9375rem;color:var(--ink-2)}
+.detected b{color:var(--ink);font-weight:600}
+.readout{gap:22px}
+.viewer{position:relative;aspect-ratio:4/3;border-radius:var(--r-md);overflow:hidden;background:radial-gradient(70% 70% at 40% 20%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg-2),var(--floor));touch-action:none}
+.viewer canvas{display:block;width:100%;height:100%;cursor:grab}.viewer canvas:active{cursor:grabbing}
+.vstatus{position:absolute;inset:auto 16px 16px 16px;display:flex;align-items:center;gap:10px;font-size:.9375rem;color:var(--ink-2)}
+.vstatus .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.vtools{position:absolute;top:12px;right:12px;display:flex;gap:8px}
+.vtools button{min-height:36px;padding:0 14px;font-size:.875rem}
+.vkey{position:absolute;left:14px;right:112px;top:12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8125rem;color:var(--ink-3)}
+.vkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.foldrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;font-size:.9375rem;color:var(--ink-2)}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 22px;align-items:center}
+.verdict .big{font-size:clamp(3rem,2rem + 3vw,4.25rem)}
+.vlabel{display:flex;align-items:center;gap:8px;font-size:1.125rem;font-weight:600;color:var(--ink)}
+.vlabel svg{flex:none}
+.vsub{font-size:.9375rem;color:var(--ink-2)}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:16px 20px}
+.mini b{white-space:nowrap}
+.mini b{display:block;font-size:1.375rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
+.mini span{font-size:.875rem;color:var(--ink-3)}
+.sample-note{margin-top:18px;text-align:center}
+/* issues */
+.split.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.split.even{grid-template-columns:minmax(0,1fr)}}
+.issues{list-style:none;padding:0;display:grid;gap:14px}
+.issue{display:grid;gap:10px;padding:20px 22px;border-radius:var(--r-md);background:var(--surface);box-shadow:0 0 0 1px var(--ring)}
+.bg-soft .issue{box-shadow:0 0 0 1px var(--ring),0 12px 24px -18px var(--sh)}
+.issue.sel{box-shadow:0 0 0 2px var(--accent)}
+.issue h3{font-size:1.0625rem;line-height:1.35;letter-spacing:-.01em}
+.issue p{font-size:.9375rem;color:var(--ink-2)}
+.issue .src{font-size:.8125rem;color:var(--ink-3)}
+.issue .acts{display:flex;flex-wrap:wrap;gap:8px}
+.issue .acts .btn{min-height:40px;padding:0 16px;font-size:.9375rem}
+.issue .adv{font-size:.875rem;color:var(--ink-2);font-style:italic}
+.sev{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:600;color:var(--ink-2)}
+.sev svg{flex:none}
+.cnt{font-size:.8125rem;color:var(--ink-3);font-weight:500}
+.ihead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}
+.sticky{position:sticky;top:84px;display:grid;gap:18px}
+@media(max-width:900px){.sticky{position:static}}
+.flatcard{padding:20px 20px 14px}
+.flatcard figcaption{margin-top:6px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:18px;margin:14px 0 6px}
+.cmp b{display:block;font-size:1.5rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
+.cmp span{font-size:.875rem;color:var(--ink-3)}
+.cmp .was{font-size:.875rem;color:var(--ink-3);text-decoration:line-through;margin-right:6px;font-weight:500}
+.modlist{margin:12px 0 0;padding-left:20px;display:grid;gap:6px;font-size:.9375rem;color:var(--ink-2)}
+.alts{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:12px}
+.alts li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.alts li:first-child{border-top:0;padding-top:4px}
+.alts b{font-weight:600;color:var(--ink)}
+.alts p{grid-column:1;font-size:.875rem;color:var(--ink-3)}
+.alts .btn{grid-row:1/span 2;grid-column:2;min-height:40px;padding:0 16px;font-size:.9375rem}
+.save{color:var(--good);font-weight:600;font-variant-numeric:tabular-nums}
+.tbl-note{margin-top:14px}
+.empty{padding:28px;border-radius:var(--r-md);background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink-2);text-align:center}
+/* charts and drawings */
+.chart{position:relative}
+.chart .tk{font-size:13px;fill:var(--ink-3);font-variant-numeric:tabular-nums}
+.chart .al{font-size:13px;fill:var(--ink-2)}
+.chart .ml{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:12px;font-size:.875rem;color:var(--ink-2)}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+.plot{position:relative}
+.tip{position:absolute;z-index:3;min-width:150px;max-width:260px;padding:10px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 12px 28px -10px var(--sh);font-size:.8125rem;color:var(--ink-2);pointer-events:none}
+.tip b{display:block;margin-bottom:4px;color:var(--ink);font-size:.875rem}
+.tip div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center}
+.tip i{width:10px;height:10px;border-radius:3px}
+.tip em{font-style:normal;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.dim{font-size:13px;fill:var(--ink-3)}
+.bl{font-size:13px;fill:var(--ink);font-weight:500;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.sn{font-size:15px;font-weight:600;fill:var(--ink)}
+.sl{font-size:13px;fill:var(--ink-2)}
+.ccard{display:grid;gap:12px;align-content:start}
+.ccard h3{font-size:1.1875rem}
+.ccard p.muted{font-size:.9375rem}
+.ccard details{margin-top:4px}
+.bg-deep .card{background:color-mix(in srgb,var(--surface) 88%,transparent)}
+.bg-deep .chart .ml,.bg-deep .bl{stroke:var(--surface)}
+.stripbox{padding:18px 18px 10px}
+.stripbox .scroll{padding-bottom:6px}#stripSvg svg{max-width:none}
+@media(max-width:480px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.segrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}
+.kn{display:grid;gap:12px}
+.matstats{margin-bottom:clamp(32px,4vw,56px);grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.matstats .stat b{font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem)}
+.ask{display:grid;gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--well);color:var(--ink-2);font:500 .875rem var(--font);cursor:pointer}
+.chips button:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--well))}
+.answer{white-space:pre-wrap;font-size:.9875rem;line-height:1.6;color:var(--ink);min-height:1.5em}
+.dl{display:flex;flex-wrap:wrap;gap:10px}
+.msg{font-size:.875rem;color:var(--ink-3);min-height:1.2em}
+.method-grid{display:grid;gap:10px}
+.method-grid table td,.method-grid table th{padding:10px 12px}
+.foot p{max-width:70ch}
+.stat.long b{font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem);white-space:nowrap}
+.vnote{position:absolute;inset:auto 24px 50%;translate:0 50%;margin:0;text-align:center;font-size:.9375rem;color:var(--ink-2)}
+
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h10l4-4V5"/><path d="M3 17v2h11l5-5V5h-2"/><path d="M8 11h.01"/></svg>Sheet metal check</a>
+  <nav class="links" aria-label="Sections"><a href="#checks">Checks</a><a href="#bends">Bends</a><a href="#cost">Process</a><a href="#strip">Strip</a><a href="#physics">Physics</a><a href="#handoff">Hand-off</a></nav>
+  <span class="claude-ui"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></span>
+  <button class="btn" type="button" id="navOpen">Open STEP</button>
+</header>
+<main>
+<section class="band hero bg-studio" id="top">
+  <div class="wrap wide">
+    <div class="head">
+      <p class="eyebrow">Sheet metal feasibility</p>
+      <h1>Can tooling make this part?</h1>
+      <p class="lead">Open a STEP file. Get the verdict, one-click design fixes, the cheapest process and a strip layout before the first meeting.</p>
+    </div>
+    <div class="tool" id="tool">
+      <div class="controls">
+        <label class="drop" id="drop"><input type="file" id="file" accept=".step,.stp,.STEP,.STP" aria-label="Open a STEP file">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          <b>Open a STEP file</b><span class="hint">or drop it here: one sheet metal body, AP203, AP214 or AP242</span></label>
+        <label for="sample"><span>Or try a sample part</span><select id="sample"></select></label>
+        <label for="body" id="bodyRow" hidden><span>Body in this file</span><select id="body"></select></label>
+        <label for="mat"><span>Material</span><select id="mat"></select><span class="hint" id="matHint"></span></label>
+        <label for="vol"><span>Annual volume</span><div class="field"><input id="vol" type="number" min="1" step="any" inputmode="numeric" value="20000"><span class="unit">parts</span></div><span class="hint" id="volHint"></span></label>
+        <p class="detected" id="detected"></p>
+        <details id="more"><summary>Cost and bending settings</summary>
+          <div class="grid" style="gap:16px">
+            <label for="years"><span>Production years (tooling payback)</span><div class="field"><input id="years" type="number" min="1" step="1" value="5"><span class="unit">years</span></div><span class="hint"></span></label>
+            <label for="kf"><span>K-factor override</span><input id="kf" type="number" min="0.1" max="0.5" step="0.01" placeholder="Auto (DIN 6935)"><span class="hint"></span></label>
+            <label for="rLaser"><span>Laser cutting rate</span><div class="field"><input id="rLaser" type="number" min="1" step="any" value="110"><span class="unit">$/h</span></div><span class="hint"></span></label>
+            <label for="rBrake"><span>Press brake rate</span><div class="field"><input id="rBrake" type="number" min="1" step="any" value="75"><span class="unit">$/h</span></div><span class="hint"></span></label>
+            <label for="rPress"><span>Stamping press rate</span><div class="field"><input id="rPress" type="number" min="1" step="any" value="120"><span class="unit">$/h</span></div><span class="hint"></span></label>
+            <button class="btn soft" type="button" id="resetSettings">Reset settings</button>
+          </div>
+        </details>
+      </div>
+      <div class="readout">
+        <div class="viewer" id="viewer">
+          <div class="vkey" id="vkey" hidden><span><i style="background:var(--part-fill)"></i>Part</span><span><i style="background:var(--bend-fill);box-shadow:inset 0 0 0 1px var(--ink-3)"></i>Bends</span><span><i style="background:var(--accent)"></i>Selected finding</span></div>
+          <div class="vtools"><button class="btn soft" type="button" id="fitBtn">Fit view</button></div>
+          <div class="vstatus" id="vstatus"><span class="spin"></span><span id="vstatusText">Loading the sample part</span></div>
+        </div>
+        <div class="foldrow" id="foldRow"><span>As designed</span><input type="range" id="fold" min="0" max="100" value="0" step="1" aria-label="Unfold the part to its flat blank"><span>Flat</span></div>
+        <div class="verdict" aria-live="polite">
+          <div class="big num" id="score">–<small>/100</small></div>
+          <div><div class="vlabel" id="vlabel">Analysing</div><div class="vsub" id="vsub"></div></div>
+        </div>
+        <div class="minis" id="minis"></div>
+      </div>
+    </div>
+    <p class="small sample-note" id="sampleNote"></p>
+  </div>
+</section>
+
+<section class="band" id="checks">
+  <div class="wrap wide">
+    <div class="head left">
+      <h2 id="checksTitle">Design checks</h2>
+      <p class="lead" id="checksLead">Each finding names the rule behind it. Fix it in one click, then hand the change list to design.</p>
+      <div class="actions" style="justify-content:flex-start"><button class="btn" type="button" id="fixAll">Apply all fixes</button><button class="btn soft" type="button" id="undo">Undo</button><button class="btn soft" type="button" id="resetMods">Back to original</button></div>
+    </div>
+    <div class="split even">
+      <div><ol class="issues" id="issues"></ol></div>
+      <div class="sticky">
+        <figure class="card flatcard"><div id="flatMini" class="chart"></div><figcaption class="small" id="flatCap">Flat pattern. Select a finding to locate it.</figcaption></figure>
+        <div class="card" id="changes">
+          <h3>Effect of the changes</h3>
+          <div class="cmp" id="cmp"></div>
+          <ol class="modlist" id="modList"></ol>
+          <h3 style="margin-top:26px">Cheaper options to discuss</h3>
+          <ul class="alts" id="alts"><li><p>Looking for cheaper options</p></li></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band bg-soft" id="bends">
+  <div class="wrap wide">
+    <div class="head left"><h2 id="bendsTitle">Bends and flat blank</h2><p class="lead" id="bendsLead">Bend allowance from the DIN 6935 K-factor, springback from the material's flow curve, tooling from air-bending practice.</p></div>
+    <div class="stats" id="flatStats"></div>
+    <div class="card" style="margin-top:clamp(32px,4vw,48px)" id="bendCard"><div class="scroll" id="bendTable"></div><p class="small tbl-note" id="bendNote"></p></div>
+  </div>
+</section>
+
+<section class="band" id="cost">
+  <div class="wrap wide">
+    <div class="head left"><h2 id="procTitle">Process and cost</h2><p class="lead" id="procLead">Unit cost includes material, machine time, set-ups and tooling spread over the production years.</p></div>
+    <div class="stats" id="procStats"></div>
+    <div class="grid g2" style="margin-top:clamp(40px,5vw,64px);align-items:start">
+      <div class="ccard"><h3 id="barsTitle">Cost per part</h3><div class="bars" id="procBars"></div><p class="small" id="procNo"></p></div>
+      <div class="ccard"><h3>Cost per part against volume</h3><div class="chart" id="costChart"></div><p class="small" id="crossNote"></p></div>
+    </div>
+    <details style="margin-top:clamp(32px,4vw,48px)"><summary>All process options</summary><div class="scroll" id="procTable"></div></details>
+  </div>
+</section>
+
+<section class="band bg-soft" id="strip">
+  <div class="wrap wide">
+    <div class="head left"><h2 id="stripTitle">Strip layout</h2><p class="lead" id="stripLead">Nesting angle, pitch and bridges chosen for the best material use, with bends kept off the rolling direction where it matters.</p></div>
+    <div class="segrow"><div class="seg" role="group" aria-label="Layout"><button type="button" data-mode="prog" aria-pressed="true">Progressive die</button><button type="button" data-mode="blank" aria-pressed="false">Blanking die</button></div><span class="small" id="stripMeta"></span></div>
+    <div class="card stripbox"><div class="scroll"><div id="stripSvg" class="chart"></div></div></div>
+    <div class="stats" id="stripStats" style="margin-top:clamp(32px,4vw,48px)"></div>
+    <div class="grid g2" style="margin-top:clamp(40px,5vw,64px);align-items:start" id="stationBlock">
+      <div class="ccard"><h3>Station plan</h3><ol class="steps" id="stationSteps" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))"></ol></div>
+      <div class="ccard"><h3 id="forceTitle">Force per station</h3><div class="bars kn" id="forceBars"></div><p class="small" id="forceNote"></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band bg-deep bg-grid" id="physics">
+  <div class="wrap wide">
+    <div class="head"><h2>The physics behind the verdict</h2><p class="lead" id="physLead">How the material flows decides which radii crack, how far bends spring back and how deep a cup can be drawn.</p></div>
+    <div class="stats matstats" id="matStats"></div>
+    <div class="grid g2">
+      <div class="card ccard"><h3>Forming limit diagram</h3><p class="muted" id="fldText"></p><div class="chart" id="fldChart"></div><details><summary>Strain data</summary><div id="fldData"></div></details></div>
+      <div class="card ccard"><h3>Flow curve and strain rate</h3><p class="muted" id="flowText"></p><div class="chart" id="flowChart"></div><details><summary>Stress data</summary><div id="flowData"></div></details></div>
+      <div class="card ccard"><h3>Springback against bend radius</h3><p class="muted" id="springText"></p><div class="chart" id="springChart"></div><details><summary>Springback data</summary><div id="springData"></div></details></div>
+      <div class="card ccard"><h3>Yield locus and anisotropy</h3><p class="muted" id="yieldText"></p><div class="chart" id="yieldChart"></div><details><summary>Anisotropy data</summary><div id="yieldData"></div></details></div>
+    </div>
+    <div class="card ccard" id="drawCard" style="margin-top:clamp(20px,2vw,24px)" hidden><h3>Draw plan</h3><p class="muted" id="drawText"></p><ol class="steps" id="drawSteps"></ol></div>
+  </div>
+</section>
+
+<section class="band" id="handoff">
+  <div class="wrap wide">
+    <div class="head left"><h2>Hand the result to tooling</h2><p class="lead">One report instead of three meetings: findings, requested changes, process, strip and the numbers behind them.</p></div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card ccard"><h3>Files</h3><p class="muted">The report opens in any browser. The flat pattern is in millimetres with cut and bend layers.</p>
+        <div class="dl" id="dlButtons"><button class="btn" type="button" data-dl="report">Download report</button><button class="btn soft" type="button" data-dl="csv">Change list (CSV)</button><button class="btn soft" type="button" data-dl="svg">Flat pattern (SVG)</button><button class="btn soft" type="button" data-dl="json">Analysis (JSON)</button></div>
+        <div class="dl"><button class="btn line" type="button" id="copyDxf">Copy flat pattern as DXF</button><button class="btn line" type="button" id="copySum">Copy summary</button></div>
+        <p class="msg" id="dlMsg"></p></div>
+      <div class="card ccard" id="askCard"><h3>Ask Claude about this part</h3><p class="muted" id="askText">Claude answers with this analysis in hand. Nothing is sent until you ask.</p>
+        <div class="ask" id="askForm" hidden>
+          <div class="chips" id="askChips"><button type="button">Write the change request for design</button><button type="button">What tolerances can the recommended process hold?</button><button type="button">Which finding costs the most, and why?</button></div>
+          <label for="askQ"><span>Your question</span><textarea id="askQ" rows="3" placeholder="For example: can we keep the 1 mm radius if we switch to DC04?"></textarea></label>
+          <div class="dl"><button class="btn" type="button" id="askBtn">Ask Claude</button><button class="btn soft" type="button" id="askStop" hidden>Stop</button></div>
+          <div class="answer" id="answer" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band bg-soft" id="method">
+  <div class="wrap text">
+    <div class="head left"><h2>Method and sources</h2><p class="lead">An early-stage estimate built from public design guidelines and textbook forming models. Confirm with your toolmaker.</p></div>
+    <div class="method-grid" id="methodBody"></div>
+  </div>
+</section>
+</main>
+<footer class="foot"><p>Sheet metal check. Geometry is read in your browser; the STEP file is not uploaded.</p><p>Material data are typical values. <a href="#method">Method and sources</a> · <a href="https://github.com/ajus00/sheet-metal-feasibility-checker" target="_blank" rel="noopener">Source, Python package and notebooks</a></p></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="lib/polygon-clipping.umd.min.js"></script>
+<script src="lib/earcut.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

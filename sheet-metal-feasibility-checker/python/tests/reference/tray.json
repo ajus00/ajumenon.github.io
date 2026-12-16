@@ -1,0 +1,609 @@
+{
+ "sample": "tray",
+ "settings": {
+  "matId": "dc01",
+  "volume": 20000
+ },
+ "analysis": {
+  "isSheet": true,
+  "t": 1.2,
+  "formedFraction": 0,
+  "faces": 44,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 160,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   },
+   {
+    "id": 1,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 88,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   },
+   {
+    "id": 2,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 160,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   },
+   {
+    "id": 3,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 88,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   }
+  ],
+  "drawnWalls": 0,
+  "flatOuter": 1,
+  "flatInner": 10
+ },
+ "passes": [
+  {
+   "mods": [],
+   "ok": true,
+   "verdict": {
+    "score": 55,
+    "label": "Not manufacturable as designed",
+    "c": 1,
+    "M": 2,
+    "m": 0
+   },
+   "issues": [
+    {
+     "code": "hole-crosses-bend",
+     "sev": "critical",
+     "title": "Cut-out 5.0 × 5.0 crosses bend 3",
+     "fixes": [
+      "Move 4.9 mm clear of the bend",
+      "Pierce after forming"
+     ],
+     "mod": {
+      "type": "moveHole",
+      "hole": "h5",
+      "dx": 0,
+      "dy": 4.883342218274938
+     }
+    },
+    {
+     "code": "relief-missing",
+     "sev": "major",
+     "title": "Bend 2: no bend relief at start",
+     "fixes": [
+      "Add 1.2 × 0.9 mm relief"
+     ],
+     "mod": {
+      "type": "relief",
+      "bend": 1,
+      "end": 0,
+      "w": 1.2,
+      "d": 0.9
+     }
+    },
+    {
+     "code": "relief-missing",
+     "sev": "major",
+     "title": "Bend 2: no bend relief at end",
+     "fixes": [
+      "Add 1.2 × 0.9 mm relief"
+     ],
+     "mod": {
+      "type": "relief",
+      "bend": 1,
+      "end": 1,
+      "w": 1.2,
+      "d": 0.9
+     }
+    }
+   ],
+   "t": 1.2,
+   "mat": "dc01",
+   "meas": {
+    "area": 28133.46253184035,
+    "cut": 914.9355113691901,
+    "w": 210.19513231920774,
+    "h": 150.1951323192078,
+    "holes": 10,
+    "pairs": 0
+   },
+   "strips": {
+    "blank": {
+     "kind": "single",
+     "deg": 90,
+     "p": 151.63513231920777,
+     "W": 213.07513231920777,
+     "util": 0.8802438290626913
+    },
+    "blankSingle": {
+     "kind": "single",
+     "deg": 90,
+     "p": 151.63513231920777,
+     "W": 213.07513231920777,
+     "util": 0.8802438290626913
+    },
+    "blankDouble": {
+     "kind": "double",
+     "deg": 90,
+     "p": 151.63513231920777,
+     "W": 424.7102646384155,
+     "util": 0.8832283369010631
+    },
+    "prog": {
+     "kind": "single",
+     "deg": 90,
+     "p": 151.99513231920778,
+     "W": 222.59513231920778,
+     "util": 0.8406016685657924
+    }
+   },
+   "S": {
+    "L": 210.19513231920774,
+    "W": 150.1951323192078,
+    "area": 28133.46253184035,
+    "cut": 914.9355113691901,
+    "nHoles": 10,
+    "sizes": [
+     8,
+     3.4
+    ],
+    "flat": false,
+    "rollable": false,
+    "formed": false,
+    "groups": 2
+   },
+   "stations": [
+    {
+     "op": "pierce",
+     "name": "Pilots and pierce",
+     "F": 68.97444587190552,
+     "note": "203 mm cut"
+    },
+    {
+     "op": "trim",
+     "name": "Notch and trim outline",
+     "F": 148.97750332279853,
+     "note": "438 mm cut"
+    },
+    {
+     "op": "idle",
+     "name": "Idle",
+     "F": 0,
+     "note": ""
+    },
+    {
+     "op": "form",
+     "name": "Form up bends 1, 3",
+     "F": 10.872575999999999,
+     "note": "wipe form + pad"
+    },
+    {
+     "op": "form",
+     "name": "Form up bends 2, 4",
+     "F": 5.9799168,
+     "note": "wipe form + pad"
+    },
+    {
+     "op": "cut",
+     "name": "Cut-off and eject",
+     "F": 21.201523200000004,
+     "note": "carrier tabs"
+    }
+   ],
+   "frc": {
+    "totalKN": 294.40685997390966,
+    "tonnes": 30.010892963701288,
+    "press": 40,
+    "brake": [
+     {
+      "bend": 0,
+      "V": 8,
+      "F": 12.64032
+     },
+     {
+      "bend": 1,
+      "V": 8,
+      "F": 6.952176000000001
+     },
+     {
+      "bend": 2,
+      "V": 8,
+      "F": 12.64032
+     },
+     {
+      "bend": 3,
+      "V": 8,
+      "F": 6.952176000000001
+     }
+    ]
+   },
+   "opts": [
+    {
+     "id": "laser",
+     "name": "Laser cut + press brake",
+     "ok": true,
+     "why": [],
+     "tool": 0,
+     "mat": 0.28197831894113196,
+     "cycle": 1.6771670251443833,
+     "setup": 64.75,
+     "util": 0.88,
+     "note": "No hard tooling; best for prototypes and low volumes.",
+     "unit": 1.9979953440855154
+    },
+    {
+     "id": "turret",
+     "name": "Turret punch + press brake",
+     "ok": true,
+     "why": [],
+     "tool": 400,
+     "mat": 0.2897649072771352,
+     "cycle": 1.8222521572096246,
+     "setup": 76.63000000000001,
+     "util": 0.8536,
+     "note": "37 hits per part; louvers and extrusions possible with forming tools.",
+     "unit": 2.1619950644867596
+    },
+    {
+     "id": "compound",
+     "name": "Compound blanking die + press brake",
+     "ok": true,
+     "why": [],
+     "tool": 11918.810175317509,
+     "mat": 0.28190857922513285,
+     "cycle": 1.0938618305042462,
+     "setup": 98.55000000000001,
+     "util": 0.8802438290626913,
+     "note": "Blank and pierce in one stroke: flat, accurate, burr on one side.",
+     "unit": 1.554088511482554
+    },
+    {
+     "id": "line",
+     "name": "Blanking die + form dies (line)",
+     "ok": true,
+     "why": [],
+     "tool": 26214.42325786859,
+     "mat": 0.28190857922513285,
+     "cycle": 0.49600000000000005,
+     "setup": 111.60000000000001,
+     "util": 0.8802438290626913,
+     "note": "3 single-station dies, parts moved by hand or robot.",
+     "unit": 1.107012811803819
+    },
+    {
+     "id": "prog",
+     "name": "Progressive die",
+     "ok": true,
+     "why": [],
+     "tool": 54380.69756322476,
+     "mat": 0.29377840775415237,
+     "cycle": 0.056109758977557725,
+     "setup": 180,
+     "util": 0.8406016685657924,
+     "note": "6 stations at about 36 strokes/min on a 40 t press.",
+     "unit": 1.0016951423639577
+    },
+    {
+     "id": "transfer",
+     "name": "Transfer die",
+     "ok": true,
+     "why": [],
+     "tool": 136956.1308255108,
+     "mat": 0.28190857922513285,
+     "cycle": 0.2601951323192077,
+     "setup": 450,
+     "util": 0.8802438290626913,
+     "note": "5 operations; suits large or deep-drawn parts the strip cannot carry.",
+     "unit": 2.1816650197994485
+    }
+   ],
+   "rec": {
+    "best": "prog",
+    "unit": 1.0016951423639577,
+    "ranked": [
+     "prog",
+     "line",
+     "compound",
+     "laser",
+     "turret",
+     "transfer"
+    ],
+    "cross": [
+     {
+      "V": 5012,
+      "from": "laser",
+      "to": "compound"
+     },
+     {
+      "V": 6310,
+      "from": "compound",
+      "to": "line"
+     },
+     {
+      "V": 15849,
+      "from": "line",
+      "to": "prog"
+     }
+    ]
+   },
+   "netMass": 0.2650172170499361,
+   "draw": null
+  },
+  {
+   "mods": [
+    {
+     "type": "moveHole",
+     "hole": "h5",
+     "dx": 0,
+     "dy": 4.883342218274938
+    },
+    {
+     "type": "relief",
+     "bend": 1,
+     "end": 0,
+     "w": 1.2,
+     "d": 0.9
+    },
+    {
+     "type": "relief",
+     "bend": 1,
+     "end": 1,
+     "w": 1.2,
+     "d": 0.9
+    }
+   ],
+   "ok": true,
+   "verdict": {
+    "score": 100,
+    "label": "Manufacturable",
+    "c": 0,
+    "M": 0,
+    "m": 0
+   },
+   "issues": [],
+   "t": 1.2,
+   "mat": "dc01",
+   "meas": {
+    "area": 28131.234380517166,
+    "cut": 918.5755113691887,
+    "w": 210.19513231920774,
+    "h": 150.1951323192078,
+    "holes": 10,
+    "pairs": 0
+   },
+   "strips": {
+    "blank": {
+     "kind": "single",
+     "deg": 90,
+     "p": 151.63513231920777,
+     "W": 213.07513231920774,
+     "util": 0.8801748667081555
+    },
+    "blankSingle": {
+     "kind": "single",
+     "deg": 90,
+     "p": 151.63513231920777,
+     "W": 213.07513231920774,
+     "util": 0.8801748667081555
+    },
+    "blankDouble": {
+     "kind": "double",
+     "deg": 90,
+     "p": 151.63513231920777,
+     "W": 424.7102646384155,
+     "util": 0.8831591407264414
+    },
+    "prog": {
+     "kind": "single",
+     "deg": 90,
+     "p": 151.99513231920778,
+     "W": 222.59513231920775,
+     "util": 0.8405358119606372
+    }
+   },
+   "S": {
+    "L": 210.19513231920774,
+    "W": 150.1951323192078,
+    "area": 28131.234380517166,
+    "cut": 918.5755113691887,
+    "nHoles": 10,
+    "sizes": [
+     8,
+     3.4
+    ],
+    "flat": false,
+    "rollable": false,
+    "formed": false,
+    "groups": 2
+   },
+   "stations": [
+    {
+     "op": "pierce",
+     "name": "Pilots and pierce",
+     "F": 68.9744458719055,
+     "note": "203 mm cut"
+    },
+    {
+     "op": "trim",
+     "name": "Notch and trim outline",
+     "F": 149.71955663479824,
+     "note": "441 mm cut"
+    },
+    {
+     "op": "idle",
+     "name": "Idle",
+     "F": 0,
+     "note": ""
+    },
+    {
+     "op": "form",
+     "name": "Form up bends 1, 3",
+     "F": 10.872575999999999,
+     "note": "wipe form + pad"
+    },
+    {
+     "op": "form",
+     "name": "Form up bends 2, 4",
+     "F": 5.9799168,
+     "note": "wipe form + pad"
+    },
+    {
+     "op": "cut",
+     "name": "Cut-off and eject",
+     "F": 21.201523200000004,
+     "note": "carrier tabs"
+    }
+   ],
+   "frc": {
+    "totalKN": 295.2602212827093,
+    "tonnes": 30.097881884068226,
+    "press": 40,
+    "brake": [
+     {
+      "bend": 0,
+      "V": 8,
+      "F": 12.64032
+     },
+     {
+      "bend": 1,
+      "V": 8,
+      "F": 6.952176000000001
+     },
+     {
+      "bend": 2,
+      "V": 8,
+      "F": 12.64032
+     },
+     {
+      "bend": 3,
+      "V": 8,
+      "F": 6.952176000000001
+     }
+    ]
+   },
+   "opts": [
+    {
+     "id": "laser",
+     "name": "Laser cut + press brake",
+     "ok": true,
+     "why": [],
+     "tool": 0,
+     "mat": 0.28195598644779785,
+     "cycle": 1.678326402324253,
+     "setup": 64.75,
+     "util": 0.88,
+     "note": "No hard tooling; best for prototypes and low volumes.",
+     "unit": 1.999132388772051
+    },
+    {
+     "id": "turret",
+     "name": "Turret punch + press brake",
+     "ok": true,
+     "why": [],
+     "tool": 400,
+     "mat": 0.28974195809123854,
+     "cycle": 1.8227981572096243,
+     "setup": 76.63000000000001,
+     "util": 0.8536,
+     "note": "37 hits per part; louvers and extrusions possible with forming tools.",
+     "unit": 2.1625181153008626
+    },
+    {
+     "id": "compound",
+     "name": "Compound blanking die + press brake",
+     "ok": true,
+     "why": [],
+     "tool": 11918.810175317509,
+     "mat": 0.28190597131012085,
+     "cycle": 1.0938618305042462,
+     "setup": 98.55000000000001,
+     "util": 0.8801748667081555,
+     "note": "Blank and pierce in one stroke: flat, accurate, burr on one side.",
+     "unit": 1.554085903567542
+    },
+    {
+     "id": "line",
+     "name": "Blanking die + form dies (line)",
+     "ok": true,
+     "why": [],
+     "tool": 26214.42325786859,
+     "mat": 0.28190597131012085,
+     "cycle": 0.49600000000000005,
+     "setup": 111.60000000000001,
+     "util": 0.8801748667081555,
+     "note": "3 single-station dies, parts moved by hand or robot.",
+     "unit": 1.1070102038888068
+    },
+    {
+     "id": "prog",
+     "name": "Progressive die",
+     "ok": true,
+     "why": [],
+     "tool": 54380.69756322476,
+     "mat": 0.293775789692924,
+     "cycle": 0.056109758977557725,
+     "setup": 180,
+     "util": 0.8405358119606372,
+     "note": "6 stations at about 36 strokes/min on a 40 t press.",
+     "unit": 1.0016925243027295
+    },
+    {
+     "id": "transfer",
+     "name": "Transfer die",
+     "ok": true,
+     "why": [],
+     "tool": 136956.1308255108,
+     "mat": 0.28190597131012085,
+     "cycle": 0.2601951323192077,
+     "setup": 450,
+     "util": 0.8801748667081555,
+     "note": "5 operations; suits large or deep-drawn parts the strip cannot carry.",
+     "unit": 2.1816624118844365
+    }
+   ],
+   "rec": {
+    "best": "prog",
+    "unit": 1.0016925243027295,
+    "ranked": [
+     "prog",
+     "line",
+     "compound",
+     "laser",
+     "turret",
+     "transfer"
+    ],
+    "cross": [
+     {
+      "V": 5012,
+      "from": "laser",
+      "to": "compound"
+     },
+     {
+      "V": 6310,
+      "from": "compound",
+      "to": "line"
+     },
+     {
+      "V": 15849,
+      "from": "line",
+      "to": "prog"
+     }
+    ]
+   },
+   "netMass": 0.2649962278644717,
+   "draw": null
+  }
+ ]
+}

@@ -294,9 +294,9 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
 <div class="tools" id="tools">
   <div class="tools-in row1">
     <div class="tabs" role="tablist" aria-label="Project groups">
-      <button class="tab" role="tab" id="tab-all" data-tab="all" aria-selected="true" aria-controls="results">All <span class="n" data-count="all">14</span></button>
+      <button class="tab" role="tab" id="tab-all" data-tab="all" aria-selected="true" aria-controls="results">All <span class="n" data-count="all">16</span></button>
       <button class="tab" role="tab" id="tab-research" data-tab="research" aria-selected="false" aria-controls="results" tabindex="-1">Research <span class="n" data-count="research">3</span></button>
-      <button class="tab" role="tab" id="tab-personal" data-tab="personal" aria-selected="false" aria-controls="results" tabindex="-1">Personal <span class="n" data-count="personal">11</span></button>
+      <button class="tab" role="tab" id="tab-personal" data-tab="personal" aria-selected="false" aria-controls="results" tabindex="-1">Personal <span class="n" data-count="personal">13</span></button>
     </div>
     <label class="search" id="searchbox">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -661,6 +661,28 @@ footer{background:var(--c-bg);color:color-mix(in srgb,var(--c-fg) 50%,transparen
           <div class="cacts">
             <a class="chip primary" href="../allergy-scanner/">Open the app <span aria-hidden="true">→</span></a>
             <a class="chip" href="https://github.com/ajus00/ajumenon.github.io/tree/main/allergy-scanner" target="_blank" rel="noopener"><svg><use href="#i-gh"/></svg>Source</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="sheet-metal-feasibility-checker" data-group="personal" data-topics="sheet-metal cad"
+        data-keywords="design for manufacturing dfm manufacturability feasibility check design review design guidelines rules r&amp;d tooling department meeting step ap203 ap214 ap242 sheet metal stamping press brake bending air bending bend radius minimum flange k-factor bend allowance unfold flat pattern blank hole edge distance bend relief notch tab deep drawing drawn cup limiting drawing ratio ldr blank holder laser cutting turret punching compound die progressive die transfer die fine blanking roll forming hydroforming strip layout nesting material utilisation pitch carrier stations press force tonnage cost per part annual volume tooling cost forming limit curve flc keeler springback swift hardening flow curve hill48 anisotropy r-value material flow rheology python package jupyter notebook command line open source browser">
+        <a class="shot" href="../sheet-metal-feasibility-checker/" tabindex="-1" aria-hidden="true">
+          <div class="win">
+            <div class="win-bar"><i></i><i></i><i></i><span>ajumenon.com/sheet-metal-feasibility-checker</span></div>
+            <img src="../assets/sheet-metal-feasibility-checker.jpg" alt="" width="1200" height="750" loading="lazy">
+          </div>
+        </a>
+        <div class="cbody">
+          <div class="kicker mono">Web app · Python package · Jupyter notebooks · DFM</div>
+          <h3><a href="../sheet-metal-feasibility-checker/">Sheet Metal Feasibility Checker</a></h3>
+          <div class="desc"><p>Upload a STEP file of a sheet metal part and find out before the tooling meeting whether it can be made, and how. It reads the part in your browser, finds its thickness, bends, holes and flanges, unfolds the flat blank and runs 37 design checks from published guidelines, most with a one-click fix that updates the verdict at once. It costs ten routes, from laser cutting and press brake to progressive, transfer and fine-blanking dies, at your annual volume, lays out the strip with its stations and press force, and explains the forming physics: hardening, anisotropy, forming limits, springback and draw ratio. The same engine comes as a Python package with a command-line tool and seven Jupyter notebooks.</p></div>
+          <button class="more" type="button" hidden>More</button>
+          <div class="tags"><span class="tag">37 design checks</span><span class="tag">One-click fixes</span><span class="tag">Process &amp; cost by volume</span><span class="tag">Strip layout</span><span class="tag">Forming physics</span><span class="tag">Python &amp; notebooks</span></div>
+          <div class="cacts">
+            <a class="chip primary" href="../sheet-metal-feasibility-checker/app/">Open the app <span aria-hidden="true">→</span></a>
+            <a class="chip" href="../sheet-metal-feasibility-checker/#method">How it works</a>
+            <a class="chip" href="https://github.com/ajus00/sheet-metal-feasibility-checker" target="_blank" rel="noopener"><svg><use href="#i-gh"/></svg>Source</a>
           </div>
         </div>
       </article>

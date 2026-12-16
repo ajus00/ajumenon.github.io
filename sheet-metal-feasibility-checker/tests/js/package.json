@@ -1,0 +1,14 @@
+{
+  "name": "sheet-metal-feasibility-checker-tests",
+  "private": true,
+  "type": "module",
+  "description": "Runs the web app's engine under Node: reference results for the Python parity tests and the apply-all-fixes check.",
+  "scripts": {
+    "reference": "node export_reference.mjs",
+    "fixloop": "node fix_loop.mjs"
+  },
+  "dependencies": {
+    "earcut": "2.2.4",
+    "polygon-clipping": "0.15.7"
+  }
+}

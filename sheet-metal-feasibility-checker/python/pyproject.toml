@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sheetmetal-checker"
+version = "1.0.0"
+description = "Sheet metal design-for-manufacturing checker: STEP in, verdict, one-click fixes, process and cost by volume, strip layout and forming physics out."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Aju Sukumaran Menon" }]
+keywords = ["sheet metal", "DFM", "design for manufacturing", "STEP", "stamping", "press brake", "deep drawing", "strip layout", "forming limit diagram"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering",
+  "Intended Audience :: Manufacturing",
+]
+dependencies = ["numpy>=1.24", "shapely>=2.1"]
+
+[project.optional-dependencies]
+plots = ["matplotlib>=3.7"]
+notebooks = ["matplotlib>=3.7", "jupyter"]
+test = ["pytest>=7"]
+
+[project.scripts]
+sheetmetal-check = "sheetmetal_checker.__main__:main"
+
+[project.urls]
+Homepage = "https://ajumenon.com/sheet-metal-feasibility-checker/"
+Source = "https://github.com/ajus00/sheet-metal-feasibility-checker"
+
+[tool.setuptools]
+packages = ["sheetmetal_checker"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

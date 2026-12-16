@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Sheet Metal Feasibility Checker"
+abstract: "Design-for-manufacturing checker for sheet metal parts: reads a STEP file, recognises thickness, bends, holes and drawn shells, unfolds the part, applies design rules with one-click fixes, selects the cheapest process by annual volume, lays out blanking and progressive strips, plans die stations and press size, and explains the forming physics (forming limits, flow curve, anisotropy, springback, deep drawing). Available as a web app, a Python package, a command-line tool and Jupyter notebooks."
+authors:
+  - family-names: "Menon"
+    given-names: "Aju Sukumaran"
+    affiliation: "Jönköping University"
+    orcid: "https://orcid.org/0000-0002-5480-6048"
+version: "1.0.0"
+date-released: "2026-12-16"
+license: "MIT"
+repository-code: "https://github.com/ajus00/sheet-metal-feasibility-checker"
+url: "https://ajumenon.com/sheet-metal-feasibility-checker/"
+keywords:
+  - sheet metal
+  - design for manufacturing
+  - manufacturability
+  - STEP
+  - flat pattern
+  - stamping
+  - progressive die
+  - strip layout
+  - deep drawing
+  - forming limit diagram
+  - springback
+  - cost estimation
+references:
+  - type: article
+    title: "A Framework for Knowledge Reuse in Sheet Metal Forming Tooling Design: From Tacit Expertise to Data-Driven Decision"
+    authors:
+      - family-names: "Menon"
+        given-names: "Aju Sukumaran"
+      - family-names: "Stolt"
+        given-names: "R."
+      - family-names: "Elgh"
+        given-names: "F."
+      - family-names: "Jonsson"
+        given-names: "K.-J."
+    journal: "Metals"
+    volume: 16
+    issue: 9
+    start: 1043
+    year: 2026
+    doi: "10.3390/met16091043"

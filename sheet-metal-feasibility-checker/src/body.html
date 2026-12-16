@@ -1,0 +1,151 @@
+<header class="nav">
+  <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h10l4-4V5"/><path d="M3 17v2h11l5-5V5h-2"/><path d="M8 11h.01"/></svg>Sheet metal check</a>
+  <nav class="links" aria-label="Sections"><a href="#checks">Checks</a><a href="#bends">Bends</a><a href="#cost">Process</a><a href="#strip">Strip</a><a href="#physics">Physics</a><a href="#handoff">Hand-off</a></nav>
+  <span class="claude-ui"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></span>
+  <button class="btn" type="button" id="navOpen">Open STEP</button>
+</header>
+<main>
+<section class="band hero bg-studio" id="top">
+  <div class="wrap wide">
+    <div class="head">
+      <p class="eyebrow">Sheet metal feasibility</p>
+      <h1>Can tooling make this part?</h1>
+      <p class="lead">Open a STEP file. Get the verdict, one-click design fixes, the cheapest process and a strip layout before the first meeting.</p>
+    </div>
+    <div class="tool" id="tool">
+      <div class="controls">
+        <label class="drop" id="drop"><input type="file" id="file" accept=".step,.stp,.STEP,.STP" aria-label="Open a STEP file">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          <b>Open a STEP file</b><span class="hint">or drop it here: one sheet metal body, AP203, AP214 or AP242</span></label>
+        <label for="sample"><span>Or try a sample part</span><select id="sample"></select></label>
+        <label for="body" id="bodyRow" hidden><span>Body in this file</span><select id="body"></select></label>
+        <label for="mat"><span>Material</span><select id="mat"></select><span class="hint" id="matHint"></span></label>
+        <label for="vol"><span>Annual volume</span><div class="field"><input id="vol" type="number" min="1" step="any" inputmode="numeric" value="20000"><span class="unit">parts</span></div><span class="hint" id="volHint"></span></label>
+        <p class="detected" id="detected"></p>
+        <details id="more"><summary>Cost and bending settings</summary>
+          <div class="grid" style="gap:16px">
+            <label for="years"><span>Production years (tooling payback)</span><div class="field"><input id="years" type="number" min="1" step="1" value="5"><span class="unit">years</span></div><span class="hint"></span></label>
+            <label for="kf"><span>K-factor override</span><input id="kf" type="number" min="0.1" max="0.5" step="0.01" placeholder="Auto (DIN 6935)"><span class="hint"></span></label>
+            <label for="rLaser"><span>Laser cutting rate</span><div class="field"><input id="rLaser" type="number" min="1" step="any" value="110"><span class="unit">$/h</span></div><span class="hint"></span></label>
+            <label for="rBrake"><span>Press brake rate</span><div class="field"><input id="rBrake" type="number" min="1" step="any" value="75"><span class="unit">$/h</span></div><span class="hint"></span></label>
+            <label for="rPress"><span>Stamping press rate</span><div class="field"><input id="rPress" type="number" min="1" step="any" value="120"><span class="unit">$/h</span></div><span class="hint"></span></label>
+            <button class="btn soft" type="button" id="resetSettings">Reset settings</button>
+          </div>
+        </details>
+      </div>
+      <div class="readout">
+        <div class="viewer" id="viewer">
+          <div class="vkey" id="vkey" hidden><span><i style="background:var(--part-fill)"></i>Part</span><span><i style="background:var(--bend-fill);box-shadow:inset 0 0 0 1px var(--ink-3)"></i>Bends</span><span><i style="background:var(--accent)"></i>Selected finding</span></div>
+          <div class="vtools"><button class="btn soft" type="button" id="fitBtn">Fit view</button></div>
+          <div class="vstatus" id="vstatus"><span class="spin"></span><span id="vstatusText">Loading the sample part</span></div>
+        </div>
+        <div class="foldrow" id="foldRow"><span>As designed</span><input type="range" id="fold" min="0" max="100" value="0" step="1" aria-label="Unfold the part to its flat blank"><span>Flat</span></div>
+        <div class="verdict" aria-live="polite">
+          <div class="big num" id="score">–<small>/100</small></div>
+          <div><div class="vlabel" id="vlabel">Analysing</div><div class="vsub" id="vsub"></div></div>
+        </div>
+        <div class="minis" id="minis"></div>
+      </div>
+    </div>
+    <p class="small sample-note" id="sampleNote"></p>
+  </div>
+</section>
+
+<section class="band" id="checks">
+  <div class="wrap wide">
+    <div class="head left">
+      <h2 id="checksTitle">Design checks</h2>
+      <p class="lead" id="checksLead">Each finding names the rule behind it. Fix it in one click, then hand the change list to design.</p>
+      <div class="actions" style="justify-content:flex-start"><button class="btn" type="button" id="fixAll">Apply all fixes</button><button class="btn soft" type="button" id="undo">Undo</button><button class="btn soft" type="button" id="resetMods">Back to original</button></div>
+    </div>
+    <div class="split even">
+      <div><ol class="issues" id="issues"></ol></div>
+      <div class="sticky">
+        <figure class="card flatcard"><div id="flatMini" class="chart"></div><figcaption class="small" id="flatCap">Flat pattern. Select a finding to locate it.</figcaption></figure>
+        <div class="card" id="changes">
+          <h3>Effect of the changes</h3>
+          <div class="cmp" id="cmp"></div>
+          <ol class="modlist" id="modList"></ol>
+          <h3 style="margin-top:26px">Cheaper options to discuss</h3>
+          <ul class="alts" id="alts"><li><p>Looking for cheaper options</p></li></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band bg-soft" id="bends">
+  <div class="wrap wide">
+    <div class="head left"><h2 id="bendsTitle">Bends and flat blank</h2><p class="lead" id="bendsLead">Bend allowance from the DIN 6935 K-factor, springback from the material's flow curve, tooling from air-bending practice.</p></div>
+    <div class="stats" id="flatStats"></div>
+    <div class="card" style="margin-top:clamp(32px,4vw,48px)" id="bendCard"><div class="scroll" id="bendTable"></div><p class="small tbl-note" id="bendNote"></p></div>
+  </div>
+</section>
+
+<section class="band" id="cost">
+  <div class="wrap wide">
+    <div class="head left"><h2 id="procTitle">Process and cost</h2><p class="lead" id="procLead">Unit cost includes material, machine time, set-ups and tooling spread over the production years.</p></div>
+    <div class="stats" id="procStats"></div>
+    <div class="grid g2" style="margin-top:clamp(40px,5vw,64px);align-items:start">
+      <div class="ccard"><h3 id="barsTitle">Cost per part</h3><div class="bars" id="procBars"></div><p class="small" id="procNo"></p></div>
+      <div class="ccard"><h3>Cost per part against volume</h3><div class="chart" id="costChart"></div><p class="small" id="crossNote"></p></div>
+    </div>
+    <details style="margin-top:clamp(32px,4vw,48px)"><summary>All process options</summary><div class="scroll" id="procTable"></div></details>
+  </div>
+</section>
+
+<section class="band bg-soft" id="strip">
+  <div class="wrap wide">
+    <div class="head left"><h2 id="stripTitle">Strip layout</h2><p class="lead" id="stripLead">Nesting angle, pitch and bridges chosen for the best material use, with bends kept off the rolling direction where it matters.</p></div>
+    <div class="segrow"><div class="seg" role="group" aria-label="Layout"><button type="button" data-mode="prog" aria-pressed="true">Progressive die</button><button type="button" data-mode="blank" aria-pressed="false">Blanking die</button></div><span class="small" id="stripMeta"></span></div>
+    <div class="card stripbox"><div class="scroll"><div id="stripSvg" class="chart"></div></div></div>
+    <div class="stats" id="stripStats" style="margin-top:clamp(32px,4vw,48px)"></div>
+    <div class="grid g2" style="margin-top:clamp(40px,5vw,64px);align-items:start" id="stationBlock">
+      <div class="ccard"><h3>Station plan</h3><ol class="steps" id="stationSteps" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))"></ol></div>
+      <div class="ccard"><h3 id="forceTitle">Force per station</h3><div class="bars kn" id="forceBars"></div><p class="small" id="forceNote"></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band bg-deep bg-grid" id="physics">
+  <div class="wrap wide">
+    <div class="head"><h2>The physics behind the verdict</h2><p class="lead" id="physLead">How the material flows decides which radii crack, how far bends spring back and how deep a cup can be drawn.</p></div>
+    <div class="stats matstats" id="matStats"></div>
+    <div class="grid g2">
+      <div class="card ccard"><h3>Forming limit diagram</h3><p class="muted" id="fldText"></p><div class="chart" id="fldChart"></div><details><summary>Strain data</summary><div id="fldData"></div></details></div>
+      <div class="card ccard"><h3>Flow curve and strain rate</h3><p class="muted" id="flowText"></p><div class="chart" id="flowChart"></div><details><summary>Stress data</summary><div id="flowData"></div></details></div>
+      <div class="card ccard"><h3>Springback against bend radius</h3><p class="muted" id="springText"></p><div class="chart" id="springChart"></div><details><summary>Springback data</summary><div id="springData"></div></details></div>
+      <div class="card ccard"><h3>Yield locus and anisotropy</h3><p class="muted" id="yieldText"></p><div class="chart" id="yieldChart"></div><details><summary>Anisotropy data</summary><div id="yieldData"></div></details></div>
+    </div>
+    <div class="card ccard" id="drawCard" style="margin-top:clamp(20px,2vw,24px)" hidden><h3>Draw plan</h3><p class="muted" id="drawText"></p><ol class="steps" id="drawSteps"></ol></div>
+  </div>
+</section>
+
+<section class="band" id="handoff">
+  <div class="wrap wide">
+    <div class="head left"><h2>Hand the result to tooling</h2><p class="lead">One report instead of three meetings: findings, requested changes, process, strip and the numbers behind them.</p></div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card ccard"><h3>Files</h3><p class="muted">The report opens in any browser. The flat pattern is in millimetres with cut and bend layers.</p>
+        <div class="dl" id="dlButtons"><button class="btn" type="button" data-dl="report">Download report</button><button class="btn soft" type="button" data-dl="csv">Change list (CSV)</button><button class="btn soft" type="button" data-dl="svg">Flat pattern (SVG)</button><button class="btn soft" type="button" data-dl="json">Analysis (JSON)</button></div>
+        <div class="dl"><button class="btn line" type="button" id="copyDxf">Copy flat pattern as DXF</button><button class="btn line" type="button" id="copySum">Copy summary</button></div>
+        <p class="msg" id="dlMsg"></p></div>
+      <div class="card ccard" id="askCard"><h3>Ask Claude about this part</h3><p class="muted" id="askText">Claude answers with this analysis in hand. Nothing is sent until you ask.</p>
+        <div class="ask" id="askForm" hidden>
+          <div class="chips" id="askChips"><button type="button">Write the change request for design</button><button type="button">What tolerances can the recommended process hold?</button><button type="button">Which finding costs the most, and why?</button></div>
+          <label for="askQ"><span>Your question</span><textarea id="askQ" rows="3" placeholder="For example: can we keep the 1 mm radius if we switch to DC04?"></textarea></label>
+          <div class="dl"><button class="btn" type="button" id="askBtn">Ask Claude</button><button class="btn soft" type="button" id="askStop" hidden>Stop</button></div>
+          <div class="answer" id="answer" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band bg-soft" id="method">
+  <div class="wrap text">
+    <div class="head left"><h2>Method and sources</h2><p class="lead">An early-stage estimate built from public design guidelines and textbook forming models. Confirm with your toolmaker.</p></div>
+    <div class="method-grid" id="methodBody"></div>
+  </div>
+</section>
+</main>
+<footer class="foot"><p>Sheet metal check. Geometry is read in your browser; the STEP file is not uploaded.</p><p>Material data are typical values. <a href="#method">Method and sources</a> · <a href="https://github.com/ajus00/sheet-metal-feasibility-checker" target="_blank" rel="noopener">Source, Python package and notebooks</a></p></footer>
