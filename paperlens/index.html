@@ -148,7 +148,7 @@ pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);
 <header class="nav">
   <a class="brand" href="#top"><img src="assets/favicon.svg" width="26" height="26" alt=""><span class="full">PaperLens</span><span class="short">PaperLens</span></a>
   <nav class="links" aria-label="Sections"><a href="#modes">What it does</a><a href="#offline">Offline</a><a href="#run">Run it</a><a href="#finetune">Fine-tuning</a><a href="#method">How it works</a></nav>
-  <a class="btn" href="https://github.com/ajus00/paperlens">Get the code</a>
+  <a class="btn" href="https://github.com/ajus00/paperlens/releases/latest">Download</a>
 </header>
 <main>
 
@@ -156,7 +156,7 @@ pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);
   <p class="eyebrow">Research paper analysis, offline</p>
   <h1>Ask your papers. Get the page number.</h1>
   <p class="lead">Index a folder of PDFs once. Then question the whole corpus with citations, get a structured breakdown and a demanding peer review of any paper, quiz yourself and compare papers — on a local model, with the network cable out.</p>
-  <div class="actions"><a class="btn" href="https://github.com/ajus00/paperlens">Get the code</a><a class="more" href="#modes">See what it does</a></div>
+  <div class="actions"><a class="btn" href="https://github.com/ajus00/paperlens/releases/latest">Download for Windows, Mac or Linux</a><a class="more" href="https://github.com/ajus00/paperlens">Get the code</a><a class="more" href="#modes">See what it does</a></div>
   <figure class="pic"><img class="shot" src="assets/app-review.jpg" width="1600" height="1062" alt="PaperLens reviewing a paper: verdict major revision, rigor 2 of 5, central claims rated by evidence strength, methodological gaps with fixes"></figure>
 </div></section>
 
@@ -197,25 +197,27 @@ pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);
 </div></section>
 
 <section class="band" id="run"><div class="wrap">
-  <div class="head"><h2>Run it</h2><p class="lead">A Python package with a command line and a browser UI served from your own machine.</p></div>
+  <div class="head"><h2>Run it</h2><p class="lead">Download the app, or install the Python package. Either way it runs on your own machine.</p></div>
   <div class="grid g3">
     <article class="card run">
-      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></div>
-      <h3>Install once, online</h3>
-      <pre>git clone https://github.com/ajus00/paperlens
-cd paperlens
-pip install -e .
-bash scripts/setup_offline.sh</pre>
-      <p class="small" style="margin-top:12px">Needs <a href="https://ollama.com/download">Ollama</a>. Pulls a ~5 GB language model and a ~270 MB embedding model. After that, unplug.</p>
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v8M8.5 11.5L12 15l3.5-3.5"/></svg></div>
+      <h3>Download the app</h3>
+      <p>A single file for Windows, macOS (Apple silicon) or Linux. Double-click: it checks for Ollama, pulls the models on first run with a progress bar, then opens the UI in your browser.</p>
+      <div class="actions"><a class="btn" href="https://github.com/ajus00/paperlens/releases/latest">Latest release</a></div>
+      <p class="small" style="margin-top:12px"><a href="https://ollama.com/download">Ollama</a> is still required — it runs the model. The binaries are unsigned, so Windows SmartScreen says <em>More info → Run anyway</em> and macOS wants right-click → <em>Open</em>.</p>
     </article>
     <article class="card run">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg></div>
-      <h3>Command line</h3>
-      <pre>paperlens add ~/papers/
+      <h3>From source, with a CLI</h3>
+      <pre>git clone https://github.com/ajus00/paperlens
+cd paperlens && pip install -e .
+bash scripts/setup_offline.sh
+
+paperlens add ~/papers/
 paperlens ask "how is precision evaluated?"
 paperlens review 3
-paperlens quiz 3
 paperlens compare 3 7 --focus "reuse"</pre>
+      <p class="small" style="margin-top:12px">Python 3.10+. The setup script pulls a ~5 GB language model and a ~270 MB embedding model into Ollama. After that, unplug.</p>
     </article>
     <article class="card run">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/></svg></div>
@@ -283,7 +285,7 @@ https://github.com/ajus00/paperlens</pre>
 
 <section class="band bg-accent"><div class="wrap">
   <div class="head"><h2>Point it at your reading pile</h2><p class="lead">A folder of PDFs, one command, and the next literature review starts from answers with page numbers.</p>
-  <div class="actions"><a class="btn" href="https://github.com/ajus00/paperlens">Get the code</a><a class="more" href="https://github.com/ajus00/paperlens#install-while-you-still-have-internet">Install guide</a></div></div>
+  <div class="actions"><a class="btn" href="https://github.com/ajus00/paperlens/releases/latest">Download the app</a><a class="more" href="https://github.com/ajus00/paperlens">Get the code</a></div></div>
 </div></section>
 
 </main>
