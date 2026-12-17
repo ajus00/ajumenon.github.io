@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaperLens — offline research paper analysis</title>
+<meta name="description" content="Open-source, offline-first research paper analysis. Index a folder of PDFs and ask questions with page citations, get structured breakdowns, a demanding peer review, a quiz on each paper and cross-paper comparison — on a local model, no internet, no API key.">
+<meta property="og:title" content="PaperLens">
+<meta property="og:description" content="Ask your papers, with page citations. Breakdown, critical review, quiz and comparison, all on a local model with no internet.">
+<meta property="og:image" content="assets/card.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<style>
+/* webpage-design base */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b0c0f);--bg-2:light-dark(#f4f5f7,#131419);--surface:light-dark(#fff,#1b1d23);--well:light-dark(#eceef2,#262931);
+--ink:light-dark(#111216,#f2f3f5);--ink-2:light-dark(#474b53,#b9bec7);--ink-3:light-dark(#60656e,#8f949d);
+--line:light-dark(rgb(17 18 22/.1),rgb(255 255 255/.1));--ring:light-dark(rgb(17 18 22/.06),rgb(255 255 255/.08));
+--sh:light-dark(rgb(16 24 40/.16),rgb(0 0 0/.5));--hl:light-dark(rgb(255 255 255/.8),rgb(255 255 255/.07));
+--accent:light-dark(#0a5bd3,#5b9dff);--accent-bg:light-dark(#0a5bd3,#2569da);--on-accent:#fff;--accent-soft:light-dark(#e8f0fd,#14243d);--a1:#0b58cc;--a2:#083f99;
+--good:light-dark(#18794e,#3dd68c);--warn:light-dark(#a35200,#ffb224);--bad:light-dark(#cd2b31,#ff6369);
+--glow-1:light-dark(rgb(10 91 211/.14),rgb(42 114 229/.28));--glow-2:light-dark(rgb(0 150 160/.12),rgb(0 160 170/.2));--glow-3:light-dark(rgb(120 135 160/.2),rgb(120 135 160/.14));
+--grid:light-dark(rgb(10 60 140/.07),rgb(150 185 255/.08));--spot:light-dark(#fff,rgb(140 160 195/.2));--floor:light-dark(#e3e6eb,#050608);
+--m1:light-dark(#f3f4f6,#2a2d34);--m2:light-dark(#dde0e5,#17191e);--raised:light-dark(#fff,#363a43);
+--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+--r-sm:12px;--r-md:18px;--r-lg:28px;--w:1120px;--band:clamp(64px,9vw,136px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* type */
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{margin:0;color:var(--ink);font-weight:600;text-wrap:balance}
+h1{font-size:clamp(2.5rem,1.5rem + 4vw,3.75rem);line-height:1.05;letter-spacing:-.025em}
+h2{font-size:clamp(2rem,1.4rem + 2.4vw,3rem);line-height:1.08;letter-spacing:-.022em}
+h3{font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.2;letter-spacing:-.015em}
+p,figure,ol,ul{margin:0}p{text-wrap:pretty}
+.lead{font-size:clamp(1.1875rem,1.05rem + .5vw,1.375rem);line-height:1.42;color:var(--ink-2);letter-spacing:-.014em}
+.eyebrow{font-weight:600;color:var(--accent)}.muted{color:var(--ink-2)}.small{font-size:.875rem;color:var(--ink-3)}.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.more{font-weight:500}.more::after{content:"\00a0\203a"}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px;border-radius:8px}
+img,svg{max-width:100%}img{height:auto}[hidden]{display:none!important}
+/* layout */
+.band{position:relative;padding-block:var(--band);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:var(--w);margin-inline:auto}.wrap.wide{max-width:1240px}.wrap.text{max-width:680px}
+.head{display:grid;gap:14px;max-width:760px;margin:0 auto clamp(40px,5vw,64px);text-align:center}.head.left{margin-left:0;text-align:left}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}.head .actions,.hero .actions{justify-content:center}.head .actions{margin-top:14px}
+.grid{display:grid;gap:clamp(16px,2vw,24px)}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.span2{grid-column:span 2}
+@media(max-width:860px){.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.g2{grid-template-columns:minmax(0,1fr)}.span2{grid-column:auto}}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,88px);align-items:center}
+.split.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.split.flip>:first-child{order:2}
+@media(max-width:820px){.split,.split.flip{grid-template-columns:minmax(0,1fr)}.split.flip>:first-child{order:0}}
+/* nav, hero, footer */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:28px;min-height:60px;padding-inline:max(5vw,16px);background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);border-bottom:1px solid var(--line)}
+.nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.nav .links{display:flex;gap:26px;margin-left:auto}.nav .links a{color:var(--ink-2);font-size:.9375rem;white-space:nowrap}.nav .links a:hover{color:var(--ink);text-decoration:none}
+.nav .btn{position:relative;min-height:38px;padding:0 18px;font-size:.9375rem}.nav .btn::after{content:"";position:absolute;inset:-4px}
+@media(max-width:900px){.nav .links{display:none}.nav .btn{margin-left:auto}}
+.hero{text-align:center;padding-top:clamp(40px,5vw,72px);padding-bottom:clamp(40px,5vw,72px)}
+.hero h1{max-width:18ch;margin:10px auto 0}.hero .lead{max-width:40ch;margin:18px auto 0}.hero .actions{margin-top:28px}
+.pic{position:relative;margin-top:clamp(32px,4vw,56px)}.pic svg{display:block;width:100%;height:auto}
+.lbl{position:absolute;translate:-50% -50%;font-size:.875rem;font-weight:500;color:var(--ink-2);white-space:nowrap;pointer-events:none}.lbl.l{translate:-100% -50%}.lbl.r{translate:0 -50%}
+@media(max-width:560px){.opt{display:none}}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:28px max(5vw,16px) 36px;border-top:1px solid var(--line);color:var(--ink-3);font-size:.875rem}.foot a{color:var(--ink-2)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--accent-bg);color:var(--on-accent);font:500 1rem/1 var(--font);letter-spacing:-.01em;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background-color .2s,transform .15s}
+.btn:hover{background:color-mix(in srgb,var(--accent-bg) 86%,#000);text-decoration:none}.btn:active{transform:scale(.98)}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}.btn.line{background:none;color:var(--accent);box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.soft:hover,.btn.line:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* surfaces */
+.card{background:var(--surface);border-radius:var(--r-lg);padding:clamp(24px,3vw,36px);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.tile{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-height:clamp(280px,32vw,420px);padding:clamp(28px,4vw,44px);border-radius:var(--r-lg);background:var(--bg-2)}
+.bg-soft .tile{background:var(--surface)}.tile .art{display:block;margin-top:auto;padding-top:20px;align-self:center;width:min(100%,360px);height:auto}
+.glass{background:color-mix(in srgb,var(--surface) 62%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 24px 48px -24px var(--sh)}
+.metal{background:linear-gradient(180deg,var(--m1),var(--m2));box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)}
+/* content blocks */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(24px,4vw,48px)}
+.stat b{display:block;font-size:clamp(2.5rem,1.8rem + 2.4vw,3.75rem);font-weight:600;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.stat b small,.big small{font-size:max(.42em,13px);font-weight:500;letter-spacing:-.01em;color:var(--ink-2);margin-left:.2em}.stat>span{display:block;margin-top:10px;max-width:28ch;font-size:.9375rem;color:var(--ink-2)}
+.big{font-size:clamp(3rem,2rem + 4vw,5rem);font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:clamp(24px,3vw,40px);padding:0;list-style:none}
+.steps li{position:relative;padding-top:28px;border-top:2px solid var(--line)}.steps li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent-bg)}
+.steps b{display:block;margin-bottom:6px;font-size:1.125rem;font-weight:600;letter-spacing:-.015em}.steps p{font-size:.9375rem;color:var(--ink-2)}
+.bars{display:grid;gap:14px}.bar{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) 5.5rem;gap:16px;align-items:center;font-size:.9375rem}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.bar i::before{content:"";display:block;width:var(--v,0%);height:100%;border-radius:inherit;background:var(--ink-3);transition:width .4s cubic-bezier(.2,.7,.2,1)}
+.bar.on i::before{background:var(--accent-bg)}.bar.on span{color:var(--ink);font-weight:600}.bar b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.bar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.bar i{grid-column:1/-1;grid-row:2}}
+.note{padding:16px 20px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--ink);font-size:.9375rem}
+details{padding:0 22px;border-radius:var(--r-md);background:color-mix(in srgb,var(--ink) 4%,transparent)}details+details{margin-top:10px}
+summary{display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ink-3);font-weight:400}details[open] summary::after{content:"\2212"}details>:not(summary){padding-bottom:20px;color:var(--ink-2)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
+th{padding:12px 16px;text-align:left;font-size:.875rem;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--line)}td{padding:14px 16px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}.r{text-align:right}
+/* backgrounds */
+.bg-soft{background:var(--bg-2)}
+.bg-studio{background:radial-gradient(70% 60% at 50% 0%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg) 35%,var(--floor))}
+.bg-aurora{background:radial-gradient(55% 60% at 8% 8%,var(--glow-1),transparent 70%),radial-gradient(45% 55% at 96% 12%,var(--glow-2),transparent 70%),radial-gradient(70% 60% at 50% 115%,var(--glow-3),transparent 70%),var(--bg)}
+.bg-deep{color-scheme:dark;color:var(--ink);background:radial-gradient(80% 70% at 50% 0%,#262b35,#0b0c0f 72%)}
+.bg-accent{color-scheme:dark;--ink:#fff;--ink-2:rgb(255 255 255/.9);--ink-3:rgb(255 255 255/.82);--accent:#fff;--accent-bg:#fff;--on-accent:var(--a2);--line:rgb(255 255 255/.24);color:var(--ink);background:radial-gradient(45% 80% at 100% 0%,rgb(255 255 255/.1),transparent 70%),linear-gradient(160deg,var(--a1),var(--a2))}
+.bg-grid,.grain{isolation:isolate}
+.bg-grid::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px;-webkit-mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent);mask:radial-gradient(75% 70% at 50% 45%,#000 35%,transparent)}
+.grain::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.08;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* access and print */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.nav,.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media print{.nav{display:none}.band{padding-block:24px}}
+/* page */
+.shot{display:block;width:100%;height:auto;border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 40px 80px -40px var(--sh);background:#fff}
+.hero .pic{max-width:900px;margin-inline:auto}
+.hero .pic .shot{border-radius:22px}
+.tile .shotw{margin-top:auto;padding-top:22px}
+.tile .shotw img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:top left;border-radius:16px;box-shadow:0 0 0 1px var(--ring),0 18px 36px -20px var(--sh);background:#fff}
+.tile p{max-width:44ch}
+.tall{aspect-ratio:4/5;object-fit:cover;object-position:top center}
+.chk{display:grid;gap:12px;padding:0;margin-top:26px;list-style:none}
+.chk li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;color:var(--ink-2)}
+.chk svg{margin-top:3px;color:var(--accent)}
+.chk b{color:var(--ink);font-weight:600}
+.run{display:flex;flex-direction:column;gap:12px}
+.run .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:6px}
+.run p{color:var(--ink-2)}
+.run .actions{margin-top:auto;padding-top:14px;gap:10px 20px}
+code,pre{font-family:var(--mono);font-size:.875rem}
+pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.nav .brand .short{display:none}
+@media(max-width:560px){.nav .brand .full{display:none}.nav .brand .short{display:inline}}
+.method details{background:rgb(255 255 255/.05)}
+.method details code{color:var(--ink)}
+.method .links2{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:28px}
+.cite{max-width:760px;margin-inline:auto}
+</style>
+<style>
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:28px}
+.flow .st{position:relative;padding:18px 18px 16px;border-radius:var(--r-md);background:var(--surface);box-shadow:0 0 0 1px var(--ring)}
+.flow .st b{display:block;font-size:.9375rem;margin-bottom:4px}.flow .st span{font-size:.875rem;color:var(--ink-2)}
+.flow .st::after{content:"\2192";position:absolute;right:-13px;top:50%;translate:0 -50%;color:var(--ink-3);font-size:1.1rem}
+.flow .st:last-child::after{content:none}
+@media(max-width:640px){.flow .st::after{content:none}}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(16px,2vw,24px)}
+.kv{display:grid;gap:10px;margin-top:22px}.kv div{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr);gap:16px;padding:12px 0;border-top:1px solid var(--line);font-size:.9375rem}
+.kv div b{font-weight:600}.kv div span{color:var(--ink-2)}
+@media(max-width:480px){.kv div{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top"><img src="assets/favicon.svg" width="26" height="26" alt=""><span class="full">PaperLens</span><span class="short">PaperLens</span></a>
+  <nav class="links" aria-label="Sections"><a href="#modes">What it does</a><a href="#offline">Offline</a><a href="#run">Run it</a><a href="#finetune">Fine-tuning</a><a href="#method">How it works</a></nav>
+  <a class="btn" href="https://github.com/ajus00/paperlens">Get the code</a>
+</header>
+<main>
+
+<section class="band hero bg-studio" id="top"><div class="wrap">
+  <p class="eyebrow">Research paper analysis, offline</p>
+  <h1>Ask your papers. Get the page number.</h1>
+  <p class="lead">Index a folder of PDFs once. Then question the whole corpus with citations, get a structured breakdown and a demanding peer review of any paper, quiz yourself and compare papers — on a local model, with the network cable out.</p>
+  <div class="actions"><a class="btn" href="https://github.com/ajus00/paperlens">Get the code</a><a class="more" href="#modes">See what it does</a></div>
+  <figure class="pic"><img class="shot" src="assets/app-review.jpg" width="1600" height="1062" alt="PaperLens reviewing a paper: verdict major revision, rigor 2 of 5, central claims rated by evidence strength, methodological gaps with fixes"></figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="stats">
+    <div class="stat"><b class="num">6</b><span>Modes: ask, breakdown, review, quiz, compare, related</span></div>
+    <div class="stat"><b class="num">0</b><span>Network calls after the one-time model download</span></div>
+    <div class="stat"><b class="num">2</b><span>Retrievers fused on every question: dense embeddings and BM25</span></div>
+    <div class="stat"><b class="num">1</b><span>SQLite file holds papers, chunks, vectors and cached analyses</span></div>
+  </div>
+</div></section>
+
+<section class="band bg-soft" id="modes"><div class="wrap">
+  <div class="head"><h2>Six ways to read a paper</h2><p class="lead">Every answer is tied to a page. If the text does not support a claim, it says so instead of guessing.</p></div>
+  <div class="grid g2">
+    <article class="tile"><h3>Ask the corpus</h3><p class="muted">One paper or all of them. Answers cite passages as [n], each resolved to paper, page and section; follow-up questions keep the thread.</p><div class="shotw"><img src="assets/app-ask.jpg" width="1600" height="1062" loading="lazy" alt="A question about retrieval precision answered with numbered citations and a caveat about generalisation"></div></article>
+    <article class="tile"><h3>Structured breakdown</h3><p class="muted">Research questions, the gap, contributions, method and data, key findings with evidence, the limitations the authors admit and the future work they promise.</p><div class="shotw"><img src="assets/app-breakdown.jpg" width="1600" height="1062" loading="lazy" alt="Structured breakdown of a paper with research questions, gap, contribution, method and findings, each with a page reference"></div></article>
+    <article class="tile"><h3>Critical review</h3><p class="muted">A reviewer, not a summariser: claims rated by evidence strength, methodological gaps with what would fix them, overclaims, thin related work and the questions you would put to the authors.</p><div class="shotw"><img src="assets/app-review.jpg" width="1600" height="1062" loading="lazy" alt="Critical review with verdict, central claims rated by evidence and methodological gaps"></div></article>
+    <article class="tile"><h3>Quiz yourself</h3><p class="muted">Recall, understanding and critique questions written from the paper. Answer in your own words; it grades you against the text and tells you what you missed.</p><div class="shotw"><img src="assets/app-quiz.jpg" width="1600" height="1062" loading="lazy" alt="Quiz with a graded answer: partially correct, 7 out of 10, with the missing point named"></div></article>
+    <article class="tile span2"><h3>Compare papers</h3><p class="muted">A table across papers, then where they agree, where they diverge, what each uniquely contributes and the gap none of them fills — the paragraph a related-work section needs.</p><div class="shotw"><img src="assets/app-compare.jpg" width="1600" height="1062" loading="lazy" alt="Comparison of two papers as a table followed by agreement, divergence and the open gap"></div></article>
+  </div>
+</div></section>
+
+<section class="band bg-aurora" id="offline"><div class="wrap">
+  <div class="split">
+    <div>
+      <h2>Offline by design</h2>
+      <p class="lead" style="margin-top:16px">Unpublished manuscripts, reviewer copies and industrial partner reports never leave your machine.</p>
+      <ul class="chk">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Local model through Ollama</b> for both the language model and the embeddings. One install, one download, then no network.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Zero-download fallback.</b> BM25 lexical retrieval needs no model at all, and is a stronger baseline on technical jargon than people expect.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Your choice when online.</b> Switch one line of config to Claude or any OpenAI-compatible server for sharper reviews; nothing else changes.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Everything in one file.</b> Papers, chunks, vectors and cached analyses live in a single SQLite database you can copy, back up or delete.</span></li>
+      </ul>
+    </div>
+    <figure><img class="shot" src="assets/app-library.jpg" width="1600" height="1062" loading="lazy" alt="The library page with PDF upload, a folder to index and the indexed papers"></figure>
+  </div>
+</div></section>
+
+<section class="band" id="run"><div class="wrap">
+  <div class="head"><h2>Run it</h2><p class="lead">A Python package with a command line and a browser UI served from your own machine.</p></div>
+  <div class="grid g3">
+    <article class="card run">
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></div>
+      <h3>Install once, online</h3>
+      <pre>git clone https://github.com/ajus00/paperlens
+cd paperlens
+pip install -e .
+bash scripts/setup_offline.sh</pre>
+      <p class="small" style="margin-top:12px">Needs <a href="https://ollama.com/download">Ollama</a>. Pulls a ~5 GB language model and a ~270 MB embedding model. After that, unplug.</p>
+    </article>
+    <article class="card run">
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg></div>
+      <h3>Command line</h3>
+      <pre>paperlens add ~/papers/
+paperlens ask "how is precision evaluated?"
+paperlens review 3
+paperlens quiz 3
+paperlens compare 3 7 --focus "reuse"</pre>
+    </article>
+    <article class="card run">
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/></svg></div>
+      <h3>In the browser</h3>
+      <pre>streamlit run app.py</pre>
+      <p>The same engine behind a Library, Ask, Analyze, Quiz and Compare page, served on localhost.</p>
+      <div class="actions"><a class="more" href="https://github.com/ajus00/paperlens#use">Full usage</a></div>
+    </article>
+  </div>
+</div></section>
+
+<section class="band bg-soft" id="finetune"><div class="wrap">
+  <div class="split">
+    <div>
+      <h2>"Train it on my papers" — done properly</h2>
+      <p class="lead" style="margin-top:16px">The papers are indexed, not trained on: that is what makes a pretrained model useful. What <em>can</em> be adapted is the retriever, and only if the numbers say it helped.</p>
+      <ul class="chk">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Pairs.</b> The local model writes realistic search queries for passages from your corpus, split by paper so evaluation is on papers the model never saw.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Train.</b> Contrastive fine-tuning of a small embedding model on those pairs. Runs on a CPU.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Measure.</b> Recall@1/5/10 and MRR for BM25, the base model and the fine-tuned model, side by side. Switch it on only if it wins.</span></li>
+      </ul>
+    </div>
+    <div>
+      <pre>python -m finetune.make_pairs --per-paper 25
+python -m finetune.train --base BAAI/bge-small-en-v1.5
+python -m finetune.eval --bm25 \
+    --ollama nomic-embed-text \
+    --st BAAI/bge-small-en-v1.5 \
+    --st models/finetuned
+# prints Recall@1, Recall@5, Recall@10 and MRR@10
+# for each retriever on held-out papers</pre>
+      <p class="small" style="margin-top:12px">Expect BM25 to be stubborn on narrow jargon and the fine-tuned model to add a few points of Recall@5 at best — or nothing, if the synthetic queries were too easy. That is why the numbers come first.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band bg-deep bg-grid method" id="method"><div class="wrap">
+  <div class="split">
+    <div>
+      <h2>How it works</h2>
+      <p class="lead" style="margin-top:16px">Retrieval-augmented generation with the boring parts done carefully.</p>
+      <div class="flow">
+        <div class="st"><b>Parse</b><span>PDF to pages, headers stripped, hyphens rejoined</span></div>
+        <div class="st"><b>Chunk</b><span>220 words, overlap 40, page and section tagged</span></div>
+        <div class="st"><b>Index</b><span>Dense vectors + BM25 in SQLite</span></div>
+        <div class="st"><b>Answer</b><span>Top passages to the model, cited back</span></div>
+      </div>
+      <div class="links2"><a class="more" href="https://github.com/ajus00/paperlens#architecture">Architecture</a><a class="more" href="https://github.com/ajus00/paperlens/blob/main/paperlens/prompts.py">The prompts</a><a class="more" href="https://github.com/ajus00/paperlens#what-is-and-isnt-verified">What is and isn't verified</a></div>
+    </div>
+    <div>
+      <details open><summary>Retrieval</summary><div><p>Every question runs through dense cosine search and BM25, fused by reciprocal rank fusion. The bibliography is flagged at ingest and never retrieved. Filters restrict to chosen papers.</p></div></details>
+      <details><summary>Whole-paper tasks</summary><div><p>Breakdown, review and quiz read the paper itself, with <code>[p.N]</code> markers. Papers longer than the model's context are filled by section priority: abstract, introduction, conclusion, discussion, results, methods first. Results are cached per paper and model.</p></div></details>
+      <details><summary>Models</summary><div><p>Default <code>qwen3:8b</code> and <code>nomic-embed-text</code> through Ollama. Review quality tracks model size more than anything else; with 16 GB of VRAM use a 27B–32B model. Claude and OpenAI-compatible servers are a one-line switch.</p></div></details>
+      <details><summary>Honest limits</summary><div><p>Section detection is heuristic; two-column layouts and scanned PDFs degrade the chunks. Page numbers are the PDF's physical pages. An 8B model writes polite reviews — the prompt pushes against it, model size pushes harder.</p></div></details>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap cite">
+  <div class="head"><h2>Open source and citable</h2><p class="lead">MIT licence. Built for the literature work behind a PhD on knowledge reuse in sheet metal tooling design at Jönköping University.</p></div>
+  <pre>Menon, A. S. (2026). PaperLens (version 0.1.0).
+https://github.com/ajus00/paperlens</pre>
+  <div class="actions" style="justify-content:center;margin-top:24px"><a class="more" href="https://github.com/ajus00/paperlens">Source code on GitHub</a><a class="more" href="https://github.com/ajus00/paperlens/blob/main/CITATION.cff">CITATION.cff</a></div>
+</div></section>
+
+<section class="band bg-accent"><div class="wrap">
+  <div class="head"><h2>Point it at your reading pile</h2><p class="lead">A folder of PDFs, one command, and the next literature review starts from answers with page numbers.</p>
+  <div class="actions"><a class="btn" href="https://github.com/ajus00/paperlens">Get the code</a><a class="more" href="https://github.com/ajus00/paperlens#install-while-you-still-have-internet">Install guide</a></div></div>
+</div></section>
+
+</main>
+<footer class="foot"><span>PaperLens 0.1.0 · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/paperlens">Source code on GitHub</a></footer>
+</body>
+</html>
