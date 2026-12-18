@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jönköping activity map</title>
-<meta name="description" content="An interactive map of 159 things to do around a Swedish lake town: rated from Google reviews, with photos, opening hours, filters, 3D terrain, ready-made days and a day planner. A personal project by Aju Sukumaran Menon.">
+<title>Sweden activity map</title>
+<meta name="description" content="An interactive map of 562 things to do in Sweden, from Skåne to Lapland: castles, national parks, beaches, museums and winter fun, with photos, tips, region filters, 3D terrain, ready-made days and a day planner. A personal project by Aju Sukumaran Menon.">
 <link rel="icon" href="../favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
@@ -416,11 +416,24 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
  .dphoto{aspect-ratio:auto;height:190px}
 }
 
+/* Sweden: region picker, more button, you-are-here */
+.regsel{position:relative;display:block}
+.regsel>svg{position:absolute;left:15px;top:50%;translate:0 -50%;color:var(--ink-3);pointer-events:none}
+.regsel select{min-height:44px;padding:0 40px 0 44px;border-radius:999px;background:var(--bg-2);border-color:transparent;font-size:16px;font-weight:500;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2360656e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.morebtn{display:flex;width:calc(100% - 8px);margin:8px 4px 16px}
+.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0/.2),0 0 0 0 rgb(26 115 232/.45);animation:mepulse 2s infinite}
+@keyframes mepulse{70%{box-shadow:0 0 0 1px rgb(0 0 0/.2),0 0 0 16px rgb(26 115 232/0)}100%{box-shadow:0 0 0 1px rgb(0 0 0/.2),0 0 0 0 rgb(26 115 232/0)}}
+
+.rate.plain{color:var(--ink-3);font-size:.8125rem}
+.must{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-weight:600}
+.drate .must{font-size:.9375rem}
+
 </style>
 </head>
 <body>
 <header class="nav">
- <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#c4122f" stroke-width="2"/><path d="M16 1a15 15 0 0 1 10.6 4.4L16 16zM31 16a15 15 0 0 1-4.4 10.6L16 16zM16 31a15 15 0 0 1-10.6-4.4L16 16zM1 16A15 15 0 0 1 5.4 5.4L16 16z" fill="#c4122f"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg>Jönköping activity map</a>
+ <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff" stroke="#c4122f" stroke-width="2"/><path d="M16 1a15 15 0 0 1 10.6 4.4L16 16zM31 16a15 15 0 0 1-4.4 10.6L16 16zM16 31a15 15 0 0 1-10.6-4.4L16 16zM1 16A15 15 0 0 1 5.4 5.4L16 16z" fill="#c4122f"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg>Sweden activity map</a>
  <nav class="links" aria-label="Sections"><a href="#map">Map</a><a href="#collections">Collections</a><a href="#seasons">Seasons</a><a href="#about">About</a></nav>
  <button class="btn" type="button" id="surprise" aria-label="Surprise me"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span class="sl">Surprise me</span></button>
 </header>
@@ -428,15 +441,15 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 <section class="band hero lake" id="top">
  <div class="wrap">
   <div>
-   <p class="eyebrow">Jönköping, Vättern and around</p>
-   <h1><span id="kcount">159</span> things to do around Jönköping</h1>
-   <p class="lead">Rated from Google reviews, with photos, local tips and opening hours. Search, filter and plan your day on a map of Vättern.</p>
+   <p class="eyebrow">All of Sweden, from Skåne to Lapland</p>
+   <h1><span id="kcount">800</span> things to do in Sweden</h1>
+   <p class="lead">Castles, national parks, beaches, museums and northern lights, with photos and local tips. Search, filter by region and plan your day on a 3D map of the whole country.</p>
    <div class="actions"><a class="btn white" href="#map" id="openmap">Open the map</a><a class="more" href="#collections">Ready-made days</a></div>
   </div>
   <div class="kpis" aria-label="Key figures">
-   <div class="kpi"><b id="k1">159</b><span>Places picked from 339</span></div>
-   <div class="kpi"><b id="k2">85k</b><span>Google reviews behind the ratings</span></div>
-   <div class="kpi"><b id="k3">10</b><span>Kinds of fun</span></div>
+   <div class="kpi"><b id="k1">800</b><span>Places picked for the map</span></div>
+   <div class="kpi"><b id="k2">0</b><span>Photos from Wikimedia Commons</span></div>
+   <div class="kpi"><b id="k3">21</b><span>Regions, north to south</span></div>
    <div class="kpi"><b id="k4">0</b><span>Open right now</span></div>
   </div>
  </div>
@@ -454,15 +467,16 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
    <div class="ctl">
     <div class="search">
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-     <input id="q" type="search" placeholder="Search: waterfall, fika, castle, swim…" aria-label="Search places" autocomplete="off" spellcheck="false">
+     <input id="q" type="search" placeholder="Search: waterfall, castle, moose, swim…" aria-label="Search places" autocomplete="off" spellcheck="false">
      <button class="x" id="qx" type="button" aria-label="Clear search" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
+    <label class="regsel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="sr">Region</span><select id="rg"><option value="">All of Sweden</option></select></label>
     <div class="now" id="now"><i class="live"></i><span>Loading…</span></div>
     <div class="chips" id="cats" role="group" aria-label="Kinds of activity"></div>
     <div class="chips" id="flags" role="group" aria-label="Filters"></div>
     <div class="collbar" id="collbar" hidden></div>
     <div class="row"><span class="res" id="res" aria-live="polite"></span>
-     <label class="sortsel"><span>Sort</span><select id="sort"><option value="top">Top rated</option><option value="pop">Most reviewed</option><option value="near">Nearest to centre</option><option value="az">A to Z</option></select></label>
+     <label class="sortsel"><span>Sort</span><select id="sort"><option value="top">Top picks</option><option value="near">Nearest to me</option><option value="az">A to Z</option></select></label>
     </div>
    </div>
    <div class="list" id="list"></div>
@@ -477,6 +491,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
   <div class="mapctl" id="mapctl">
    <div class="grp"><button type="button" id="zin" aria-label="Zoom in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zout" aria-label="Zoom out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div>
    <button type="button" id="b3d" aria-pressed="false" aria-label="3D terrain" title="3D terrain">3D</button>
+   <button type="button" id="bme" aria-pressed="false" aria-label="Show my location" title="Show my location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
    <button type="button" id="bfit" aria-label="Fit map to results" title="Fit map to results"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
    <button type="button" id="bnorth" aria-label="Reset bearing" title="Reset bearing"><svg width="20" height="20" viewBox="0 0 24 24" id="compass" aria-hidden="true"><path d="M12 3l4 9h-8z" fill="#c4122f"/><path d="M12 21l-4-9h8z" fill="currentColor" opacity=".45"/></svg></button>
   </div>
@@ -506,20 +521,22 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 
 <section class="band bg-deep bg-grid" id="about">
  <div class="wrap">
-  <div class="head"><h2>How this map was made</h2><p class="lead">Real ratings and hours, reviews summed up in plain words, and only openly licensed photos.</p></div>
+  <div class="head"><h2>How this map was made</h2><p class="lead">Open data for all of Sweden, real ratings around Jönköping, and only openly licensed photos.</p></div>
   <div class="stats" id="astats"></div>
   <ol class="steps" style="margin-top:clamp(48px,6vw,72px)">
-   <li><b>Scan</b><p>Searched Google Maps for more than 30 kinds of activity in and around Jönköping and found 339 places.</p></li>
-   <li><b>Pick</b><p>Kept the 159 that are open to visitors, well rated and worth the trip, from Gränna to Store Mosse.</p></li>
-   <li><b>Read</b><p>Went through each place's reviews and visitor tags, then wrote what people love, what to watch for and a tip.</p></li>
-   <li><b>Draw</b><p>Built the map from open map data and elevation tiles, so the hills around Vättern show in 3D.</p></li>
+   <li><b>Scan</b><p id="st-scan">Went through Wikipedia's Swedish sights, national parks, castles, museums and towns, plus a Google Maps scan around Jönköping.</p></li>
+   <li><b>Pick</b><p id="st-pick">Kept the ones open to visitors and worth the trip in all 21 regions, ranked by how many people read about them.</p></li>
+   <li><b>Write</b><p>Wrote what makes each place special, what to know before you go and a tip, checked against Wikipedia. Around Jönköping the ratings and tips come from Google reviews.</p></li>
+   <li><b>Draw</b><p>Drew Sweden from Overture Maps and ESA land cover, with elevation tiles so the mountains show in 3D.</p></li>
   </ol>
   <div class="grid g2" style="margin-top:clamp(48px,6vw,72px);align-items:start">
    <div><h3 style="margin-bottom:16px">Sources</h3>
     <ul class="srcs">
-     <li><b>Ratings, reviews and hours:</b> Google Maps, collected on 15 December 2026.</li>
+     <li><b>Places and facts:</b> Wikipedia and Overture Maps, December 2026.</li>
+     <li><b>Ratings, reviews and hours:</b> Google Maps, for the places around Jönköping, collected on 15 December 2026.</li>
      <li><b>Photos:</b> Wikimedia Commons, each with its author and licence.</li>
      <li><b>Map:</b> Overture Maps Foundation and OpenStreetMap contributors.</li>
+     <li><b>Land cover:</b> ESA WorldCover 2021, contains modified Copernicus Sentinel data, CC BY 4.0.</li>
      <li><b>Hills:</b> Terrain Tiles from Mapzen and Amazon Web Services.</li>
     </ul>
    </div>
@@ -530,12 +547,15 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
  </div>
 </section>
 </main>
-<footer class="foot"><span>Jönköping activity map · data from December 2026</span><span>Map data © OpenStreetMap contributors, Overture Maps Foundation · <a href="https://ajumenon.com/projects/?tab=personal">More projects by Aju Sukumaran Menon</a></span></footer>
+<footer class="foot"><span>Sweden activity map · data from December 2026</span><span>Map data © OpenStreetMap contributors, Overture Maps Foundation · <a href="https://ajumenon.com/projects/?tab=personal">More projects by Aju Sukumaran Menon</a></span></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
 <script>{
-const TOTAL=2009965;
-const WL=[["Vänern",13.3065,58.5406,5560.52],["Vättern",14.45,58.2392,1892.07],["Sommen",15.0722,58.0164,130.88],["Tåkern",14.7639,58.3466,44.22],["Rusken",14.334,57.2858,33.14],["Boren",15.0973,58.5484,27.03],["Hornborgasjön",13.5609,58.3336,26.24],["Örken",14.9722,57.2007,22.69],["Solgen",15.0924,57.5788,20.32],["Åsunden",13.3825,57.7072,19.12],["Östra Lägern",15.1,57.8291,15.28],["Nömmen",14.8704,57.5306,15.04],["Örlen",14.24,58.4835,14.64],["Allgunnen",14.5998,57.2137,13.27],["Bottensjön",14.4831,58.5287,12.61],["Hindsen",14.1459,57.2073,12.24],["Västra Lägern",15.0835,57.7919,11.08],["Yttre Åsunden",13.3128,57.6505,9.94],["Bunn",14.5175,57.986,9.82],["Stråken",13.8313,57.9375,9.39],["Ören",14.579,57.985,9.02],["Sämsjön",13.3747,57.6509,8.22],["Noen",14.7341,57.9778,7.55],["Stora Nätaren",14.5643,57.8011,7.22],["Vallsjön",14.7611,57.4182,6.93],["Ylen",14.4954,57.8337,6.04],["Lönern",13.6166,57.9198,5.34],["Östen",13.912,58.5479,5.23],["Södra Vixen",14.8807,57.62,5.05],["Storesjön",14.6878,57.5341,5.02],["Landsjön",14.3122,57.8689,4.98],["Assjön",14.9517,57.7951,4.94],["Stengårdshultasjön",13.8084,57.5405,4.8],["Ralången",14.8183,57.8936,4.62],["Grumlan",15.0416,57.3992,4.14],["Hären",13.7165,57.3069,4.12],["Herrestadsjön",13.9071,57.2068,4.11],["Viken",14.4056,58.5495,4.07],["Rasjön",13.9032,57.5821,4.01],["Mullsjön",14.2032,58.3176,3.79],["Linnesjön",14.776,57.3022,3.72],["Jogen",13.6412,57.8729,3.71],["Flaten",13.9127,57.3545,3.45],["Hästsjön",14.6767,57.7346,3.45],["Frissjön",14.7731,57.2518,3.19],["Vänstern",14.7486,58.0298,3.19],["Stensjön",14.3779,57.7363,3.15],["Lagmanshagasjön",13.616,57.5415,3.03],["Majsjön",13.3666,57.2897,2.94],["Tenhultasjön",14.3427,57.6897,2.9],["Klockesjön",14.9448,57.2022,2.77],["Ryssbysjön",14.6405,57.7016,2.67],["Kyrksjön",14.402,58.5038,2.67],["Brängen",13.7481,57.9009,2.66],["Lången",13.7353,58.5088,2.59],["Stora Värmen",14.5656,57.204,2.54],["Försjön",15.0972,57.6735,2.53],["Lilla Nätaren",14.5899,57.7603,2.5],["Säbysjön",14.9381,57.9862,2.47],["Övingen",14.7112,57.2288,2.42],["Bystadsjön",13.4341,57.6365,2.4],["Hjärtasjön",15.0618,57.3077,2.25],["Flisbysjön",14.8317,57.7527,2.2],["Eckern",14.1413,57.6195,2.12],["Nässjön",13.7832,57.8469,2.06],["Fängen",14.2263,57.5589,2.04],["Anebysjön",14.8132,57.808,2.04],["Strängseredssjön",13.6716,57.7889,2.0],["Store-Malen",13.4251,57.3687,1.95],["Norra Vallsjön",13.7656,57.4763,1.95],["Tjurken",14.9299,57.4523,1.91],["Flögen",14.9852,57.4351,1.8],["Bodasjön",15.0232,57.5445,1.75],["Motala ström",15.0066,58.5265,1.74],["Gräsken",13.3021,57.3013,1.67],["Södra Gussjön",13.5996,57.3843,1.67],["Rosjön",14.915,57.7558,1.64],["Kävsjön",13.9566,57.3055,1.63],["Sandsjön",14.2281,57.5416,1.62],["Loren",14.7572,58.0772,1.62],["Ramsjön",14.4283,57.8543,1.59],["Norra Vixen",14.8749,57.6499,1.59],["Trehörningen",13.6856,57.6802,1.58],["Hästhultasjön",13.8098,57.3077,1.57],["Sjunnarydssjön",14.8215,57.6531,1.52],["Skärvsjö",13.8282,57.3963,1.51],["Domneådammen",14.017,57.824,1.51],["Davidstorpasjön",14.5766,57.5227,1.5],["Ärnanässjön",14.6348,57.332,1.49],["Norra Gussjön",13.6658,57.4704,1.46],["Mogden",13.313,57.8452,1.44],["Skärsjön",14.8514,57.2562,1.44],["Sävsjön",13.3333,57.2624,1.43],["Vrangsjön",14.8996,57.8776,1.42],["Dalstorpasjön",13.527,57.6137,1.41],["Hillen",14.5789,57.2488,1.39],["Alvasjön",14.1212,58.0835,1.38],["Storasjön",13.3194,57.2489,1.35],["Bjädesjösjön",14.9607,57.3457,1.29],["Skärvalången",13.6398,58.4223,1.28],["Nästasjön",13.9351,57.2014,1.28],["Ekhultasjön",13.7486,57.4244,1.28],["Sörsjön",14.5435,57.2847,1.26],["Hokasjön",14.2724,57.5664,1.25],["Allsarpasjön",14.5075,57.2589,1.25],["Algustorpasjön",13.6261,57.4324,1.2],["Frucken",14.7653,58.02,1.2],["Sötåsasjön",14.685,57.9407,1.2],["Eskilstorpasjö",13.7225,57.2181,1.19],["Mulserydssjön",13.8271,57.7131,1.18],["Rånnavägssjön",13.4839,57.6681,1.16],["Nordsjön",13.589,57.816,1.15],["Långanäsasjön",14.9449,57.6359,1.15],["Vikaresjön",13.6185,57.4092,1.13],["Valen",14.6907,57.9945,1.13],["Ruppen",14.527,57.9148,1.09],["Svinasjön",14.5474,57.2318,1.08],["Kåven",14.4822,57.8699,1.08],["Flämsjön",13.6743,58.457,1.07],["Marjebosjön",13.4811,57.4428,1.06],["Vässledasjön",14.7988,57.742,1.03],["Ingarpasjön",15.0012,57.5759,1.02],["Grytteredssjön",13.4268,57.5778,1.01],["Vederydssjön",14.0638,57.6191,1.01],["Ekenässjön",15.0118,57.4891,1.01],["Raklången",15.0559,57.9402,1.01],["Visjön",14.6778,58.1921,1.0],["Söljen",14.8946,57.9233,1.0],["Hjortsjön",14.1309,57.5017,0.99],["Mörke-Malen",13.4352,57.3539,0.98],["Vinsarpasjön",13.5459,57.9028,0.98],["Uppsjön",14.757,57.4747,0.95],["Kunhultasjön",14.9423,57.8212,0.95],["Elsabosjön",13.7331,57.672,0.94],["Sjögarpesjön",14.9826,58.206,0.93],["Hammarsjön",13.656,57.4535,0.92],["Munksjön",14.1659,57.7746,0.92],["Kallsjön",14.8041,57.2752,0.92],["Lannafallssjön",14.5763,57.5827,0.9],["Svansjön",13.788,57.8081,0.88],["Rolstorpasjön",14.2786,57.3687,0.87],["Rösjön",13.379,58.2574,0.86],["Vållern",13.6588,57.897,0.85],["Trehörnasjön",14.8306,58.1577,0.82],["Sandhemssjön",13.7807,57.9954,0.81],["Öasjön",14.6425,57.9486,0.81],["Skärsjösjön",14.7762,57.8278,0.8],["Norrasjön",15.0251,57.4221,0.8],["Gällsjön",14.3874,58.5274,0.79],["Sörasjön",15.0907,57.3012,0.79],["Härstensbosjön",15.0112,57.7287,0.79],["Ämten",13.6612,58.4357,0.78],["Rogbergasjön",14.2642,57.73,0.76],["Hunsnäsen",14.9894,57.6715,0.75],["Knipesjön",13.8936,57.9406,0.74],["Rakalven",13.8824,57.5591,0.74],["Almesåkrasjön",14.5965,57.554,0.74],["Älmeshultasjön",14.8674,57.7109,0.72],["Skrivaregårdssjön",13.4392,57.3312,0.71],["Rannebo Framsjö",13.7506,57.4748,0.7],["Fågelforsdammen",14.1055,57.4438,0.7],["Rydasjön",14.5518,57.2562,0.7],["Hallången",15.0976,58.104,0.7],["Södra Vallsjön",13.7032,57.4542,0.68],["Långserumssjön",14.3788,57.4888,0.66],["Mossebosjön",14.9156,58.1736,0.65],["Mosjön",13.8829,57.3811,0.65],["Långasjön",13.9817,57.3752,0.65],["Norrsjön",14.5386,57.2991,0.65],["Ribbingsnässjön",14.5345,57.7363,0.65],["Söingen",13.3943,57.2238,0.63],["Lovsjön",14.1911,57.6672,0.63],["Flugebosjön",14.7867,58.0961,0.63],["Bonderydssjön",14.7675,58.1896,0.63],["Grysjön",13.3155,57.3721,0.62],["Hökesjön",13.9764,57.902,0.62],["Gravsjön",14.9604,57.8993,0.62],["Illeråsasjön",13.466,57.3585,0.61],["Bohultasjön",14.6647,57.8896,0.61],["Bråarpasjön",13.6718,57.274,0.6],["Karshultasjön",13.4199,57.28,0.58],["Bredsjön",14.0561,58.0515,0.58],["Hultsjön",14.7218,57.3092,0.58],["Yxasjön",13.3444,57.2401,0.56],["Hökasjön",14.8166,57.2019,0.56],["Lättarpasjön",14.5195,57.7166,0.56],["Hallångssjön",14.828,58.1842,0.56],["Gissmunden",14.6712,57.2729,0.56],["Skärvingen",14.8511,57.5819,0.56],["Kalven",14.7391,58.0152,0.55],["Eksjöhovgårdssjön",14.6829,57.3889,0.55],["Simsjön",13.7805,58.3557,0.53],["Mossjö",14.4832,57.2603,0.53],["Bordsjön",14.9834,57.8389,0.53],["Hornbetasjön",13.3951,57.3422,0.52],["Flahultasjön",13.6439,57.2208,0.52],["Sjötorpasjön",13.46,58.1422,0.52],["Götarpssjön",13.7603,57.3978,0.52],["Granarpssjön",14.1384,57.6656,0.52],["Harasjön",13.3604,57.2646,0.5],["Mosserydssjön",14.6735,57.9226,0.5],["Assbrunnen",13.3534,57.277,0.49],["Gysjön",14.929,57.649,0.49],["Hällesjö",13.859,57.4537,0.48],["Mossjön",13.9431,57.5367,0.48],["Skogshyltasjön",14.0837,57.4944,0.48],["Lyngemadssjön",14.2843,57.5522,0.48],["Fjättmunn",14.8671,58.2178,0.48],["Svarten",14.8609,58.1315,0.48],["Klackasjön",15.0964,57.9116,0.48],["Södra Trollsjön",13.7878,57.4477,0.47],["Karlsforsdammen",14.068,57.2443,0.47],["Brohultasjön",14.5114,57.2791,0.46],["Rödjesjön",14.8878,58.1013,0.46],["Gimmenesjön",13.8804,58.0703,0.45],["Furusjön",14.6608,57.2513,0.45],["Hacksjön",14.735,57.2013,0.45],["Lundholmssjön",14.4496,57.354,0.45],["Stora Glan",14.624,58.051,0.44],["Hjälmåkrasjön",14.8124,57.3124,0.44],["Lillesjön",13.8522,57.5348,0.43],["Brandsjön",13.9775,57.5272,0.43],["Tängsjön",14.2256,57.5269,0.43],["Laduslättasjön",15.0288,57.3094,0.43],["Torrsjön",15.0062,58.1353,0.43],["Nässjö",13.6791,57.3693,0.42],["Feresjön",14.8636,57.2241,0.42],["Hubbestadsjön",14.2996,57.3918,0.42],["Skrapstadssjön",14.6859,57.4209,0.42],["Tapplesjön",13.3802,57.6102,0.41],["Hornsjön",14.0225,57.98,0.41],["Fällesjön",14.2808,57.4831,0.41],["Härshultasjön",14.5425,57.8732,0.41],["Nygårdssjön",13.4921,57.5529,0.4],["Holmsjön",14.6819,57.3751,0.4],["Havravikssjön",14.9883,57.6137,0.4],["Stora Skärsjön",15.0336,57.8926,0.4],["Illern",15.0154,58.0033,0.4],["Lindhultasjön",13.7058,57.8581,0.39],["Edsesjön",15.0062,57.3282,0.39],["Yttern",13.6128,57.938,0.38],["Smörhultasjön",13.4662,57.3106,0.37],["Lorasjön",14.8107,58.2283,0.37],["Albosjön",13.7781,57.2486,0.36],["Röstesjön",13.3516,57.822,0.35],["Rocksjön",14.1907,57.7759,0.35],["Käringasjön",14.2023,57.5251,0.35],["Torrmyrasjön",14.2479,57.3524,0.35],["Älgasjön",14.9813,57.239,0.35],["Bjällebosjön",14.4444,57.4297,0.35],["Hallasjön",13.3041,57.2731,0.34],["Nursjön",14.4166,57.2711,0.34],["Kvarnarpasjön",14.975,57.6475,0.34],["Hjärtnäsasjön",14.6746,57.3651,0.34],["Stora Spångasjön",13.5868,57.4811,0.33],["Höredasjön",14.9467,57.2217,0.33],["Åskogsjön",14.985,57.2767,0.33],["Älghultasjön",15.0219,57.6809,0.33],["Vagnsjön",14.7901,58.1121,0.32],["Husgärdessjön",13.6057,58.3934,0.32],["Andsjön",13.8031,57.8276,0.32],["Viredaholmssjön",14.6516,57.9097,0.32],["Västersjön",14.0778,57.7579,0.31],["Barnarpasjön",14.1822,57.7155,0.31],["Slättsjön",14.4673,57.3658,0.31],["Sjöarpasjön",13.7111,57.3437,0.3],["Gransjön",14.9916,57.284,0.29],["Kroksjön",13.5992,57.4574,0.29],["Ösjön",13.3865,57.5443,0.29],["Östra Trollsjön",13.8053,57.462,0.29],["Nackebosjön",13.8833,57.8197,0.29],["Långvattnet",13.9353,57.5585,0.29],["Nordvattnet",14.0716,58.054,0.29],["Kyrkarpssjön",14.4459,57.3385,0.29],["Hamnarydssjön",14.8449,57.6865,0.29],["Gisshultasjön",14.7861,57.6248,0.29],["Paddingetorpasjön",14.966,57.3019,0.29],["Rydssjön",13.6815,57.7561,0.28],["Grimstorpasjön",13.7723,57.9963,0.28],["Kalvasjön",13.9495,57.2667,0.28],["Ossingssjön",14.262,57.3593,0.28],["Ensjön",14.3992,57.5089,0.28],["Storsjön",14.4382,57.3141,0.28],["Övre Kvarnasjön",14.4724,57.9716,0.28],["Kopparsjön",14.3923,58.4914,0.27],["Bäsjön",14.7754,58.1034,0.27],["Bysjön",13.6063,58.4053,0.26],["Kolasjön",13.8853,57.4652,0.26],["Hörledammen",14.0582,57.2677,0.26],["Jönnen",14.1871,57.2436,0.26],["Hägghultasjön",14.5157,57.7699,0.26],["Soåsasjön",14.9209,57.6738,0.26],["Hagsjön",14.2109,57.3572,0.25],["Mellansjön",13.7961,57.4594,0.25],["Ältesjön",13.7878,57.4853,0.25],["Tranebärssjön",13.7347,58.3092,0.25],["Lillsjön",14.539,57.7856,0.25],["Rinnasjön",14.9648,58.2808,0.25],["Runnerydssjön",14.6864,57.6549,0.25],["Björnskogssjön",14.6838,57.3265,0.25],["Borrsjön",14.781,57.3687,0.25],["Fryebosjön",13.6884,57.2751,0.24],["Dagsjön",13.8345,57.7413,0.24],["Axamosjön",14.065,57.7792,0.24],["Södrasjön",14.9317,57.2455,0.24],["Ljungsjön",14.4261,57.2116,0.24],["Lilla Skärsjön",15.0253,57.8902,0.24],["Skogssjön",13.3662,57.3217,0.23],["Arvidabosjön",13.3372,57.224,0.23],["Kyrkesjön",13.5123,57.3424,0.23],["Kvarsebosjön",13.5061,57.4401,0.23],["Svanarydssjön",14.2049,57.2405,0.23],["Kojesjön",14.5448,57.8497,0.23],["Avlången",14.8299,58.037,0.23],["Ömmern",13.3363,57.925,0.22],["Tranemosjön",13.3431,57.4831,0.22],["Södra Mossebosjön",13.6875,57.5234,0.22],["Tahesjön",14.1138,57.6696,0.22],["Ängsjön",14.2097,57.6024,0.22],["Rävlingasjön",14.453,57.8833,0.22],["Knutstorpssjön",14.8526,57.7595,0.22],["Stora Bjursjön",13.6823,58.4986,0.21],["Gunnahemssjön",13.852,57.6833,0.21],["Källenässjön",13.8871,57.651,0.21],["Klingsjön",14.4067,57.4639,0.21],["Ormsjön",13.6456,58.4081,0.2],["Oxasjön",13.5333,57.6825,0.2],["Lillö sjö",13.611,57.7449,0.2],["Norra Mossebosjön",13.6944,57.5393,0.2],["Kärven",13.7284,57.2722,0.2],["Byasjön",13.8675,57.437,0.2],["Lersjön",13.9812,57.5403,0.2],["Målasjön",14.3837,57.411,0.2],["Sköldsbosjön",14.3169,57.3587,0.2],["Maren",15.0381,57.8597,0.2],["Hyngen",15.006,57.9196,0.2],["Karsjön",15.0018,57.2407,0.2],["Gällesjön",13.3743,57.2762,0.19],["Viesjön",13.4245,57.9171,0.19],["Stora Kroksjön",13.3827,57.4704,0.19],["Yasjön",13.7403,57.5303,0.19],["Töllstorpasjön",13.7675,57.366,0.19],["Björsjön",14.2875,58.3875,0.19],["Pelikroken",14.4658,57.3438,0.19],["Pukasjön",14.3916,57.8479,0.19],["Högstorpasjön",14.8847,58.0713,0.19],["Årsetsjön",14.8763,57.3117,0.19],["Björsesjön",13.3186,57.2881,0.18],["Tokebosjön",13.7834,57.8161,0.18],["Klerebodammen",14.0716,57.855,0.18],["Sydvattnet",14.0716,58.0475,0.18],["Stora Havsjön",14.0947,58.1065,0.18],["Frösjön",14.3906,57.2016,0.18],["Gettersrydsjön",14.4241,57.404,0.18],["Löbbosjön",13.3964,57.266,0.17],["Kolvåsasjön",13.5354,57.3953,0.17],["Lilla Bjursjön",13.6797,58.4927,0.17],["Eggbysjön",13.6496,58.4243,0.17],["Agnsjö",13.3399,57.8514,0.17],["Algutstorpasjön",13.4166,57.5116,0.17],["Stomsjön",13.5806,57.5629,0.17],["Lagårdssjön",13.766,57.2537,0.17],["Gravjön",13.887,57.9702,0.17],["Kyllesjön",13.9052,57.4484,0.17],["Norresjö",14.3256,57.5169,0.17],["Sjöarydssjön",14.5438,57.433,0.17],["Vässjön",14.7582,58.1162,0.17],["Klintasjön",14.83,58.2419,0.17],["Trehörningstorpssjön",14.9509,58.0762,0.17],["Kvänsåsasjön",14.9954,57.6839,0.17],["Tångerdasjön",15.0615,57.4626,0.17],["Granshultasjön",15.0601,57.2189,0.17],["Morgensjön",13.4933,57.3241,0.16],["Gärdessjön",13.8568,57.4066,0.16],["Tohultasjön",14.4024,57.5219,0.16],["Ingsbergssjön",14.7037,57.6539,0.16],["Lille-Malen",13.3934,57.3715,0.15],["Ilasjön",13.4068,57.2148,0.15],["Bjärsjön",13.6528,58.3347,0.15],["Vartoftasjön",13.6706,58.0863,0.15],["Rörsjön",13.8367,57.727,0.15],["Översjön",14.7757,58.1817,0.15],["Högakullasjön",14.8583,57.6038,0.15],["Lappsjön",14.4713,57.9024,0.14],["Stavsjön",14.3761,57.6218,0.14],["Nedre Kvarnasjön",14.463,57.9652,0.14],["Handskerydssjön",14.6988,57.6424,0.14],["Rödvattnet",13.9413,57.5497,0.13],["Dammen",14.1869,57.6055,0.13],["Järsnäsa Lillesjö",14.5571,57.771,0.13],["Laggarebosjön",14.3501,57.7485,0.13],["Långsjön",14.5621,58.0496,0.13],["Sätersforsdammen",13.9726,57.9398,0.12],["Sjövikssjön",14.0505,57.8369,0.12],["Enesjön",14.0757,58.0458,0.12],["Moagölen",14.4122,57.6957,0.12],["Uddebosjön",14.4214,57.7596,0.12],["Hovgöl",14.731,58.0696,0.12],["Ångsjön",13.8769,57.6405,0.11],["Lilla Havssjön",14.0867,58.1044,0.11],["Stora Öjasjön",14.0791,58.0647,0.11],["Krokasjön",14.2117,57.613,0.11],["Dundersjön",14.5451,57.7042,0.11],["Godebrunnasjön",14.5723,58.0561,0.11],["Gyllingesjön",14.5825,58.1047,0.11],["Adelövsjön",14.6659,58.0331,0.11],["Lillesjö",13.8757,57.8216,0.1],["Boerydssjön",14.053,57.6929,0.1],["Linnösgölen",14.2492,57.6602,0.1],["Huskvarnaån",14.3091,57.7755,0.1],["Ulvstorpasjön",14.0947,57.7568,0.09],["Svanasjön",14.0997,58.0888,0.09],["Prinsasjöarna",14.0898,58.0511,0.09],["Klackarpssjön",14.4556,57.7246,0.09],["Toen",14.665,57.9163,0.09],["Sågeviksdammen",13.8656,57.6731,0.08],["Stora Grubben",14.1081,58.0967,0.08],["Kvarnsjön",14.2156,57.5878,0.08],["Finnerydssjön",14.5432,57.7574,0.08],["Kulebosjön",14.6058,57.8302,0.08],["Fallegölen",14.7268,57.6983,0.08],["Vättern",14.24,57.87,1892.07]];
+const VER='202612182034';
+const TOTAL=716781;
+const REGIONS=[{"id":"norrbotten","n":"Norrbotten","g":"Norrland","k":"Lapland Lappland Kiruna Abisko Luleå Jokkmokk Sápmi","b":[15.377,65.061,24.167,69.06],"c":"SE-BD"},{"id":"vasterbotten","n":"Västerbotten","g":"Norrland","k":"Lapland Lappland Umeå Skellefteå","b":[14.326,63.406,21.614,66.345],"c":"SE-AC"},{"id":"jamtland","n":"Jämtland","g":"Norrland","k":"Härjedalen Åre Östersund","b":[11.975,61.564,16.999,65.119],"c":"SE-Z"},{"id":"vasternorrland","n":"Västernorrland","g":"Norrland","k":"High Coast Höga kusten Ångermanland Medelpad Sundsvall Örnsköldsvik","b":[14.78,62.137,19.286,64.027],"c":"SE-Y"},{"id":"gavleborg","n":"Gävleborg","g":"Norrland","k":"Hälsingland Gästrikland Gävle","b":[14.446,60.189,17.642,62.343],"c":"SE-X"},{"id":"dalarna","n":"Dalarna","g":"Svealand","k":"Falun Mora Sälen Rättvik Siljan","b":[12.138,59.854,16.705,62.267],"c":"SE-W"},{"id":"varmland","n":"Värmland","g":"Svealand","k":"Karlstad","b":[11.691,58.725,14.476,61.056],"c":"SE-S"},{"id":"orebro","n":"Örebro","g":"Svealand","k":"Närke Bergslagen","b":[14.285,58.646,15.798,60.111],"c":"SE-T"},{"id":"vastmanland","n":"Västmanland","g":"Svealand","k":"Västerås Sala","b":[15.422,59.198,16.966,60.195],"c":"SE-U"},{"id":"uppsala","n":"Uppsala","g":"Svealand","k":"Uppland","b":[16.692,59.383,18.858,60.662],"c":"SE-C"},{"id":"stockholm","n":"Stockholm","g":"Svealand","k":"Stockholm archipelago skärgård Södertälje","b":[17.244,58.737,19.507,60.276],"c":"SE-AB"},{"id":"sodermanland","n":"Södermanland","g":"Svealand","k":"Sörmland Nyköping Eskilstuna","b":[15.617,58.601,17.708,59.531],"c":"SE-D"},{"id":"ostergotland","n":"Östergötland","g":"Götaland","k":"Linköping Norrköping Vadstena","b":[14.418,57.7,17.067,59.019],"c":"SE-E"},{"id":"jonkoping","n":"Jönköping","g":"Götaland","k":"Småland Gränna Visingsö Vättern","b":[13.077,56.879,15.666,58.191],"c":"SE-F"},{"id":"kronoberg","n":"Kronoberg","g":"Götaland","k":"Småland Växjö","b":[13.298,56.359,15.836,57.239],"c":"SE-G"},{"id":"kalmar","n":"Kalmar","g":"Götaland","k":"Öland Småland Glasriket","b":[15.337,56.196,17.151,58.142],"c":"SE-H"},{"id":"gotland","n":"Gotland","g":"Götaland","k":"Visby Fårö","b":[17.956,56.906,19.35,58.399],"c":"SE-I"},{"id":"blekinge","n":"Blekinge","g":"Götaland","k":"Karlskrona","b":[14.39,55.99,16.067,56.504],"c":"SE-K"},{"id":"skane","n":"Skåne","g":"Götaland","k":"Scania Malmö Lund Helsingborg Österlen","b":[12.446,55.337,14.586,56.533],"c":"SE-M"},{"id":"halland","n":"Halland","g":"Götaland","k":"Halmstad Varberg","b":[11.869,56.324,13.694,57.598],"c":"SE-N"},{"id":"vastragotaland","n":"Västra Götaland","g":"Götaland","k":"Gothenburg Göteborg Bohuslän Dalsland west coast","b":[10.969,57.146,14.779,59.264],"c":"SE-O"}];
+const META={"scanned":746,"picked":562};
 const ICON={
 history:'<path d="M3 21h18M5 21V9h2V6h2v3h2V6h2v3h2V6h2v3h2v12"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>',
 museums:'<path d="M3 21h18M4 18h16M12 3 3 8h18z"/><path d="M6 11v7M10 11v7M14 11v7M18 11v7"/>',
@@ -546,7 +566,7 @@ action:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
 family:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0"/><circle cx="9" cy="9.5" r=".8" fill="currentColor"/><circle cx="15" cy="9.5" r=".8" fill="currentColor"/>',
 winter:'<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/><path d="m9 4 3 2 3-2M9 20l3-2 3 2"/>',
 food:'<path d="M4 9h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10.5h1.5a2.5 2.5 0 0 1 0 5h-2"/><path d="M8 3v3M12 3v3M4 21h14"/>',
-trips:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+towns:'<path d="M3 21h18M5 21V11l4-3 4 3v10M13 21v-7l3-3 3 3v7"/><path d="M8 14h2M8 17h2M15.5 16h1"/>',
 open:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 season:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 free:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
@@ -566,38 +586,50 @@ warn:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
 tip:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
 route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h8"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'};
+pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+inview:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.5"/>'};
 const CATS=[
  {id:'history',n:'History',l:'History and churches',s:'#b45309',t:'#f59e0b'},
  {id:'museums',n:'Museums',l:'Museums and culture',s:'#7c3aed',t:'#a78bfa'},
  {id:'nature',n:'Nature',l:'Nature and trails',s:'#15803d',t:'#4ade80'},
  {id:'views',n:'Views',l:'Viewpoints',s:'#0e7490',t:'#22d3ee'},
- {id:'water',n:'Water',l:'Beaches and water',s:'#0369a1',t:'#38bdf8'},
+ {id:'water',n:'Water',l:'Beaches, lakes and islands',s:'#0369a1',t:'#38bdf8'},
  {id:'action',n:'Action',l:'Sport and thrills',s:'#dc2626',t:'#f87171'},
  {id:'family',n:'Family',l:'Kids and family',s:'#db2777',t:'#f472b6'},
  {id:'winter',n:'Winter',l:'Winter fun',s:'#4338ca',t:'#818cf8'},
  {id:'food',n:'Food',l:'Fika and food',s:'#c2410c',t:'#fb923c'},
- {id:'trips',n:'Day trips',l:'Day trips',s:'#475569',t:'#94a3b8'}];
-const FLAGS=[['open','Open now'],['season','In season'],['free','Free'],['kids','Kids'],['indoor','Rainy day'],['view','Views'],['dog','Dogs welcome'],['date','Date idea'],['access','Step-free']];
+ {id:'towns',n:'Towns',l:'Towns and old quarters',s:'#475569',t:'#94a3b8'}];
+const FLAGS=[['inview','In map view'],['open','Open now'],['season','In season'],['free','Free'],['kids','Kids'],['indoor','Rainy day'],['view','Views'],['dog','Dogs welcome'],['date','Date idea'],['access','Step-free']];
 const COLLS=[
- {id:'granna',t:'Gränna and Visingsö in a day',d:'A castle with a view, candy pulling, a polar balloon museum and the ferry to an island of ruins.',ids:['brahehus','granna','polkapojkarna','grennamuseum','grannahamn','visingso','visingsborg','brahekyrkan','kumlaby'],img:'visingsborg',h:'Full day'},
- {id:'falls',t:'Waterfall hunt',d:'From a hidden 20 m drop in town to the mill village of Röttle and the beech gorges of Västanå.',ids:['dalvik','hassafall','dunkehalla','huskvarnafallen','pustaleden','rottle','vastana','ravafallet'],img:'rottle',h:'1–2 days'},
- {id:'rain',t:'Rainy day in town',d:'Trolls and matches, science and puzzles, then warm water when the weather turns.',ids:['lansmuseum','tandsticksmuseet','upptech','escapehouse','finduzz','prisonisland','husqvarnamuseum','rosenlundsbadet'],img:'tandsticksmuseet',h:'Full day'},
- {id:'winter',t:'Winter in Jönköping',d:'Skating under lights, a ski slope in town, hockey nights and a sauna with a cold dip.',ids:['skeppsbron','raslatt','jarabacken','oxnegarden','vapenvallen','hv71','finska','isaberg'],img:'hv71',h:'A winter week'},
- {id:'sunset',t:'Sunset viewpoints',d:'The best places to watch the sun drop into Vättern, from the city shore to the cliffs.',ids:['rosenlundsbankar','bankerydutsikt','utsikten','brunstorpsberget','talludden','tegner','brahehus','tabergstoppen'],img:'utsikten',h:'Evenings'},
- {id:'fika',t:'Fika crawl',d:'Classic pastry shops in town, then a cottage café and an apple farm on the hillside.',ids:['lindstroms','napoleon','malmborgs','bernards','rosetten','wallentins','kroatorpet','rudenstams','centralbageriet'],img:null,h:'Half day'},
- {id:'kids',t:'Family day out',d:'Alpacas and a bird museum in the park, playgrounds, a beach and a giant by the motorway.',ids:['stadsparken','fagelmuseet','lansmuseum','kalgarden','vikingaskeppet','vatterstranden','liljeholmen','vist'],img:'fagelmuseet',h:'Full day'},
- {id:'castles',t:'Castles and ruins',d:'Four centuries of stone, from a royal island fortress to a moated Renaissance palace.',ids:['bastion','rosenlundsherrgard','brahehus','visingsborg','nas','vadstena'],img:'brahehus',h:'1–2 days'},
- {id:'date',t:'Date night',d:'Small plates in the old match quarter, an indie film or a concert, and a walk by the lake.',ids:['tandsticksomradet','tegel','folketsbio','spira','teater','oxo','rosenlundsbankar','finska'],img:'spira',h:'Evening'}];
+ {id:'stockholm',t:'Stockholm classics',w:'Stockholm',d:'The old town, the palace and the City Hall tower, then the Södermalm cliffs and the warship Vasa.',ids:['gamlastan','storkyrkan','slottet','riddarholmskyrkan','stadshuset','monteliusvagen','fotografiska','vasa','skansen'],img:'vasa',h:'1–2 days'},
+ {id:'djurgarden',t:'Djurgården museum island',w:'Stockholm',d:'A royal park island packed with museums, from Pippi Longstocking to ABBA, a funfair and an open-air museum.',ids:['junibacken','vasa','nordiska','liljevalchs','abba','gronalund','skansen','rosendal','waldemarsudde'],img:'skansen',h:'Full day'},
+ {id:'archipelago',t:'Stockholm archipelago hop',w:'Stockholm',d:'Island ferries from the city to a fortress town, a green swimming island and the sailing village of Sandhamn.',ids:['fjaderholmarna','vaxholm','vaxholmsfastning','grinda','sandhamn','uto'],img:'grinda',h:'2–3 days'},
+ {id:'vikings',t:'Viking trail round Lake Mälaren',w:'Stockholm and Uppsala',d:'Gold and rune stones in the museums, then Birka, Sigtuna and the royal mounds of Gamla Uppsala.',ids:['historiska','vikingaliv','birka','sigtuna','gamlauppsala','anundshog'],img:'gamlauppsala',h:'2 days'},
+ {id:'malaren',t:'Castles around Lake Mälaren',w:'Mälaren valley',d:'Royal palaces and Renaissance castles on the shores of Sweden\'s third largest lake.',ids:['slottet','drottningholm','tullgarn','gripsholm','stromsholm','angsoslott','uppsalaslott','wiks','skokloster'],img:'drottningholm',h:'2–3 days'},
+ {id:'gothenburg',t:'Gothenburg on foot',w:'Gothenburg',d:'Fish church, wooden houses and giant buns, a hill fort view, art and science, and the city\'s famous funfair.',ids:['feskekorka','haga','skansenkronan','slottsskogen','gbgkonstmuseum','rohsska','universeum','varldskultur','liseberg'],img:'haga',h:'Full day'},
+ {id:'bohuslan',t:'Bohuslän coast road trip',w:'West coast',d:'Island towns, a fjord, red boathouses and Bronze Age rock art on the granite coast up to Norway.',ids:['marstrand','astol','lysekil','smogen','nordensark','fjallbacka','grebbestad','tanum','kosterhavet'],img:'smogen',h:'3–5 days'},
+ {id:'skane',t:'Skåne south coast',w:'Skåne',d:'White beaches, a ship of standing stones, a medieval keep and the apple country of Österlen.',ids:['skanor','foteviken','trelleborgen','ystad','alesstenar','sandhammaren','glimmingehus','kivik','kungagraven','stenshuvud'],img:'alesstenar',h:'2–3 days'},
+ {id:'kullen',t:'Helsingborg, Kullaberg and Bjäre',w:'Skåne',d:'A tower over the strait, a royal garden, fishing villages and the cliffs of Kullaberg and Hovs hallar.',ids:['karnan','dunkers','fredriksdal','sofiero','arild','molle','kullaberg','kullenfyr','torekov','hovshallar'],img:'kullaberg',h:'2 days'},
+ {id:'gotland',t:'Gotland loop',w:'Gotland',d:'The walled town of Visby, caves and cliffs, then the sea stacks of Fårö and the island\'s quiet south.',ids:['visby','ringmuren','gotlandsmuseum','lummelunda','faro','langhammars','sudersand','ljugarn','hoburgen','hogklint'],img:'visby',h:'3–4 days'},
+ {id:'oland',t:'Öland and Kalmar',w:'Kalmar and Öland',d:'A Renaissance castle, a royal summer palace, rock stacks and ancient forts across a long limestone island.',ids:['kalmarslott','borgholm','solliden','byrum','trollskogen','ismantorp','graborg','alvaret','eketorp','langejan'],img:'kalmarslott',h:'2–3 days'},
+ {id:'dalarna',t:'Dalarna, Siljan and folk art',w:'Dalarna',d:'The copper mine, Carl Larsson\'s home, lake villages, a quarry concert stage and the Dala horse makers.',ids:['falugruva','carllarsson','leksand','tallberg','rattvik','dalhalla','nusnas','mora','zorn'],img:'carllarsson',h:'2–3 days'},
+ {id:'highcoast',t:'High Coast',w:'Västernorrland',d:'A giant bridge, red granite hills, a crevice hike and old fishing islands on the world\'s highest coastline.',ids:['hogakustenbron','mannaminne','norrfallsviken','skuleberget','skuleskogen','slattdalsskrevan','ulvon','trysunda'],img:'skuleberget',h:'2–3 days'},
+ {id:'jamtland',t:'Åre and Jämtland',w:'Jämtland',d:'Lake monster legends, an open-air museum, waterfalls and Sweden\'s biggest ski mountain.',ids:['froson','jamtli','ristafallet','are','areskutan','tannforsen','storlien'],img:'tannforsen',h:'2–4 days'},
+ {id:'lapland',t:'Lapland in winter',w:'Norrbotten',d:'An ice hotel, the mine town of Kiruna and the northern-light skies of Abisko.',ids:['kirunakyrka','kirunagruva','icehotel','jukkasjarvikyrka','abisko','aurorasky','lapporten','bjorkliden','riksgransen'],img:'abisko',h:'4–6 days'},
+ {id:'sapmi',t:'Sami culture and church towns',w:'Norrbotten',d:'Church towns of tiny cottages, Sami silver and the mountain museum of Jokkmokk.',ids:['gammelstad','lappstaden','silvermuseet','ajtte','jokkmokk','storasjofallet'],img:'gammelstad',h:'3–4 days'},
+ {id:'parks',t:'National parks, south to north',w:'All of Sweden',d:'Beech valleys, an old-growth forest, the highest waterfall, a coastal crevice and Lapland\'s mountains.',ids:['soderasen','stenshuvud','asnen','norrakvill','tiveden','tyresta','garphyttan','fulufjallet','skuleskogen','muddus','abisko'],img:'fulufjallet',h:'A summer'},
+ {id:'granna',t:'Gränna and Visingsö in a day',w:'Near Jönköping',d:'A castle with a view, candy pulling, a polar balloon museum and the ferry to an island of ruins.',ids:['brahehus','granna','polkapojkarna','grennamuseum','grannahamn','visingso','visingsborg','brahekyrkan','kumlaby'],img:'visingsborg',h:'Full day'},
+ {id:'falls',t:'Waterfall hunt near Jönköping',w:'Near Jönköping',d:'From a hidden 20 m drop in town to the mill village of Röttle and the beech gorges of Västanå.',ids:['dalvik','hassafall','dunkehalla','huskvarnafallen','pustaleden','rottle','vastana','ravafallet'],img:'rottle',h:'1–2 days'},
+ {id:'sunset',t:'Sunset over Lake Vättern',w:'Jönköping',d:'The best places to watch the sun drop into Vättern, from the city shore to the cliffs.',ids:['rosenlundsbankar','bankerydutsikt','utsikten','brunstorpsberget','talludden','tegner','brahehus','tabergstoppen'],img:'utsikten',h:'Evenings'}];
 const SEASONS={
- winter:{n:'Winter',m:[12,1,2],p:[['skeppsbron','Skate under Christmas lights by Munksjön'],['raslatt','A free 400 m loop of ice'],['jarabacken','Ski in town after work'],['hv71','Hockey season is in full swing'],['finska','Sauna, then a dip in the icy lake'],['oxnegarden','Sledding and ski tracks above Huskvarna'],['rosenlundsbadet','Warm water when it is minus outside'],['isaberg','Proper ski slopes an hour away'],['lansmuseum','John Bauer’s trolls on a dark afternoon'],['lindstroms','Coffee and cake to warm up'],['husqvarnamuseum','Guns, bikes and sewing machines indoors'],['bauergarden','A lakeside sauna in the forest']]},
- spring:{n:'Spring',m:[3,4,5],p:[['storemosse','Cranes return to the bog in spring'],['rottle','Falls at their fullest with meltwater'],['dalvik','The gorge roars after the thaw'],['hassafall','An easy walk as the woods turn green'],['vastana','Fresh beech leaves and spring flowers'],['dumme','Birdsong along the boardwalks'],['utsikten','Clear evenings over Vättern'],['rudenstams','Apple trees in blossom in May'],['tegner','Climb above the new green forest'],['rasmuskvarn','The old mill opens in May'],['visingso','Quiet island roads before summer'],['fiskeback','Look for moose in the old forest']]},
- summer:{n:'Summer',m:[6,7,8],p:[['vatterstranden','Swim in clear Vättern water'],['visingso','Bike the island, then ice cream'],['grannahamn','Harbour life and the island ferry'],['kajaxi','Paddle Vättern on a calm day'],['trolska','Boat through the lakes east of Gränna'],['roempke','Swim with horses on Visingsö'],['rosarium','The roses are in full bloom'],['domsand','Sandy beach and piers in Habo'],['hogtlagt','Treetop courses by Axamo lake'],['brunstorpsbadet','A heated 50 m pool with a lake view'],['nordicadventures','Wild camping by canoe'],['persgarden','Carrot cake in a farm garden']]},
- autumn:{n:'Autumn',m:[9,10,11],p:[['stromsberg','Autumn colours in the ravine'],['hokensas','Crisp hikes on the pine ridge'],['huskvarnabergen','Golden hills above Huskvarna'],['tabergreservat','Long views from the iron mountain'],['omberg','Beech forest in full colour'],['rudenstams','Apple season at the farm shop'],['vadstena','A castle visit for a grey day'],['spira','Concert season begins'],['pustaleden','Waterfalls full after the rain'],['eksjo','The wooden town in low autumn light'],['kroatorpet','Big pastries on a cold day'],['elmia','Big fairs and DreamHack']]}};
-const SYN={swim:'beach bath bad badplats pool',beach:'swim strand',bath:'swim beach pool',fika:'cafe coffee cake bakery konditori pastry bun',coffee:'fika cafe',cafe:'fika coffee',cake:'fika konditori pastry',food:'restaurant eat lunch dinner fika',eat:'food restaurant',lunch:'restaurant food',hike:'trail walk leden nature reserve',walk:'trail hike path',trail:'hike walk leden',castle:'ruin borg slott palace manor',ruin:'castle',church:'kyrka',kids:'family children playground',family:'kids children',children:'kids family',rain:'indoor',rainy:'indoor',indoor:'rain',view:'viewpoint utsikt lookout sunset panorama',sunset:'view viewpoint',ski:'slope skiing slalom',skate:'ice rink skating',skating:'ice rink skate',ice:'skate rink hockey',sauna:'bastu',candy:'polkagris sweets',sweets:'polkagris candy',polkagris:'candy',waterfall:'fall falls fallet vattenfall',falls:'waterfall fallet',kayak:'canoe paddle kanot',canoe:'kayak paddle',paddle:'kayak canoe',boat:'ferry kayak canoe',dog:'dogs',museum:'museet exhibition',climb:'climbing ropes boulder',bike:'cycle cycling rental',golf:'disc minigolf',horse:'riding stable horses',date:'romantic',free:'gratis',shop:'shopping mall market',shopping:'shop mall',island:'visingso',christmas:'jul market'};
+ winter:{n:'Winter',m:[12,1,2],p:[['icehotel','Sleep or tour in a hotel carved from river ice'],['aurorasky','Northern lights from a mountain top'],['abisko','Clear Arctic skies for the aurora'],['are','Sweden\'s biggest ski mountain'],['salen','Family skiing in Dalarna'],['kungstradgarden','Skate in central Stockholm'],['gavlebocken','The giant straw goat of Advent'],['jokkmokk','The Sami winter market in February'],['vasaloppet','Ski the tracks of the great race'],['liseberg','A Christmas market of lights'],['kallbadhuset','Hot sauna, then the icy sea'],['vasa','A warm museum on a dark day']]},
+ spring:{n:'Spring',m:[3,4,5],p:[['hornborgasjon','Thousands of dancing cranes in April'],['takern','Bird migration at the reed lake'],['dalbysoderskog','Wood anemones carpet the forest'],['soderasen','Fresh green beech valleys'],['sofiero','Rhododendrons in late May'],['ottenby','Migrating birds at Öland\'s tip'],['kinnekulle','The flower mountain in bloom'],['garphyttan','Spring flowers on old meadows'],['storemosse','Cranes return to the bog'],['njupeskar','Meltwater makes the falls roar'],['riksgransen','Ski in the midnight sun'],['linnetradgarden','Linnaeus\'s garden wakes up']]},
+ summer:{n:'Summer',m:[6,7,8],p:[['kosterhavet','Swim and bike in a marine park'],['smogen','Shrimps on the boardwalk'],['faro','Sea stacks and empty beaches'],['visby','The walled town in full summer life'],['tylosand','Long sunset swims'],['siljan','Midsummer by the lake'],['dalhalla','A concert in a quarry'],['alw','Pippi and Emil come alive'],['kungsleden','Hike under the midnight sun'],['hogakusten','Hike the world\'s highest coastline'],['sandhamn','Sailing village in the outer archipelago'],['klaralven','Drift down a river on a timber raft']]},
+ autumn:{n:'Autumn',m:[9,10,11],p:[['abisko','Red birches and the first auroras'],['fulufjallet','Golden birches on the plateau'],['tiveden','Misty boulder forest'],['soderasen','Beech valleys turn gold'],['kivik','Apple harvest in Österlen'],['skanor','Birds of prey on the move'],['grebbestad','Oyster season begins'],['lapporten','The Lapland gate in autumn colours'],['tyresta','Old forest close to Stockholm'],['omberg','Beech forest in full colour'],['falugruva','Underground when it rains'],['vasa','A rainy-day classic']]}};
+const SYN={swim:'beach bath bad badplats pool',beach:'swim strand',bath:'swim beach pool',fika:'cafe coffee cake bakery konditori pastry bun',coffee:'fika cafe',cafe:'fika coffee',cake:'fika konditori pastry',food:'restaurant eat lunch dinner fika',eat:'food restaurant',lunch:'restaurant food',hike:'trail walk leden nature reserve',walk:'trail hike path',trail:'hike walk leden',castle:'ruin borg slott palace manor',ruin:'castle',church:'kyrka',kids:'family children playground',family:'kids children',children:'kids family',rain:'indoor',rainy:'indoor',indoor:'rain',view:'viewpoint utsikt lookout sunset panorama',sunset:'view viewpoint',ski:'slope skiing slalom',skate:'ice rink skating',skating:'ice rink skate',ice:'skate rink hockey',sauna:'bastu',candy:'polkagris sweets',sweets:'polkagris candy',polkagris:'candy',waterfall:'fall falls fallet vattenfall',falls:'waterfall fallet',kayak:'canoe paddle kanot',canoe:'kayak paddle',paddle:'kayak canoe',boat:'ferry kayak canoe',dog:'dogs',museum:'museet exhibition',climb:'climbing ropes boulder',bike:'cycle cycling rental',golf:'disc minigolf',horse:'riding stable horses',date:'romantic',free:'gratis',shop:'shopping mall market',shopping:'shop mall',christmas:'jul market',island:'ö skärgård archipelago islands',archipelago:'island skärgård',castle:'slott palace fortress borg',palace:'slott castle royal',fortress:'fästning castle fort',cathedral:'domkyrka church',lake:'sjö sjön',mountain:'fjäll berg peak',park:'nationalpark reserve',aurora:'northern lights norrsken',northern:'aurora norrsken',viking:'vikings rune runestone',rune:'viking runestone',sami:'sápmi samisk reindeer',reindeer:'sami',moose:'älg elk',rapids:'fors forsen waterfall',zoo:'animals djurpark',animals:'zoo djurpark wildlife',seal:'seals sälar',unesco:'world heritage'};
 const PAL={
- light:{land:'#eef0e8',forest:'#d3e4c6',wetland:'#dde9dc',crop:'#f3f1e2',urban:'#e7e5e1',park:'#c9e4bb',reserve:'#bfe0ad',reserveLine:'#5f9a50',golf:'#cfe8bb',cem:'#d6e2cf',ind:'#e6e2e9',res:'#e8e4de',pitch:'#c5e4b8',water:'#a6d0ea',hsS:'rgba(52,72,60,.5)',hsH:'rgba(255,255,255,.55)',minor:'#ffffff',road:'#ffffff',prim:'#fff1c2',trunk:'#fbd896',mw:'#f4bd72',casing:'#cbc4b8',path:'#9c8b74',rail:'#979da4',ferry:'#3a86bd',bld:'#d8d1c8',lbl:'#1f252c',lbl2:'#59636e',halo:'rgba(255,255,255,.92)',wl:'#2b6c96',route:'#c4122f',sky:'#b9d7ee',hor:'#eaf2f7',fog:'#eef2ec'},
- dark:{land:'#171b20',forest:'#19251f',wetland:'#1a2425',crop:'#1d2024',urban:'#212429',park:'#1c2c21',reserve:'#1e3323',reserveLine:'#3f7f4b',golf:'#1e2f21',cem:'#1c251f',ind:'#232129',res:'#1f2227',pitch:'#1e2f22',water:'#0d2a3f',hsS:'rgba(0,0,0,.62)',hsH:'rgba(130,150,170,.16)',minor:'#2b3037',road:'#383e47',prim:'#56503f',trunk:'#6b583a',mw:'#86683b',casing:'#0e1114',path:'#5a5246',rail:'#525860',ferry:'#4d9edb',bld:'#2a2f36',lbl:'#e2e6eb',lbl2:'#97a1ac',halo:'rgba(10,12,15,.9)',wl:'#7db4da',route:'#ff6b7d',sky:'#0a1320',hor:'#1b2a3a',fog:'#13191f'}};
+ light:{grass:'#e7efda',shrub:'#e4ead4',barren:'#ebe8e1',snow:'#f8fafc',moss:'#e3eadb',np:'#b9dda5',npLine:'#4f8f3f',ski:'#e6f0fa',beach:'#f5ecc8',glacier:'#f6f9fc',plaza:'#ebe7e1',mask:'rgba(236,237,232,.62)',bnd:'#8a7b91',bnd2:'#a598ad',peak:'#7a5c3e',isl:'#4c5a66',npl:'#2f6f3a',land:'#eef0e8',forest:'#d3e4c6',wetland:'#dde9dc',crop:'#f3f1e2',urban:'#e7e5e1',park:'#c9e4bb',reserve:'#bfe0ad',reserveLine:'#5f9a50',golf:'#cfe8bb',cem:'#d6e2cf',ind:'#e6e2e9',res:'#e8e4de',pitch:'#c5e4b8',water:'#a6d0ea',hsS:'rgba(52,72,60,.5)',hsH:'rgba(255,255,255,.55)',minor:'#ffffff',road:'#ffffff',prim:'#fff1c2',trunk:'#fbd896',mw:'#f4bd72',casing:'#cbc4b8',path:'#9c8b74',rail:'#979da4',ferry:'#3a86bd',bld:'#d8d1c8',lbl:'#1f252c',lbl2:'#59636e',halo:'rgba(255,255,255,.92)',wl:'#2b6c96',route:'#c4122f',sky:'#b9d7ee',hor:'#eaf2f7',fog:'#eef2ec'},
+ dark:{grass:'#1b221d',shrub:'#1c221e',barren:'#202125',snow:'#272c33',moss:'#1b231f',np:'#1f3b27',npLine:'#4a8a55',ski:'#1f2a36',beach:'#2b2920',glacier:'#2b3139',plaza:'#22252a',mask:'rgba(10,12,15,.5)',bnd:'#8a7f95',bnd2:'#5d5468',peak:'#c9a780',isl:'#a3b3c2',npl:'#86d196',land:'#171b20',forest:'#19251f',wetland:'#1a2425',crop:'#1d2024',urban:'#212429',park:'#1c2c21',reserve:'#1e3323',reserveLine:'#3f7f4b',golf:'#1e2f21',cem:'#1c251f',ind:'#232129',res:'#1f2227',pitch:'#1e2f22',water:'#0d2a3f',hsS:'rgba(0,0,0,.62)',hsH:'rgba(130,150,170,.16)',minor:'#2b3037',road:'#383e47',prim:'#56503f',trunk:'#6b583a',mw:'#86683b',casing:'#0e1114',path:'#5a5246',rail:'#525860',ferry:'#4d9edb',bld:'#2a2f36',lbl:'#e2e6eb',lbl2:'#97a1ac',halo:'rgba(10,12,15,.9)',wl:'#7db4da',route:'#ff6b7d',sky:'#0a1320',hor:'#1b2a3a',fog:'#13191f'}};
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 const BASE=location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'');
@@ -610,11 +642,13 @@ const svg=(k,s=18,w=1.9)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" f
 const CAT={};CATS.forEach(c=>CAT[c.id]=c);
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],DAYL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const KEY='jkpg-activity-map-v1';
+const KEY='sweden-activity-map-v1';
 const ccv=c=>`--cc:light-dark(${c.s},${c.t});--cb:${c.s};--pc:${c.s}`;
 let P=[],byId={},T=nowSE();
-const S={q:'',cats:new Set(),flags:new Set(),sort:'top',coll:null,sel:null,tab:'ex'};
-let day=[];try{day=(JSON.parse(localStorage.getItem(KEY))||{}).day||[]}catch(e){}
+const S={q:'',cats:new Set(),flags:new Set(),sort:'top',coll:null,sel:null,tab:'ex',rg:''};
+const RG={};REGIONS.forEach(r=>RG[r.id]=r);
+let ME=null,meMk=null,VB=null;
+let day=[];try{day=(JSON.parse(localStorage.getItem(KEY))||JSON.parse(localStorage.getItem('jkpg-activity-map-v1'))||{}).day||[]}catch(e){}
 const saveDay=()=>{try{localStorage.setItem(KEY,JSON.stringify({day}))}catch(e){}};
 
 /* ---------- time and status ---------- */
@@ -640,19 +674,20 @@ function status(p){
 function stHTML(p,withKm=true){
  const s=status(p);const parts=[];
  if(s.k!=='u')parts.push(`<span class="${s.k}">${esc(s.t)}</span>${s.x?' '+esc(s.x):''}`);
- if(withKm)parts.push(p.km<1?'In the centre':nf1.format(p.km)+' km away');
+ if(withKm&&ME)parts.push(kmTxt(hav(ME,[p.lat,p.lng]))+' away');
  return parts.join(' · ');
 }
 const hav=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r;const x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 function durH(d){if(!d)return 1;d=d.toLowerCase();if(d.includes('full'))return 7;if(d.includes('half'))return 4;if(d.includes('day'))return 8;
  const n=d.match(/[\d.]+/g)||['1'];const v=n.length>1?(+n[0]+ +n[1])/2:+n[0];return d.includes('min')?v/60:v}
+const kmTxt=k=>k<1?Math.round(k*1000/50)*50+' m':(k<10?nf1.format(k):nf.format(Math.round(k)))+' km';
 const fmtH=h=>h<1?Math.round(h*60/5)*5+' min':(Math.round(h*2)/2)+' h';
 
 /* ---------- search ---------- */
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 function buildIndex(p){
  const c=CAT[p.c],tg=(p.tg||[]).map(t=>(FLAGS.find(f=>f[0]===t)||[0,t])[1]).join(' ');
- p._ix=[[norm(p.n),5],[norm(p.a),2.5],[norm(c.n+' '+c.l),2],[norm(tg),2],[norm((p.rt||[]).map(r=>r[0]).join(' ')),1.2],[norm([p.b,p.lo,p.tp,p.hd,p.pn].join(' ')),1]].map(([s,w])=>[s.split(' '),w]);
+ p._ix=[[norm(p.n),5],[norm(p.a+' '+(RG[p.rg]?RG[p.rg].n+' '+(RG[p.rg].k||''):'')),2.5],[norm(c.n+' '+c.l),2],[norm(tg),2],[norm((p.rt||[]).map(r=>r[0]).join(' ')),1.2],[norm([p.b,p.lo,p.tp,p.hd,p.pn].join(' ')),1]].map(([s,w])=>[s.split(' '),w]);
 }
 function matchTok(p,t){
  let best=0;
@@ -669,19 +704,23 @@ function score(p,toks){
  return s;
 }
 const bayes=p=>p.r?(p.rc/(p.rc+40))*p.r+(40/(p.rc+40))*4.3:4.15;
+const pick=p=>p.sc||0;
 
 /* ---------- filtering ---------- */
+const refPt=()=>{if(ME)return ME;if(map&&mapReady){const c=map.getCenter();return[c.lat,c.lng]}return[62,16]};
 function filtered(opts={}){
  const toks=norm(S.q).split(' ').filter(t=>t.length>1||/\d/.test(t));
  const coll=S.coll&&COLLS.find(c=>c.id===S.coll);
  let L=coll?coll.ids.map(id=>byId[id]).filter(Boolean):P.slice();
  const out=[];
  for(const p of L){
+  if(S.rg&&p.rg!==S.rg)continue;
   if(!opts.noCat&&S.cats.size&&!S.cats.has(p.c))continue;
   let ok=true;
   for(const f of S.flags){
    if(f==='open'){if(status(p).open!==true){ok=false;break}}
    else if(f==='season'){if(!inSeason(p)||p.tc){ok=false;break}}
+   else if(f==='inview'){if(VB&&!(p.lng>=VB[0]&&p.lng<=VB[2]&&p.lat>=VB[1]&&p.lat<=VB[3])){ok=false;break}}
    else if(!(p.tg||[]).includes(f)){ok=false;break}
   }
   if(!ok)continue;
@@ -690,7 +729,8 @@ function filtered(opts={}){
   out.push(p);
  }
  if(coll&&!toks.length)return out;
- const by={top:(a,b)=>bayes(b)-bayes(a),pop:(a,b)=>(b.rc||0)-(a.rc||0),near:(a,b)=>a.km-b.km,az:(a,b)=>a.n.localeCompare(b.n,'sv')}[S.sort];
+ if(S.sort==='near'){const c=refPt();out.forEach(p=>p._d=hav(c,[p.lat,p.lng]))}
+ const by={top:(a,b)=>pick(b)-pick(a),pop:(a,b)=>(b.rc||0)-(a.rc||0),near:(a,b)=>a._d-b._d,az:(a,b)=>a.n.localeCompare(b.n,'sv')}[S.sort];
  out.sort((a,b)=>toks.length&&b._s!==a._s?b._s-a._s:by(a,b));
  return out;
 }
@@ -698,13 +738,19 @@ function filtered(opts={}){
 /* ---------- UI pieces ---------- */
 const thumb=(p,cls='')=>p.img?`<img src="img/s/${esc(p.img)}.jpg" alt="" loading="lazy" decoding="async">`:`<span class="icotile ${cls}" style="--pc:${CAT[p.c].s}">${svg(p.c,40,1.6)}</span>`;
 const catLine=p=>{const c=CAT[p.c];return`<span class="cat" style="${ccv(c)}"><i class="dot"></i>${esc(c.l)}${p.a?`<span class="ar">· ${esc(p.a)}</span>`:''}</span>`};
-const rateLine=p=>p.r?`<span class="rate"><span class="stars" style="--r:${p.r}"></span><b>${nfr.format(p.r)}</b><span>(${nf.format(p.rc)})</span></span>`:`<span class="rate">No Google rating</span>`;
+const priceTxt=p=>['Free','Low cost','Mid price','Pricey'][p.pr||0];
+const rateLine=p=>p.r?`<span class="rate"><span class="stars" style="--r:${p.r}"></span><b>${nfr.format(p.r)}</b><span>(${nf.format(p.rc)})</span></span>`:`<span class="rate plain">${p.mu?`<b class="must">${svg('love',13,2.2)}Must see</b> · `:''}${priceTxt(p)}${p.du?' · '+esc(p.du):''}</span>`;
 function card(p,i,num){
  const inDay=day.includes(p.id);
  return`<article class="pc" data-id="${p.id}" style="--i:${Math.min(i,14)}"><button class="pc-main" type="button" data-open="${p.id}"><span class="ph">${thumb(p)}${num?`<span class="num">${num}</span>`:''}</span><span class="bd">${catLine(p)}<span class="h">${esc(p.n)}</span>${rateLine(p)}<span class="st">${stHTML(p)}</span></span></button><button class="fav" type="button" data-fav="${p.id}" aria-pressed="${inDay}" aria-label="${inDay?'Remove from':'Add to'} my day: ${esc(p.n)}">${svg('heart',20)}</button></article>`;
 }
 
-let RES=[];
+let RES=[],shown=0;const PAGE=60;
+const moreBtn=()=>shown<RES.length?`<button class="btn soft morebtn" type="button" id="morebtn">Show ${Math.min(PAGE,RES.length-shown)} more of ${nf.format(RES.length-shown)}</button>`:'';
+function showMore(){const b=$('#morebtn');if(!b)return;const coll=S.coll&&COLLS.find(c=>c.id===S.coll);const from=shown;shown=Math.min(RES.length,shown+PAGE);
+ b.insertAdjacentHTML('beforebegin',RES.slice(from,shown).map((p,i)=>card(p,i,coll&&!S.q?coll.ids.indexOf(p.id)+1:0)).join(''));b.remove();$('#list').insertAdjacentHTML('beforeend',moreBtn());watchMore()}
+let moreIO=null;
+function watchMore(){const b=$('#morebtn');if(!b||!('IntersectionObserver' in window))return;if(!moreIO)moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))showMore()},{root:$('#list'),rootMargin:'400px'});moreIO.disconnect();moreIO.observe(b)}
 function renderList(){
  RES=filtered();
  const coll=S.coll&&COLLS.find(c=>c.id===S.coll);
@@ -712,10 +758,10 @@ function renderList(){
  if(!RES.length){
   list.innerHTML=`<div class="empty">${svg('search',36,1.6)}<p><b>Nothing matches that.</b><br>Try fewer filters or another word.</p><button class="btn soft" type="button" id="reset2">Reset filters</button></div>`;
   $('#reset2').onclick=resetAll;
- }else list.innerHTML=RES.map((p,i)=>card(p,i,coll&&!S.q?coll.ids.indexOf(p.id)+1:0)).join('');
+ }else{shown=Math.min(PAGE,RES.length);list.innerHTML=RES.slice(0,shown).map((p,i)=>card(p,i,coll&&!S.q?coll.ids.indexOf(p.id)+1:0)).join('')+moreBtn();watchMore()}
  list.scrollTop=0;
- const n=RES.length;
- $('#res').textContent=n===P.length?`All ${n} places`:`${n} of ${P.length} places`;
+ const n=RES.length,iv=S.flags.has('inview');
+ $('#res').textContent=(n===P.length?`All ${nf.format(n)} places`:`${nf.format(n)} of ${nf.format(P.length)} places`)+(iv?' in view':S.rg?' in '+RG[S.rg].n:'');
  renderChips();
  const cb=$('#collbar');
  if(coll){cb.hidden=false;cb.innerHTML=`<span>${svg('route',18)}</span><span><b>${esc(coll.t)}</b> · ${coll.ids.length} stops</span><button class="linkbtn" type="button" id="colladd">Add all to my day</button><button class="iconbtn" type="button" id="collx" aria-label="Close collection">${svg('x',18)}</button>`;
@@ -728,28 +774,28 @@ function renderChips(){
  $('#cats').innerHTML=CATS.map(c=>`<button class="chip" type="button" data-cat="${c.id}" aria-pressed="${S.cats.has(c.id)}" style="${ccv(c)}">${svg(c.id,16)}${esc(c.n)}<small>${cnt[c.id]||0}</small></button>`).join('');
  $('#flags').innerHTML=FLAGS.map(([k,l])=>`<button class="chip flag" type="button" data-flag="${k}" aria-pressed="${S.flags.has(k)}">${svg(k,16)}${esc(l)}</button>`).join('');
 }
-function resetAll(){S.q='';$('#q').value='';$('#qx').hidden=true;S.cats.clear();S.flags.clear();S.coll=null;clearRoute();renderList();fitTo(P)}
+function resetAll(){S.q='';$('#q').value='';$('#qx').hidden=true;S.cats.clear();S.flags.clear();S.coll=null;S.rg='';$('#rg').value='';clearRoute();renderList();fitSweden()}
 
 /* ---------- detail ---------- */
 function nearby(p,n=5){return P.filter(x=>x!==p).map(x=>[x,hav([p.lat,p.lng],[x.lat,x.lng])]).sort((a,b)=>a[1]-b[1]).slice(0,n)}
 function detailHTML(p){
  const c=CAT[p.c],inDay=day.includes(p.id),s=status(p);
  const photo=p.img?`<img src="img/${esc(p.img)}.jpg" alt="${esc(p.n)}"><a class="credit" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.ph.f.replace(/ /g,'_'))}" target="_blank" rel="noopener">Photo: ${esc(p.ph.a)} · ${esc(p.ph.l)}</a>`:`<span class="icotile" style="--pc:${c.s}">${svg(p.c,80,1.4)}</span>`;
- const ins=[['love','What people love',p.lo,'var(--good)'],['warn','Good to know',p.hd,'var(--warn)'],['tip','Local tip',p.tp,'var(--accent)']].filter(x=>x[2]);
+ const ins=[['love',p.r?'What people love':'Why go',p.lo,'var(--good)'],['warn','Good to know',p.hd,'var(--warn)'],['tip','Local tip',p.tp,'var(--accent)']].filter(x=>x[2]);
  const dist=p.d&&p.rc?(()=>{const mx=Math.max(...p.d);return`<h3 class="dh">How visitors rate it</h3><div class="dist">${[4,3,2,1,0].map(i=>`<div class="bar"><span>${i+1}★</span><i style="--v:0%" data-v="${mx?(p.d[i]/mx*100).toFixed(1):0}%"></i><b>${nf.format(p.d[i])}</b></div>`).join('')}</div>`})():'';
  const ment=(p.rt||[]).length?`<h3 class="dh">Visitors often mention</h3><div class="mentions">${p.rt.map(([t,n])=>`<span>${esc(t)} <small>${nf.format(n)}</small></span>`).join('')}</div>`:'';
- const price=['Free','Low cost','Mid price','Pricey'][p.pr||0];
- const facts=`<h3 class="dh">At a glance</h3><div class="facts"><div class="fact"><span>Price</span><b>${price}</b>${p.pn?`<small>${esc(p.pn)}</small>`:''}</div><div class="fact"><span>Time to spend</span><b>${esc(p.du||'Up to you')}</b></div><div class="fact"><span>Season</span><b>${monthsText(p.m)}</b>${!inSeason(p)?'<small>Not open this month</small>':''}</div><div class="fact"><span>From the centre</span><b>${p.km<1?'In the centre':nf1.format(p.km)+' km'}</b><small>Straight line</small></div></div>`;
+ const price=priceTxt(p);
+ const facts=`<h3 class="dh">At a glance</h3><div class="facts"><div class="fact"><span>Price</span><b>${price}</b>${p.pn?`<small>${esc(p.pn)}</small>`:''}</div><div class="fact"><span>Time to spend</span><b>${esc(p.du||'Up to you')}</b></div><div class="fact"><span>Season</span><b>${monthsText(p.m)}</b>${!inSeason(p)?'<small>Not open this month</small>':''}</div><div class="fact">${ME?`<span>From you</span><b>${kmTxt(hav(ME,[p.lat,p.lng]))}</b><small>Straight line</small>`:`<span>Region</span><b>${esc(RG[p.rg]?RG[p.rg].n:'Sweden')}</b>${p.a?`<small>${esc(p.a)}</small>`:''}`}</div></div>`;
  let hours='';
  if(p.h){hours=`<h3 class="dh">Opening hours</h3><table class="hours"><tbody>${p.h.map((d,i)=>`<tr class="${i===T.wd?'today':''}"><td>${DAYL[i]}</td><td>${!d.length?'Closed':d.map(([o,c])=>o===0&&c>=1440?'Open 24 hours':hm(o)+'–'+hm(c)).join(', ')}</td></tr>`).join('')}</tbody></table><p class="fine">Hours from Google Maps, December 2026. Holidays can differ.</p>`}
  const near=`<h3 class="dh">Nearby</h3><div class="near">${nearby(p).map(([x,k])=>`<button type="button" data-open="${x.id}"><span class="t">${thumb(x)}</span><span><b>${esc(x.n)}</b><small>${esc(CAT[x.c].l)}</small></span><em>${k<1?Math.round(k*1000)+' m':nf1.format(k)+' km'}</em></button>`).join('')}</div>`;
  const dir=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
  return`<div class="dtop"><button class="back" type="button" id="dback">${svg('back',20,2.2)}${S.tab==='day'?'My day':S.coll?'Collection':'All places'}</button><span class="sp"></span><button class="iconbtn" type="button" id="dcopy" aria-label="Copy details">${svg('copy',20)}</button><button class="iconbtn" type="button" data-fav="${p.id}" aria-pressed="${inDay}" aria-label="${inDay?'Remove from':'Add to'} my day">${svg('heart',20)}</button></div>
  <div class="dbody"><div class="dphoto">${photo}</div><div class="dsec">${catLine(p)}<h2>${esc(p.n)}</h2>
- ${p.r?`<div class="drate"><span class="score">${nfr.format(p.r)}</span><span class="stars lg" style="--r:${p.r}"></span><span>${nf.format(p.rc)} Google reviews</span></div>`:''}
+ ${p.r?`<div class="drate"><span class="score">${nfr.format(p.r)}</span><span class="stars lg" style="--r:${p.r}"></span><span>${nf.format(p.rc)} Google reviews</span></div>`:p.mu?`<div class="drate"><b class="must">${svg('love',15,2.2)}Must see</b></div>`:''}
  ${s.k!=='u'?`<p class="dstat"><span class="${s.k}">${esc(s.t)}</span>${s.x?' '+esc(s.x):''}</p>`:''}
  <p class="dblurb">${esc(p.b)}</p>
- <div class="dacts"><a class="btn" href="${dir}" target="_blank" rel="noopener">${svg('nav',18)}Directions</a>${p.w&&/^https?:/.test(p.w)?`<a class="btn soft" href="${esc(p.w)}" target="_blank" rel="noopener">${svg('globe',18)}Website</a>`:''}<a class="btn soft" href="${esc(p.g)}" target="_blank" rel="noopener">${svg('pin',18)}Google Maps</a></div>
+ <div class="dacts"><a class="btn" href="${dir}" target="_blank" rel="noopener">${svg('nav',18)}Directions</a>${p.w&&/^https?:/.test(p.w)?`<a class="btn soft" href="${esc(p.w)}" target="_blank" rel="noopener">${svg('globe',18)}Website</a>`:''}<a class="btn soft" href="${esc(p.g)}" target="_blank" rel="noopener">${svg('pin',18)}Google Maps</a>${p.wp?`<a class="btn soft" href="https://en.wikipedia.org/wiki/${encodeURIComponent(p.wp.replace(/ /g,'_'))}" target="_blank" rel="noopener">${svg('globe',18)}Wikipedia</a>`:''}</div>
  ${ins.length?`<div class="insights">${ins.map(([k,t,v,col])=>`<div class="ins"><span class="ic" style="--ic:${col}">${svg(k,18)}</span><div><b>${t}</b><p>${esc(v)}</p></div></div>`).join('')}</div>`:''}
  ${facts}${dist}${ment}${hours}${near}</div></div>`;
 }
@@ -763,7 +809,7 @@ function openDetail(id,o={}){
  try{history.replaceState(history.state,'','#p-'+id)}catch(e){}
  selMarker(p);
  if(o.fly!==false&&map&&mapReady){
-  const z=Math.max(map.getZoom(),p.c==='trips'?10.5:12.6);
+  const z=Math.max(map.getZoom(),p.z||12.6);
   map.flyTo({center:[p.lng,p.lat],zoom:z,padding:mapPad(),duration:RM?0:1500,essential:true});
  }
  if(MQ.matches&&sheet==='peek')setSheet('half');
@@ -796,7 +842,7 @@ function renderDay(){
  <div class="dayacts"><a class="btn" href="${gm}" target="_blank" rel="noopener">${svg('nav',18)}Route in Google Maps</a><button class="btn soft" type="button" id="daycopy">${svg('copy',18)}Copy list</button><button class="btn line" type="button" id="dayclear">${svg('trash',18)}Clear</button></div>
  ${items.length>10?'<p class="fine">Google Maps takes up to 10 stops, so the route link uses the first 10.</p>':''}
  <p class="fine">Time is a rough guide for the visits, not the driving.</p>`;
- $('#daycopy').onclick=async()=>{const t='My day around Jönköping\n'+items.map((p,i)=>`${i+1}. ${p.n}${p.a?' ('+p.a+')':''} · ${p.g}`).join('\n');try{await navigator.clipboard.writeText(t);toast('List copied')}catch(e){toast('Copy was blocked here')}};
+ $('#daycopy').onclick=async()=>{const t='My day in Sweden\n'+items.map((p,i)=>`${i+1}. ${p.n}${p.a?' ('+p.a+')':''} · ${p.g}`).join('\n');try{await navigator.clipboard.writeText(t);toast('List copied')}catch(e){toast('Copy was blocked here')}};
  $('#dayclear').onclick=e=>{const b=e.currentTarget;if(Date.now()-clearArm<3000){day=[];saveDay();updDayCount();renderDay();renderList();toast('Day cleared')}else{clearArm=Date.now();b.lastChild.textContent='Tap again to clear';setTimeout(()=>{if(b.isConnected)b.lastChild.textContent='Clear'},3000)}};
  showRoute(items);
 }
@@ -814,6 +860,25 @@ function setColl(id){
  renderList();
  if(id){const c=COLLS.find(c=>c.id===id),pl=c.ids.map(i=>byId[i]).filter(Boolean);showRoute(pl);fitTo(pl)}
  else{clearRoute();fitTo(RES)}
+}
+
+/* ---------- regions and location ---------- */
+function setRegion(id){
+ S.rg=id||'';$('#rg').value=S.rg;closeDetail();if(S.coll){S.coll=null;clearRoute()}if(S.tab!=='ex')setTab('ex');
+ renderList();
+ if(S.rg){const b=RG[S.rg].b;if(map&&mapReady)map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:mapPad(),duration:RM?0:1400})}
+ else fitSweden();
+}
+function fitSweden(){if(map&&mapReady)map.fitBounds([[SE_B[0],SE_B[1]],[SE_B[2],SE_B[3]]],{padding:mapPad(),duration:RM?0:1400})}
+function locate(fly){
+ if(!navigator.geolocation){toast('This browser cannot share your location');return Promise.resolve(false)}
+ toast('Finding you…',0);
+ return new Promise(res=>navigator.geolocation.getCurrentPosition(pos=>{
+  ME=[pos.coords.latitude,pos.coords.longitude];toast('Distances are now from where you are');
+  if(map){if(meMk)meMk.remove();const el=document.createElement('span');el.className='me';el.setAttribute('aria-label','You are here');meMk=new maplibregl.Marker({element:el}).setLngLat([ME[1],ME[0]]).addTo(map);
+   if(fly)map.flyTo({center:[ME[1],ME[0]],zoom:Math.max(map.getZoom(),9.5),padding:mapPad(),duration:RM?0:1600})}
+  $('#bme').setAttribute('aria-pressed','true');renderList();if(S.sel)openDetail(S.sel,{fly:false});res(true)
+ },()=>{toast('Location not shared, so distances are from the map centre',3200);res(false)},{enableHighAccuracy:false,timeout:12000,maximumAge:600000}));
 }
 
 /* ---------- toast ---------- */
@@ -856,56 +921,72 @@ function prog(n){loaded+=n;if(mapFailed)return;const p=Math.min(100,loaded/TOTAL
 /* ---------- map style ---------- */
 const isDark=()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
 const EMPTY={type:'FeatureCollection',features:[]};
-const t2lon=(x,z)=>x/2**z*360-180,t2lat=(y,z)=>{const n=Math.PI*(1-2*y/2**z);return 180/Math.PI*Math.atan(Math.sinh(n))};
-const tb=(z,x0,x1,y0,y1,e=.002)=>[t2lon(x0,z)+e,t2lat(y1+1,z)+e,t2lon(x1+1,z)-e,t2lat(y0,z)-e];
-const DEM=(z0,z1,b)=>({type:'raster-dem',tiles:[BASE+'t/{z}/{x}/{y}.png'],tileSize:512,encoding:'terrarium',minzoom:z0,maxzoom:z1,bounds:b});
+const DEM=()=>({type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:12});
 const rw=(add=0)=>['interpolate',['exponential',1.5],['zoom'],
- 7,['match',['get','k'],'motorway',1+add*.4,'trunk',.9+add*.4,'primary',.5,0],
- 10,['match',['get','k'],'motorway',2.4+add,'trunk',2+add,'primary',1.4+add*.7,'secondary',1+add*.5,'tertiary',.6,0],
- 13,['match',['get','k'],'motorway',5+add,'trunk',4.5+add,'primary',3.6+add,'secondary',3+add,'tertiary',2.4+add,'residential',1.4+add*.7,'pedestrian',1.4,0],
- 16,['match',['get','k'],'motorway',12+add,'trunk',11+add,'primary',10+add,'secondary',9+add,'tertiary',8+add,'residential',6+add,'pedestrian',5+add,0]];
-const MAIN=['motorway','trunk','primary','secondary','tertiary','residential','pedestrian'];
+ 5,['match',['get','k'],'motorway',.8+add*.3,'trunk',.6+add*.3,'primary',.35,0],
+ 7,['match',['get','k'],'motorway',1.3+add*.4,'trunk',1.1+add*.4,'primary',.7,'secondary',.4,0],
+ 10,['match',['get','k'],'motorway',2.4+add,'trunk',2+add,'primary',1.5+add*.7,'secondary',1.1+add*.5,'tertiary',.7,'minor',.45,0],
+ 13,['match',['get','k'],'motorway',5+add,'trunk',4.5+add,'primary',3.6+add,'secondary',3+add,'tertiary',2.4+add,'minor',1.8+add*.7,'residential',1.4+add*.7,'pedestrian',1.4,0],
+ 16,['match',['get','k'],'motorway',12+add,'trunk',11+add,'primary',10+add,'secondary',9+add,'tertiary',8+add,'minor',7+add,'residential',6+add,'pedestrian',5+add,0]];
+const MAIN=['motorway','trunk','primary','secondary','tertiary','minor','residential','pedestrian'];
 const halo=P=>({'text-color':P.lbl,'text-halo-color':P.halo,'text-halo-width':1.6,'text-halo-blur':.4});
+const V=(id,type,sl,o)=>Object.assign({id,type,source:'base','source-layer':sl},o);
 function layers(P){
- const HS={'hillshade-shadow-color':P.hsS,'hillshade-highlight-color':P.hsH,'hillshade-accent-color':P.hsS,'hillshade-exaggeration':.5,'hillshade-illumination-direction':315};
+ const L=_layers(P),out=[];
+ for(const l of L){out.push(l);if(TW.includes(l.id)){const d=JSON.parse(JSON.stringify(l));d.id=l.id+'-d';d.source='detail';d.minzoom=Math.max(11,l.minzoom||0);out.push(d)}}
+ return out;
+}
+const TW=["landuse","protect","water","waterways","path","road-case","road"];
+function _layers(P){
+ const HS={'hillshade-shadow-color':P.hsS,'hillshade-highlight-color':P.hsH,'hillshade-accent-color':P.hsS,'hillshade-exaggeration':['interpolate',['linear'],['zoom'],4,.3,9,.5],'hillshade-illumination-direction':315};
+ const lbl=(id,r,z,font,size,extra={})=>V(id,'symbol','places',{minzoom:z,filter:['==',['get','r'],r],layout:{'text-field':['get','n'],'text-font':[font],'text-size':size,'symbol-sort-key':['-',0,['coalesce',['get','p'],0]],...(extra.layout||{})},paint:{...halo(P),...(extra.paint||{})}});
  return[
  {id:'bg',type:'background',paint:{'background-color':P.land}},
- {id:'cover',type:'fill',source:'cover',paint:{'fill-color':['match',['get','k'],'forest',P.forest,'wetland',P.wetland,'crop',P.crop,'urban',P.urban,P.land],'fill-antialias':false}},
- {id:'landuse',type:'fill',source:'landuse',filter:['!=',['get','k'],'farm'],paint:{'fill-color':['match',['get','k'],'park',P.park,'reserve',P.reserve,'golf',P.golf,'cem',P.cem,'ind',P.ind,'res',P.res,'pitch',P.pitch,'camp',P.park,'orchard',P.park,P.res],'fill-opacity':['interpolate',['linear'],['zoom'],9,['match',['get','k'],'reserve',.5,'res',0,1],11,['match',['get','k'],'reserve',.5,1]]}},
- {id:'reserve-line',type:'line',source:'landuse',minzoom:10,filter:['==',['get','k'],'reserve'],paint:{'line-color':P.reserveLine,'line-width':1.1,'line-dasharray':[3,2],'line-opacity':.65}},
- {id:'hs6',type:'hillshade',source:'dem6',maxzoom:9,paint:HS},
- {id:'hs9',type:'hillshade',source:'dem9',minzoom:9,paint:HS},
- {id:'water',type:'fill',source:'water',paint:{'fill-color':P.water}},
- {id:'waterways',type:'line',source:'waterways',minzoom:9,layout:{'line-cap':'round'},paint:{'line-color':P.water,'line-width':['interpolate',['linear'],['zoom'],9,['match',['get','c'],'river',1.2,'canal',1,.4],15,['match',['get','c'],'river',5,'canal',4,1.8]]}},
- {id:'path',type:'line',source:'roads',minzoom:13.5,filter:['match',['get','k'],['footway','path','cycleway'],true,false],paint:{'line-color':P.path,'line-width':['interpolate',['linear'],['zoom'],13.5,.6,17,1.8],'line-dasharray':[2.5,1.5],'line-opacity':.85}},
- {id:'rail',type:'line',source:'roads',minzoom:9,filter:['==',['get','k'],'rail'],paint:{'line-color':P.rail,'line-width':['interpolate',['linear'],['zoom'],9,.7,15,2],'line-dasharray':[4,2]}},
- {id:'ferry',type:'line',source:'roads',minzoom:8,filter:['==',['get','k'],'ferry'],paint:{'line-color':P.ferry,'line-width':['interpolate',['linear'],['zoom'],8,1,14,2.4],'line-dasharray':[3,2.5],'line-opacity':.8}},
- {id:'road-case',type:'line',source:'roads',minzoom:9.5,filter:['match',['get','k'],MAIN,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':P.casing,'line-width':rw(1.6),'line-opacity':['interpolate',['linear'],['zoom'],9.5,0,11,1]}},
- {id:'road',type:'line',source:'roads',filter:['match',['get','k'],MAIN,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','k'],'motorway',P.mw,'trunk',P.trunk,'primary',P.prim,'secondary',P.road,'tertiary',P.road,P.minor],'line-width':rw(0)}},
- {id:'bld',type:'fill',source:'buildings',minzoom:13.5,paint:{'fill-color':P.bld,'fill-opacity':['interpolate',['linear'],['zoom'],13.5,0,14.5,1]}},
- {id:'bld3d',type:'fill-extrusion',source:'buildings',minzoom:14,layout:{visibility:'none'},paint:{'fill-extrusion-color':P.bld,'fill-extrusion-height':['max',['get','h'],6],'fill-extrusion-opacity':.85}},
+ Object.assign(V('cover','fill','cover',{paint:{'fill-color':['match',['get','k'],'forest',P.forest,'wetland',P.wetland,'crop',P.crop,'urban',P.urban,'grass',P.grass,'shrub',P.shrub,'barren',P.barren,'snow',P.snow,'moss',P.moss,P.land],'fill-antialias':false,'fill-opacity':['interpolate',['linear'],['zoom'],10,1,14,.6]}}),{source:'cover'}),
+ V('landuse','fill','landuse',{filter:['match',['get','k'],['np','reserve'],false,true],paint:{'fill-color':['match',['get','k'],'park',P.park,'golf',P.golf,'cem',P.cem,'ind',P.ind,'res',P.res,'pitch',P.pitch,'camp',P.park,'orchard',P.park,'ski',P.ski,'beach',P.beach,'glacier',P.glacier,'plaza',P.plaza,P.res],'fill-opacity':['interpolate',['linear'],['zoom'],10,['match',['get','k'],'res',0,1],11,1]}}),
+ V('protect','fill','landuse',{filter:['match',['get','k'],['np','reserve'],true,false],paint:{'fill-color':['match',['get','k'],'np',P.np,P.reserve],'fill-opacity':['match',['get','k'],'np',.55,.5]}}),
+ V('np-line','line','landuse',{filter:['==',['get','k'],'np'],paint:{'line-color':P.npLine,'line-width':['interpolate',['linear'],['zoom'],5,.6,12,1.8],'line-opacity':.7}}),
+ V('reserve-line','line','landuse',{minzoom:10,filter:['==',['get','k'],'reserve'],paint:{'line-color':P.reserveLine,'line-width':1.1,'line-dasharray':[3,2],'line-opacity':.65}}),
+ {id:'hs',type:'hillshade',source:'dem',paint:HS},
+ V('water','fill','water',{paint:{'fill-color':P.water}}),
+ V('waterways','line','waterways',{layout:{'line-cap':'round'},paint:{'line-color':P.water,'line-width':['interpolate',['linear'],['zoom'],8,['match',['get','c'],'river',.9,.3],11,['match',['get','c'],'river',1.6,'canal',1.2,.6],15,['match',['get','c'],'river',5,'canal',4,1.8]]}}),
+ V('mask','fill','mask',{paint:{'fill-color':P.mask}}),
+ V('bnd-county','line','bnd',{minzoom:9,filter:['==',['get','l'],7],paint:{'line-color':P.bnd2,'line-width':.8,'line-dasharray':[1,2.5],'line-opacity':.6}}),
+ V('bnd-region','line','bnd',{filter:['==',['get','l'],4],paint:{'line-color':P.bnd2,'line-width':['interpolate',['linear'],['zoom'],4,.6,10,1.4],'line-dasharray':[4,2.5],'line-opacity':.8}}),
+ V('bnd-country','line','bnd',{filter:['==',['get','l'],2],layout:{'line-join':'round'},paint:{'line-color':P.bnd,'line-width':['interpolate',['linear'],['zoom'],3,.9,10,2.4]}}),
+ V('path','line','roads',{minzoom:13.5,filter:['match',['get','k'],['footway','path','cycleway','track'],true,false],paint:{'line-color':P.path,'line-width':['interpolate',['linear'],['zoom'],13.5,.6,17,1.8],'line-dasharray':[2.5,1.5],'line-opacity':.85}}),
+ V('rail','line','roads',{minzoom:7,filter:['==',['get','k'],'rail'],paint:{'line-color':P.rail,'line-width':['interpolate',['linear'],['zoom'],7,.5,15,2],'line-dasharray':[4,2]}}),
+ V('ferry','line','roads',{minzoom:5,filter:['==',['get','k'],'ferry'],paint:{'line-color':P.ferry,'line-width':['interpolate',['linear'],['zoom'],5,.6,14,2.4],'line-dasharray':[3,2.5],'line-opacity':.75}}),
+ V('road-case','line','roads',{minzoom:9.5,filter:['match',['get','k'],MAIN,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':P.casing,'line-width':rw(1.6),'line-opacity':['interpolate',['linear'],['zoom'],9.5,0,11,1]}}),
+ V('road','line','roads',{filter:['match',['get','k'],MAIN,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','k'],'motorway',P.mw,'trunk',P.trunk,'primary',P.prim,'secondary',P.road,'tertiary',P.road,P.minor],'line-width':rw(0)}}),
+ Object.assign(V('bld','fill','bld',{minzoom:14,paint:{'fill-color':P.bld,'fill-opacity':['interpolate',['linear'],['zoom'],14,0,14.6,1]}}),{source:'bld'}),
+ Object.assign(V('bld3d','fill-extrusion','bld',{minzoom:14,layout:{visibility:'none'},paint:{'fill-extrusion-color':P.bld,'fill-extrusion-height':['max',['coalesce',['get','h'],0],6],'fill-extrusion-opacity':.85}}),{source:'bld'}),
  {id:'route-case',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':P.halo,'line-width':7,'line-opacity':.9}},
  {id:'route',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':P.route,'line-width':3.5,'line-dasharray':[0,4,3]}},
- {id:'road-lbl',type:'symbol',source:'roads',minzoom:13,filter:['all',['has','n'],['!=',['get','n'],''],['match',['get','k'],['motorway','trunk','primary','secondary','tertiary','residential','pedestrian'],true,false]],layout:{'symbol-placement':'line','text-field':['get','n'],'text-font':['reg'],'text-size':11.5,'text-max-angle':30},paint:{...halo(P),'text-color':P.lbl2}},
- {id:'wl-big',type:'symbol',source:'wl',filter:['>=',['get','a'],20],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':['interpolate',['linear'],['zoom'],7,13,11,18],'text-letter-spacing':.15,'symbol-sort-key':['-',0,['get','a']]},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}},
- {id:'wl-mid',type:'symbol',source:'wl',minzoom:9.5,filter:['all',['>=',['get','a'],1],['<',['get','a'],20]],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':12.5,'symbol-sort-key':['-',0,['get','a']]},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}},
- {id:'wl-small',type:'symbol',source:'wl',minzoom:11.5,filter:['<',['get','a'],1],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':11.5},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}},
- {id:'pl-hamlet',type:'symbol',source:'places',minzoom:11,filter:['==',['get','r'],5],layout:{'text-field':['get','n'],'text-font':['reg'],'text-size':11},paint:{...halo(P),'text-color':P.lbl2}},
- {id:'pl-hood',type:'symbol',source:'places',minzoom:12,filter:['==',['get','r'],4],layout:{'text-field':['get','n'],'text-font':['reg'],'text-size':11.5},paint:{...halo(P),'text-color':P.lbl2}},
- {id:'pl-village',type:'symbol',source:'places',minzoom:9.3,filter:['==',['get','r'],3],layout:{'text-field':['get','n'],'text-font':['reg'],'text-size':12.5,'symbol-sort-key':['-',0,['get','p']]},paint:halo(P)},
- {id:'pl-town',type:'symbol',source:'places',minzoom:7.5,filter:['==',['get','r'],2],layout:{'text-field':['get','n'],'text-font':['semi'],'text-size':['interpolate',['linear'],['zoom'],8,12.5,12,15],'symbol-sort-key':['-',0,['get','p']]},paint:halo(P)},
- {id:'pl-city',type:'symbol',source:'places',filter:['==',['get','r'],1],layout:{'text-field':['get','n'],'text-font':['semi'],'text-size':['interpolate',['linear'],['zoom'],7,14,12,19]},paint:{...halo(P),'text-halo-width':2}},
+ Object.assign(V('road-lbl','symbol','roads',{minzoom:13,filter:['all',['has','n'],['match',['get','k'],['motorway','trunk','primary','secondary','tertiary','minor','residential','pedestrian'],true,false]],layout:{'symbol-placement':'line','text-field':['get','n'],'text-font':['reg'],'text-size':11.5,'text-max-angle':30},paint:{...halo(P),'text-color':P.lbl2}}),{source:'detail'}),
+ V('wl-sea','symbol','wl',{filter:['==',['get','s'],1],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':['interpolate',['linear'],['zoom'],3,11,8,15],'text-letter-spacing':.2,'text-max-width':6},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}}),
+ V('wl-big','symbol','wl',{filter:['all',['!=',['get','s'],1],['>=',['get','a'],20]],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':['interpolate',['linear'],['zoom'],4,10.5,7,13,11,18],'text-letter-spacing':.12,'symbol-sort-key':['-',0,['get','a']]},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}}),
+ V('wl-mid','symbol','wl',{minzoom:9,filter:['all',['!=',['get','s'],1],['>=',['get','a'],1],['<',['get','a'],20]],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':12.5,'symbol-sort-key':['-',0,['get','a']]},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}}),
+ V('wl-small','symbol','wl',{minzoom:11.5,filter:['all',['!=',['get','s'],1],['<',['get','a'],1]],layout:{'text-field':['get','n'],'text-font':['ital'],'text-size':11.5},paint:{...halo(P),'text-color':P.wl,'text-halo-width':1.2}}),
+ lbl('pl-peak',7,10,'ital',11,{paint:{'text-color':P.peak}}),
+ lbl('pl-isl',6,7,'ital',['interpolate',['linear'],['zoom'],7,11,12,13.5],{paint:{'text-color':P.isl}}),
+ lbl('pl-np',8,5,'ital',['interpolate',['linear'],['zoom'],5,10.5,10,13],{layout:{'text-max-width':7},paint:{'text-color':P.npl}}),
+ lbl('pl-hamlet',5,11,'reg',11,{paint:{'text-color':P.lbl2}}),
+ lbl('pl-hood',4,12,'reg',11.5,{paint:{'text-color':P.lbl2}}),
+ lbl('pl-village',3,9.3,'reg',12.5),
+ lbl('pl-town',2,6,'semi',['interpolate',['linear'],['zoom'],6,11.5,12,15]),
+ lbl('pl-city',1,3,'semi',['interpolate',['linear'],['zoom'],3,11,7,14,12,19],{paint:{'text-halo-width':2}}),
  {id:'pts-hit',type:'circle',source:'pts',paint:{'circle-radius':1,'circle-opacity':0,'circle-stroke-opacity':0}}];
 }
 const sky=P=>({'sky-color':P.sky,'horizon-color':P.hor,'fog-color':P.fog,'sky-horizon-blend':.6,'horizon-fog-blend':.7,'fog-ground-blend':.75,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,9,1,13,0]});
 function styleFor(P){
  const cp={};CATS.forEach(c=>cp[c.id]=['+',['case',['==',['get','c'],c.id],1,0]]);
  return{version:8,glyphs:'gly://{fontstack}/{range}',sky:sky(P),
-  sources:{cover:{type:'geojson',data:EMPTY,tolerance:.5},landuse:{type:'geojson',data:EMPTY},water:{type:'geojson',data:EMPTY,tolerance:.3},waterways:{type:'geojson',data:EMPTY},roads:{type:'geojson',data:EMPTY},places:{type:'geojson',data:EMPTY},wl:{type:'geojson',data:EMPTY},buildings:{type:'geojson',data:EMPTY},
-   dem6:DEM(6,6,tb(6,34,34,19,19)),dem9:DEM(8,9,tb(9,275,277,153,155)),demT:DEM(8,9,tb(9,275,277,153,155)),
+  sources:{base:{type:'vector',url:'pmtiles://'+BASE+'g/base.pmtiles'},cover:{type:'vector',url:'pmtiles://'+BASE+'g/cover.pmtiles'},detail:{type:'vector',url:'pmtiles://'+BASE+'g/detail.pmtiles'},bld:{type:'vector',url:'pmtiles://'+BASE+'g/bld.pmtiles'},dem:DEM(),demT:DEM(),
    pts:{type:'geojson',data:EMPTY,cluster:true,clusterRadius:46,clusterMaxZoom:11,clusterProperties:cp},route:{type:'geojson',data:EMPTY}},
   layers:layers(P)};
 }
+
 function applyPalette(){
  if(!map||!map.isStyleLoaded||!mapReady)return;const P=PAL[isDark()?'dark':'light'];
  for(const l of layers(P))for(const[k,v]of Object.entries(l.paint||{}))if(k!=='line-dasharray'){try{map.setPaintProperty(l.id,k,v)}catch(e){}}
@@ -914,6 +995,7 @@ function applyPalette(){
 
 /* ---------- map ---------- */
 let map=null,mapReady=false,dataReady=false,is3D=false,sheet='peek';
+const SE_B=[10.9,55.3,24.2,69.1];
 const mk={};let live={};let routeMk=[],selMk=null,tipPop=null;
 function mapPad(){
  if(!MQ.matches)return{top:40,bottom:40,left:40,right:70};
@@ -929,7 +1011,7 @@ function pinMarker(p,n,extra=''){
  return new maplibregl.Marker({element:b,anchor:'bottom'}).setLngLat([p.lng,p.lat]);
 }
 function clusterMarker(pr,coords){
- const n=pr.point_count,sz=n<10?40:n<30?48:56;let acc=0;const st=[];
+ const n=pr.point_count,sz=n<10?40:n<30?46:n<100?52:58;let acc=0;const st=[];
  for(const c of CATS){const v=pr[c.id]||0;if(!v)continue;const a=acc/n*360;acc+=v;st.push(`${c.s} ${a.toFixed(1)}deg ${(acc/n*360).toFixed(1)}deg`)}
  const b=document.createElement('button');b.type='button';b.className='cl';b.style.cssText=`--sz:${sz}px;--ring-bg:conic-gradient(${st.join(',')})`;
  b.setAttribute('aria-label',n+' places, zoom in');b.innerHTML=`<span>${n}</span>`;
@@ -990,52 +1072,47 @@ function fitTo(pl){
 }
 function set3D(on){
  is3D=on;$('#b3d').setAttribute('aria-pressed',on);
- if(on){map.setTerrain({source:'demT',exaggeration:1.7});map.setLayoutProperty('bld3d','visibility','visible');map.setLayoutProperty('bld','visibility','none');
-  map.easeTo({pitch:62,bearing:map.getBearing()||-18,zoom:Math.max(map.getZoom(),10.3),duration:RM?0:1700});toast('3D on: drag with right click or two fingers to tilt and turn',3200)}
+ if(on){map.setTerrain({source:'demT',exaggeration:1.5});map.setLayoutProperty('bld3d','visibility','visible');map.setLayoutProperty('bld','visibility','none');
+  map.easeTo({pitch:62,bearing:map.getBearing()||-18,zoom:Math.max(map.getZoom(),8.5),duration:RM?0:1700});toast('3D on: drag with right click or two fingers to tilt and turn',3200)}
  else{map.setTerrain(null);map.setLayoutProperty('bld3d','visibility','none');map.setLayoutProperty('bld','visibility','visible');map.easeTo({pitch:0,bearing:0,duration:RM?0:1000})}
 }
-let bldLoaded=false;
-async function loadBuildings(){if(bldLoaded)return;bldLoaded=true;try{const B=await getJSON('g/buildings.json',false);map.getSource('buildings').setData(decode(b64(B.buildings)))}catch(e){bldLoaded=false}}
 function initMap(){
  if(typeof maplibregl==='undefined'){mapFailed=true;$('#loadtxt').textContent='The map library did not load. The list still works.';return}
+ if(typeof pmtiles!=='undefined'){const pp=new pmtiles.Protocol({metadata:true});maplibregl.addProtocol('pmtiles',pp.tile)}
  maplibregl.addProtocol('gly',async p=>{const G=await glyphsReady;const s=G[p.url.replace('gly://','').replace(/\.pbf$/,'')];return{data:s?b64(s):new ArrayBuffer(0)}});
- map=new maplibregl.Map({container:'map-el',style:styleFor(PAL[isDark()?'dark':'light']),center:[14.3,57.9],zoom:7.3,minZoom:6.5,maxZoom:18,maxPitch:75,
-  maxBounds:[[12.4,56.75],[16.1,59.0]],attributionControl:false,cooperativeGestures:COARSE,fadeDuration:180});
- map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'© OpenStreetMap contributors · Overture Maps Foundation · Terrain: Mapzen, AWS'}),'bottom-right');
+ map=new maplibregl.Map({container:'map-el',style:styleFor(PAL[isDark()?'dark':'light']),center:[16.6,62.6],zoom:MQ.matches?3.2:3.7,minZoom:3,maxZoom:18,maxPitch:75,
+  maxBounds:[[-12,45],[42,74]],attributionControl:false,cooperativeGestures:COARSE,fadeDuration:180});
+ map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'© OpenStreetMap contributors · Overture Maps Foundation · ESA WorldCover · Terrain: Mapzen, AWS'}),'bottom-right');
  map.addControl(new maplibregl.ScaleControl({maxWidth:90}),'bottom-left');
  map.on('load',()=>{mapReady=true;maybeStart()});
- map.on('error',e=>{if(e&&e.error&&!/t\/\d+/.test(String(e.error.url||'')))console.warn('map',e.error&&e.error.message)});
+ map.on('error',e=>{if(e&&e.error&&!/terrarium/.test(String(e.error.url||e.error.message||'')))console.warn('map',e.error&&e.error.message)});
  map.on('data',e=>{if(e.sourceId==='pts'&&e.isSourceLoaded)qSync()});
- map.on('move',qSync);map.on('moveend',qSync);
- map.on('zoomend',()=>{if(map.getZoom()>=13)loadBuildings()});
+ map.on('move',qSync);map.on('moveend',()=>{qSync();const b=map.getBounds();VB=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];if(started&&(S.flags.has('inview')||(S.sort==='near'&&!ME))){clearTimeout(vbT);vbT=setTimeout(()=>{if(S.tab==='ex'&&!S.sel)renderList()},250)}});
  map.on('rotate',()=>{$('#compass').style.rotate=(-map.getBearing())+'deg'});
  map.on('click',()=>hideTip());
  $('#zin').onclick=()=>map.zoomIn();$('#zout').onclick=()=>map.zoomOut();
  $('#b3d').onclick=()=>set3D(!is3D);
- $('#bfit').onclick=()=>{if(S.tab==='day')fitTo(day.map(i=>byId[i]).filter(Boolean));else if(S.coll)fitTo(COLLS.find(c=>c.id===S.coll).ids.map(i=>byId[i]));else fitTo(RES)};
+ $('#bme').onclick=()=>locate(true);
+ $('#bfit').onclick=()=>{if(S.tab==='day')fitTo(day.map(i=>byId[i]).filter(Boolean));else if(S.coll)fitTo(COLLS.find(c=>c.id===S.coll).ids.map(i=>byId[i]));else if(S.flags.has('inview')||(!S.q&&!S.cats.size&&!S.rg))fitSweden();else fitTo(RES)};
  $('#bnorth').onclick=()=>map.easeTo({bearing:0,pitch:is3D?map.getPitch():0,duration:RM?0:600});
  new MutationObserver(applyPalette).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyPalette);
 }
-let layerData=null;
+let layerData=null,vbT;
 async function loadLayers(){
- const names=['cover','landuse','water','waterways','roads','places'];
- const B=await getJSON('g/base.json');
- gotGlyphs(B.glyphs||{});
- layerData={};names.forEach(n=>layerData[n]=decode(b64(B[n])));
- layerData.wl={type:'FeatureCollection',features:WL.map(([n,x,y,a])=>({type:'Feature',properties:{n,a},geometry:{type:'Point',coordinates:[x,y]}}))};
+ const G=await getJSON('g/glyphs.json');
+ gotGlyphs(G||{});layerData={};
  maybeStart();
 }
 let started=false;
 function maybeStart(){
  if(started||!mapReady||!layerData||!dataReady)return;started=true;
- for(const k in layerData)map.getSource(k).setData(layerData[k]);
  updatePts();
  $('#loading').classList.add('done');setTimeout(()=>$('#loading').hidden=true,700);
- const target={center:[14.24,57.88],zoom:MQ.matches?8.4:9.15,padding:mapPad()};
- if(S.sel){const p=byId[S.sel];map.jumpTo({center:[p.lng,p.lat],zoom:12.6,padding:mapPad()});selMarker(p)}
+ if(S.sel){const p=byId[S.sel];map.jumpTo({center:[p.lng,p.lat],zoom:p.z||12.6,padding:mapPad()});selMarker(p)}
  else if(S.coll){const c=COLLS.find(c=>c.id===S.coll);showRoute(c.ids.map(i=>byId[i]))}
- else map.flyTo({...target,duration:RM?0:2600,curve:1.25,essential:false});
+ else map.fitBounds([[SE_B[0],SE_B[1]],[SE_B[2],SE_B[3]]],{padding:mapPad(),duration:RM?0:2600,essential:false});
+ {const b=map.getBounds();VB=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]}
  if(S.tab==='day')renderDay();
 }
 
@@ -1092,14 +1169,14 @@ $('#openmap').addEventListener('click',e=>{if(MQ.matches){e.preventDefault();ent
 /* ---------- collections, seasons, about ---------- */
 function miniRoute(pl,stroke='#c4122f'){
  let a=[180,90,-180,-90];for(const p of pl){a[0]=Math.min(a[0],p.lng);a[1]=Math.min(a[1],p.lat);a[2]=Math.max(a[2],p.lng);a[3]=Math.max(a[3],p.lat)}
- const k=Math.cos(57.9*Math.PI/180),w=(a[2]-a[0])*k||.01,h=(a[3]-a[1])||.01,s=64/Math.max(w,h),ox=(80-w*s)/2,oy=(80-h*s)/2;
+ const k=Math.cos((a[1]+a[3])/2*Math.PI/180),w=(a[2]-a[0])*k||.01,h=(a[3]-a[1])||.01,s=64/Math.max(w,h),ox=(80-w*s)/2,oy=(80-h*s)/2;
  const xy=pl.map(p=>[ox+(p.lng-a[0])*k*s,oy+(a[3]-p.lat)*s]);
  return`<svg class="route" viewBox="0 0 80 80" aria-hidden="true"><path d="M${xy.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')}" fill="none" stroke="${stroke}" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round" stroke-linejoin="round"/>${xy.map((q,i)=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i?3.2:4.2}" fill="${CAT[pl[i].c].s}" stroke="#fff" stroke-width="1.4"/>`).join('')}</svg>`;
 }
 function renderColls(){
  $('#colls').innerHTML=COLLS.map(c=>{const pl=c.ids.map(i=>byId[i]).filter(Boolean);const im=c.img&&P.some(p=>p.img===c.img)?c.img:null;const c0=CAT[pl[0].c];
   const cov=im?`<img src="img/${esc(im)}.jpg" alt="" loading="lazy">`:`<span class="icotile" style="--pc:${c0.s}">${svg(pl[0].c,80,1.3)}</span>`;
-  return`<article class="coll"><div class="cv">${cov}${miniRoute(pl)}</div><div class="cb"><h3>${esc(c.t)}</h3><p>${esc(c.d)}</p><span class="meta">${pl.length} stops · ${esc(c.h)} · ${nf1.format(Math.max(...pl.map(p=>p.km)))} km from the centre at most</span><button class="btn soft" type="button" data-coll="${c.id}">${svg('route',18)}Show on the map</button></div></article>`}).join('');
+  return`<article class="coll"><div class="cv">${cov}${miniRoute(pl)}</div><div class="cb"><h3>${esc(c.t)}</h3><p>${esc(c.d)}</p><span class="meta">${pl.length} stops · ${esc(c.h)} · ${esc(c.w||RG[pl[0].rg].n)}</span><button class="btn soft" type="button" data-coll="${c.id}">${svg('route',18)}Show on the map</button></div></article>`}).join('');
 }
 const seasonOf=m=>m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';
 let curSeason=seasonOf(T.mon);
@@ -1112,14 +1189,14 @@ function renderSeasons(){
 }
 function renderAbout(){
  const rv=P.reduce((s,p)=>s+(p.rc||0),0),ph=new Set(P.filter(p=>p.img).map(p=>p.img));
- $('#astats').innerHTML=[[339,'Places scanned on Google Maps'],[P.length,'Picked for this map'],[nf.format(rv),'Google reviews behind the ratings'],[ph.size,'Openly licensed photos']].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+ $('#astats').innerHTML=[[nf.format(META.scanned),'Places looked at'],[P.length,'Picked for this map'],[nf.format(rv),'Google reviews behind the Jönköping ratings'],[ph.size,'Openly licensed photos']].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
  const seen=new Set();
  $('#credits').innerHTML=P.filter(p=>p.img&&!seen.has(p.img)&&seen.add(p.img)).map(p=>`<p><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.ph.f.replace(/ /g,'_'))}" target="_blank" rel="noopener">${esc(p.ph.f.replace(/\.[a-z]+$/i,''))}</a> by ${esc(p.ph.a)}, ${esc(p.ph.l)}. Shown for ${esc(p.n)}.</p>`).join('');
 }
 function tick(){
  T=nowSE();const open=P.filter(p=>status(p).open===true).length;
- $('#now').innerHTML=`<i class="live"></i><span>${DAYL[T.wd]} ${T.hh}:${T.mm} in Jönköping · ${open} places open now</span>`;
- $('#k4').textContent=open;
+ $('#now').innerHTML=`<i class="live"></i><span>${DAYL[T.wd]} ${T.hh}:${T.mm} in Sweden · ${nf.format(open)} places open now</span>`;
+ $('#k4').textContent=nf.format(open);
 }
 
 /* ---------- surprise ---------- */
@@ -1156,7 +1233,10 @@ $('#q').addEventListener('input',e=>{S.q=e.target.value;$('#qx').hidden=!S.q;cle
 $('#q').addEventListener('focus',()=>{if(MQ.matches&&sheet!=='full')setSheet('full')});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&RES[0]){openDetail(RES[0].id);e.target.blur()}});
 $('#qx').onclick=()=>{S.q='';$('#q').value='';$('#qx').hidden=true;renderList();$('#q').focus()};
-$('#sort').addEventListener('change',e=>{S.sort=e.target.value;renderList()});
+$('#sort').addEventListener('change',async e=>{S.sort=e.target.value;if(S.sort==='near'&&!ME)await locate(false);renderList()});
+$('#rg').innerHTML='<option value="">All of Sweden</option>'+[...new Set(REGIONS.map(r=>r.g))].map(g=>`<optgroup label="${esc(g)}">${REGIONS.filter(r=>r.g===g).map(r=>`<option value="${r.id}">${esc(r.n)}</option>`).join('')}</optgroup>`).join('');
+$('#rg').addEventListener('change',e=>setRegion(e.target.value));
+document.addEventListener('click',e=>{if(e.target.id==='morebtn')showMore()});
 $('#tab-ex').onclick=()=>setTab('ex');$('#tab-day').onclick=()=>setTab('day');
 $('#surprise').onclick=surprise;
 $('#sprev').onclick=()=>$('#strip').scrollBy({left:-600,behavior:RM?'auto':'smooth'});
@@ -1166,18 +1246,17 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(!$('#detail').hidden)closeDetail();else exitMap()}
 });
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#p-([a-z0-9]+)$/);if(m&&byId[m[1]])openDetail(m[1])});
-const PH=['waterfall','fika','castle','swim','sauna','polkagris','ski','alpacas','sunset','museum','kayak'];let phI=0;
+const PH=['waterfall','fika','castle','swim','sauna','northern lights','ski','moose','sunset','vikings','kayak','archipelago','reindeer','lighthouse'];let phI=0;
 if(!RM)setInterval(()=>{if(document.activeElement!==$('#q')&&!S.q){phI=(phI+1)%PH.length;$('#q').placeholder='Search: '+PH[phI]+'…'}},2600);
 
 /* ---------- start ---------- */
 initSheet();
 try{initMap()}catch(e){map=null;mapFailed=true;$('#loading').querySelector('svg').style.animation='none';$('#loadtxt').textContent='This browser could not start the map, but the list, search and planner all work.'}
-fetch('places.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(txt=>{
+fetch('places.json?v='+VER).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(txt=>{
  prog(new Blob([txt]).size);
  P=JSON.parse(txt);P.forEach(p=>{byId[p.id]=p;buildIndex(p)});
  day=day.filter(id=>byId[id]);updDayCount();
- const rv=P.reduce((s,p)=>s+(p.rc||0),0);
- $('#kcount').textContent=P.length;$('#k1').textContent=P.length;$('#k2').textContent=nf.format(rv);$('#k3').textContent=CATS.length;
+ $('#kcount').textContent=nf.format(P.length);$('#k1').textContent=nf.format(P.length);$('#k2').textContent=nf.format(new Set(P.filter(p=>p.img).map(p=>p.img)).size);$('#k3').textContent=REGIONS.length;
  tick();setInterval(()=>{tick();if(S.flags.has('open'))renderList()},60000);
  renderList();renderColls();renderSeasons();renderAbout();
  const m=location.hash.match(/^#p-([a-z0-9]+)$/);if(m&&byId[m[1]]){enterMap();openDetail(m[1],{fly:false})}
