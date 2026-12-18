@@ -96,6 +96,29 @@ var SCFEM_PY = (function () {
     const pr = BS.buildProfile(specOf(JSON.parse(specJson)), Math.max(20, 12 * t));
     return JSON.stringify({ pts: BS.profVerts(pr, a, b), ext: pr.ext, rfil: pr.rfil, rEq: MODELS.edgeRadius(specOf(JSON.parse(specJson)), t) });
   }
+  /* 3D shaped punch (solver3d.js): same inputs plus shape = {kind: 'rect'|'square'|'slot'|'round', a, b, r} */
+  const Q3 = { fast: { nT: 8, dsF: 2.0, msMax: 20000 }, std: { nT: 10, dsF: 1.6, msMax: 15000 }, fine: { nT: 14, dsF: 1.3, msMax: 12000 } };
+  function simulate3d(json) {
+    const s = state(json), P = buildP(s), q = Q3[s.qual] || Q3.std, { m } = parts(s);
+    Object.assign(P, { shape: s.shape || { kind: 'rect', a: 20, b: 10, r: 2 }, nT: q.nT, dsF: q.dsF, msMax: q.msMax, steps: 2000, nFrames: 0 });
+    let R;
+    try { R = BS3.run(P, null); } catch (e) { return JSON.stringify({ ok: false, error: e.message }); }
+    const L = R.shape.perim, t = R.t, pct = (v) => v == null ? null : +(100 * v).toFixed(1);
+    const es = R.edgeStraight, ec = R.edgeCorner;
+    const summary = {
+      shape: R.shape.kind, perimeter_mm: +L.toFixed(2), peak_force_kN: +(R.Fmax / 1000).toFixed(2),
+      handbook_force_kN: +(0.8 * m.UTS * L * t / 1000).toFixed(2), force_coefficient: +(R.Fmax / (m.UTS * L * t)).toFixed(3),
+      force_per_mm_straight_N: R.fStraight == null ? null : Math.round(R.fStraight), force_per_mm_corner_N: R.fCorner == null ? null : Math.round(R.fCorner),
+      separation_stroke_mm: R.separated ? +R.sepStroke.toFixed(4) : null, separation_pct_t: R.separated ? pct(R.sepStroke / t) : null,
+      cutting_work_J: +(R.Wcut / 1000).toFixed(2),
+      rollover_straight_pct: es ? pct(es.rollover) : null, burnish_straight_pct: es ? pct(es.burnish) : null, fracture_straight_pct: es ? pct(es.fracture) : null,
+      rollover_corner_pct: ec ? pct(ec.rollover) : null, burnish_corner_pct: ec ? pct(ec.burnish) : null, fracture_corner_pct: ec ? pct(ec.fracture) : null,
+      tetrahedra: R.mesh.ne, cpu_s: +R.numerics.cpu.toFixed(1), ke_ratio: +R.numerics.keRatio.toFixed(4)
+    };
+    return JSON.stringify({ ok: true, input: s, material: m, shape: R.shape, geo: R.geo, t, c: R.c, Fmax: R.Fmax, sFmax: R.sFmax,
+      sepStroke: R.sepStroke, separated: R.separated, crackP: R.crackP, Wcut: R.Wcut, hist: R.hist, edges: R.edges,
+      edgeStraight: es, edgeCorner: ec, fStraight: R.fStraight, fCorner: R.fCorner, mesh: R.mesh, numerics: R.numerics, warnings: R.warnings, summary });
+  }
   function data() { return JSON.stringify({ M: DATA.M, TOOLS: DATA.TOOLS, COATS: DATA.COATS, LUB: DATA.LUB, REFS: DATA.REFS }); }
-  return { simulate, lifeStudy, lifeEval, outline, data };
+  return { simulate, simulate3d, lifeStudy, lifeEval, outline, data };
 })();

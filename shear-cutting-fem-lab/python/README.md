@@ -16,6 +16,8 @@ with scfem.Lab() as lab:
     print(res.summary)
     study = lab.life_study(material="dp980", thickness=1.5, quality="fast")
     print(study.evaluate(tool_steel="pmhss", coating="tialn", part="hole")["ev"]["Ng"])
+    r3 = lab.simulate_3d(shape="rect", length=20, width=10, corner_radius=2, quality="fast")  # true 3D
+    print(r3.summary)
 ```
 
 See the notebook for every feature and the main README for the method and its limits.

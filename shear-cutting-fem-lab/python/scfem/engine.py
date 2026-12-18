@@ -17,7 +17,7 @@ from typing import Any
 from ._version import __version__
 
 _JS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "js")
-_JS_FILES = ["solver.js", "data.js", "models.js", "pyshim.js"]
+_JS_FILES = ["solver.js", "solver3d.js", "data.js", "models.js", "pyshim.js"]
 
 
 # --------------------------------------------------------------------------------------------
@@ -176,6 +176,30 @@ class Lab:
             raise RuntimeError("simulation failed: " + str(out.get("error")))
         out["wall_time_s"] = time.time() - t0
         return Result(out, self)
+
+    def simulate_3d(self, shape: str = "rect", length: float = 20.0, width: float = 10.0, corner_radius: float = 2.0,
+                    quality: str = "fast", **kw) -> "Result3D":
+        """Run the 3D finite-element model of a shaped punch (true 3D, tetrahedral elements).
+
+        shape: 'rect' (length x width with corner_radius), 'square' (length, corner_radius), 'slot' (length x width,
+        fully rounded ends) or 'round' (diameter = length). Dimensions in mm. A quarter of the punch is modelled;
+        long straight sides are cut off 2.5 t from the corner with plane-strain planes and added back to the force.
+        quality: 'fast' (about 30 s), 'std' (1-2 min) or 'fine' (several minutes). Other keywords as :meth:`simulate`
+        (material, thickness, clearance, punch, die, lubricant, speed, custom_material).
+        """
+        if shape not in ("rect", "square", "slot", "round"):
+            raise ValueError("shape is 'rect', 'square', 'slot' or 'round'")
+        kw.pop("mode", None)
+        st = self._state(quality=quality, **kw)
+        st["shape"] = {"kind": shape, "a": float(length), "b": float(width), "r": float(corner_radius)}
+        if shape == "slot":
+            st["shape"]["a"], st["shape"]["b"] = max(length, width), min(length, width)
+        t0 = time.time()
+        out = json.loads(self._ctx.call("SCFEM_PY.simulate3d", json.dumps(st)))
+        if not out.get("ok"):
+            raise RuntimeError("3D simulation failed: " + str(out.get("error")))
+        out["wall_time_s"] = time.time() - t0
+        return Result3D(out, self)
 
     def life_study(self, wear_to_simulate: float | None = None, **kw) -> "LifeStudy":
         """Wear evolution: Archard wear from the FE contact is applied to both tools and the cut is simulated
@@ -359,3 +383,58 @@ class LifeStudy:
     def plot_profiles(self, which: str = "punch", ax=None, **eval_kw):
         from . import plots
         return plots.life_profiles(self, which, ax, **eval_kw)
+
+
+class Result3D:
+    """Result of :meth:`Lab.simulate_3d` (shaped punch, 3D model)."""
+
+    def __init__(self, raw: dict, lab: Lab):
+        self.raw = raw
+        self._lab = lab
+
+    def __repr__(self):
+        s = self.summary
+        return (f"<scfem.Result3D {s['shape']} {self.raw['input']['mat']} t={self.raw['t']} mm: "
+                f"F={s['peak_force_kN']} kN, {s['tetrahedra']} tetrahedra, {s['cpu_s']} s>")
+
+    @property
+    def summary(self) -> dict:
+        """Peak force (whole punch), force per mm on the straight side and in the corner, hole-edge zones."""
+        return self.raw["summary"]
+
+    def force_curve(self):
+        """Punch force of the whole punch (N) against stroke (mm)."""
+        h = self.raw["hist"]
+        return _frame([{"stroke_mm": s, "force_N": f, "quarter_model_force_N": fm} for s, f, fm in zip(h["s"], h["F"], h["Fm"])], True)
+
+    def along_outline(self):
+        """One row per mesh station along the cut line: position s (mm from the symmetry or cut-off plane),
+        segment ('side', 'corner'), force per mm at peak force and hole-edge zones (% of t)."""
+        rows = []
+        for e in self.raw["edges"]:
+            h = e.get("hole") or {}
+            rows.append({"s_mm": e["s"], "segment": "corner" if e["seg"] == 2 else "side", "force_per_mm_N": e["f"],
+                         "rollover_pct": 100 * h["rollover"] if h else None, "burnish_pct": 100 * h["burnish"] if h else None,
+                         "fracture_pct": 100 * h["fracture"] if h else None})
+        return _frame(rows, True)
+
+    def plot_force(self, ax=None):
+        import matplotlib.pyplot as plt
+        ax = ax or plt.subplots(figsize=(7, 4.2))[1]
+        h = self.raw["hist"]
+        ax.plot(h["s"], [f / 1000 for f in h["F"]], color="#0a5bd3", lw=2)
+        ax.set_xlabel("Punch stroke (mm)"); ax.set_ylabel("Punch force, whole punch (kN)"); ax.grid(alpha=0.3)
+        return ax
+
+    def plot_outline(self, ax=None):
+        """Force per mm and hole-edge zones along the cut line; the corner arc is shaded."""
+        import matplotlib.pyplot as plt
+        ax = ax or plt.subplots(figsize=(7, 4.2))[1]
+        d = self.along_outline()
+        g = self.raw["geo"]
+        a0, a1 = g["L1p"], g["L1p"] + self.raw["shape"]["r"] * 3.141592653589793 / 2
+        ax.axvspan(a0, a1, color="#c4122f", alpha=0.08, label="corner")
+        for col, c in (("rollover_pct", "#5b8def"), ("burnish_pct", "#7f8a99"), ("fracture_pct", "#e2823a")):
+            ax.plot(d["s_mm"], d[col], color=c, lw=2, label=col.replace("_pct", ""))
+        ax.set_xlabel("Position along the cut line (mm)"); ax.set_ylabel("% of thickness"); ax.grid(alpha=0.3); ax.legend()
+        return ax

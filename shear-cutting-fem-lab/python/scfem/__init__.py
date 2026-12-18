@@ -11,6 +11,6 @@ edge design, wear evolution and production life. The solver is the same code as 
         res.plot_field("eps")
 """
 from ._version import __version__
-from .engine import Lab, Result, LifeStudy, Sharp, Radius, Chamfer, DoubleChamfer, Drawn
+from .engine import Lab, Result, Result3D, LifeStudy, Sharp, Radius, Chamfer, DoubleChamfer, Drawn
 
-__all__ = ["Lab", "Result", "LifeStudy", "Sharp", "Radius", "Chamfer", "DoubleChamfer", "Drawn", "__version__"]
+__all__ = ["Lab", "Result", "Result3D", "LifeStudy", "Sharp", "Radius", "Chamfer", "DoubleChamfer", "Drawn", "__version__"]

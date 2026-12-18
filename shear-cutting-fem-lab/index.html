@@ -136,7 +136,7 @@ pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);
 <body>
 <header class="nav">
   <a class="brand" href="#top"><img src="assets/favicon.svg" width="26" height="26" alt="">Shear Cutting FEM Lab</a>
-  <nav class="links" aria-label="Sections"><a href="#features">Features</a><a href="#life">Tool life</a><a href="#download">Download</a><a href="#method">Method</a></nav>
+  <nav class="links" aria-label="Sections"><a href="#features">Features</a><a href="#shape3d">3D</a><a href="#life">Tool life</a><a href="#guide">Guide</a><a href="#download">Download</a><a href="#method">Method</a><a href="#faq">FAQ</a></nav>
   <a class="btn" href="app/index.html">Open the simulator</a>
 </header>
 <main>
@@ -154,6 +154,7 @@ pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);
     <div class="stat"><b>19</b><span>sheet grades from DC04 to 1700 MPa martensitic steel, or your own tensile data</span></div>
     <div class="stat"><b>5</b><span>cutting-edge types, from a plain radius to a profile you draw point by point</span></div>
     <div class="stat"><b>54</b><span>tool steel and coating pairs ranked by strokes per regrind</span></div>
+    <div class="stat"><b>4</b><span>punch shapes in true 3D finite elements: rectangle, square, slot and round</span></div>
     <div class="stat"><b>3</b><span>ways to run it: in the browser, as a desktop program, from Python</span></div>
   </div>
 </div></section>
@@ -165,6 +166,24 @@ pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);
     <article class="tile"><h3>Watch the material separate</h3><p class="muted">Stress, strain, damage and temperature through the stroke, in 3D or in section, with the crack running between the tool edges.</p><div class="shotw"><img class="ctr" src="assets/section-damage.webp" width="1400" height="1135" alt="Section of the cut zone coloured by ductile damage, with the crack between punch and die edge" loading="lazy"></div></article>
     <article class="tile"><h3>Read the cut edge</h3><p class="muted">Rollover, burnish, fracture and fracture angle measured on the FE edge of the hole and the slug.</p><div class="shotw"><img src="assets/cut-edge.webp" width="1280" height="1510" alt="Cut-edge geometry of the hole wall and the slug with rollover, burnish and fracture zones" loading="lazy"></div></article>
     <article class="tile"><h3>Find where the tool wears</h3><p class="muted">Contact pressure, Archard wear and edge stress along the punch and die, with a chipping check for each tool steel.</p><div class="shotw"><img class="ctr" src="assets/wear-map.webp" width="1400" height="1135" alt="Exploded 3D view of punch and die coloured by tool wear per 10 000 strokes, highest at the cutting edges" loading="lazy"></div></article>
+  </div>
+</div></section>
+
+<section class="band" id="shape3d"><div class="wrap">
+  <div class="split flip">
+    <div>
+      <p class="eyebrow">New in 2.1 · true 3D finite elements</p>
+      <h2 style="margin-top:8px">Rectangles, slots and corners in 3D</h2>
+      <p class="lead" style="margin-top:18px">A 3D model of the cut for shaped punches: tetrahedral elements with the same material law, fracture criterion and cutting edges as the 2D model, solved in your browser in about half a minute.</p>
+      <ul class="chk">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Punch force of the whole punch, compared with the handbook value 0.8 · Rm · L · t</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Force per mm, rollover, burnish and fracture along the cut line, straight side against corner</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Strain, stress, triaxiality, damage and temperature in 3D, through the whole stroke</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Checked against the 2D solver: a round punch and a straight side reproduce the axisymmetric and plane-strain force within 4–7 %</span></li>
+      </ul>
+      <div class="actions" style="margin-top:28px;justify-content:flex-start"><a class="btn" href="app/index.html#shape3d">Try the 3D model</a><a class="more" href="https://github.com/ajus00/shear-cutting-fem-lab/blob/main/METHOD.md#11-3d-model-of-shaped-punches">How it works</a></div>
+    </div>
+    <img class="shot" src="assets/shape3d.webp" width="1288" height="1242" alt="3D finite-element model of a rectangular punch corner cutting DP980 sheet, section coloured by plastic strain, with the crack between punch and die" loading="lazy">
   </div>
 </div></section>
 
@@ -183,6 +202,37 @@ pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);
     <div class="stack">
       <img class="shot" src="assets/life-burr.webp" width="1280" height="938" alt="Chart of burr height on the hole growing with strokes up to the burr limit, with the regrind point marked" loading="lazy" style="background:#fff">
       <img class="shot" src="assets/life-worn.webp" width="1280" height="938" alt="Worn punch edge profiles at six wear states, rounding and receding with strokes" loading="lazy" style="background:#fff">
+    </div>
+  </div>
+</div></section>
+
+<section class="band bg-soft" id="guide"><div class="wrap wide">
+  <div class="head"><h2>How to use the simulator</h2><p class="lead">The simulator is one page with ten sections. Work from the top: set the cut, run it, then read the results and plan the tools.</p></div>
+  <div class="grid g3">
+    <article class="card"><h3>1 · Simulate</h3><p class="muted" style="margin-top:10px">Pick the sheet grade and thickness, round hole (punch diameter) or straight cut, the clearance per side in % of the thickness, the punch and die edges, lubrication, punch speed, tool steel and coating. <b>Run simulation</b> solves the cut in 2D in a few seconds and shows it in 3D.</p></article>
+    <article class="card"><h3>2 · 3D punch</h3><p class="muted" style="margin-top:10px">For a rectangle, square, slot or round punch, set the sizes and the corner radius and press <b>Run 3D simulation</b>. It uses the sheet, clearance and edges from Simulate and shows how force and edge zones change from the straight side to the corner.</p></article>
+    <article class="card"><h3>3 · Tool design</h3><p class="muted" style="margin-top:10px">Shape the cutting edge of the punch and the die: radius, chamfer, double chamfer or your own points with a radius at each corner, plus a land with relief and a concave face angle. The outline you draw is the contact surface of the FE model.</p></article>
+    <article class="card"><h3>4 · Results</h3><p class="muted" style="margin-top:10px">Force against stroke (with a shear-angle estimate), contact pressure and wear along each tool edge, elastic stress in the punch and die edge at peak force, the cut-edge profile of the hole and the slug, and the numerical checks of the run.</p></article>
+    <article class="card"><h3>5 · Tool life</h3><p class="muted" style="margin-top:10px">The wear study simulates the cut again with worn tools at five wear states. Set the burr and wear limits and your press data to get strokes per regrind, regrinds left, production days and tooling cost per 1000 parts.</p></article>
+    <article class="card"><h3>6 · Advisor and Optimise</h3><p class="muted" style="margin-top:10px">The advisor turns the current run into recommendations on edge stress, coating, punch buckling, breakthrough shock and lubrication, each with its source, and ranks the tool steels for this cut. Optimise runs a grid of clearances against a second variable (edge radius, chamfer, thickness, material, die radius or friction) and scores each design on tool life, chipping safety, edge quality and force with weights you set.</p></article>
+    <article class="card"><h3>7 · Materials</h3><p class="muted" style="margin-top:10px">19 grades with Rp0.2, Rm, uniform and total elongation, true fracture strain and hardness. Enter the tensile data of your own coil as a custom material for quantitative work.</p></article>
+    <article class="card"><h3>8 · Tooling</h3><p class="muted" style="margin-top:10px">Tool steels and coatings with hardness, yield strength, toughness, wear coefficients and friction factors, and the wear coefficient and limit used by the life model. Calibrate the absolute life with one observed regrind interval.</p></article>
+    <article class="card"><h3>9 · Method</h3><p class="muted" style="margin-top:10px">Equations, validation runs and limits of both the 2D and the 3D model, with references. The same text is in METHOD.md on GitHub.</p></article>
+  </div>
+  <div class="grid g2" style="margin-top:clamp(28px,4vw,48px)">
+    <div>
+      <h3 style="margin-bottom:14px">Reading the cut edge</h3>
+      <details open><summary>Rollover</summary><div><p>The rounded zone where the sheet was bent into the gap before it started to shear, measured as a depth in % of the thickness. It grows with clearance and is larger at convex corners of a blank.</p></div></details>
+      <details><summary>Burnish (sheared zone)</summary><div><p>The smooth, bright band cut by the tool flank before the crack runs through. More burnish means a better edge for hole expansion and fatigue; AHSS usually show 15–30 %.</p></div></details>
+      <details><summary>Fracture zone</summary><div><p>The rough, inclined band where the crack separated the sheet. Its height is the thickness minus rollover and burnish; the fracture angle tells how well the cracks from punch and die met.</p></div></details>
+      <details><summary>Burr</summary><div><p>The sharp lip on the die side of the hole (or the punch side of the blank). It is set by the rounding of the tool edge that forms it, so it grows with wear; the burr factor is calibrated with one measured burr.</p></div></details>
+    </div>
+    <div>
+      <h3 style="margin-bottom:14px">Reading the fields and checks</h3>
+      <details open><summary>Plastic strain and damage</summary><div><p>Equivalent plastic strain shows where the material flowed; ductile damage (0 to 1) shows how close each element is to fracture under the Cockcroft–Latham criterion. Elements at 1 are removed and form the crack.</p></div></details>
+      <details><summary>Stress and triaxiality</summary><div><p>von Mises stress, maximum principal stress and pressure at each point. Triaxiality (mean stress over von Mises stress) near 0 means shear, above 0.33 tension; the crack runs where tension and strain meet.</p></div></details>
+      <details><summary>Force coefficient</summary><div><p>Peak force divided by Rm · cut length · thickness. The handbook uses 0.8; the simulated value falls with strength, from about 1.1 for mild steel to 0.7 for martensitic grades.</p></div></details>
+      <details><summary>Kinetic energy ratio</summary><div><p>The solver is explicit and quasi-static: each run reports kinetic over internal energy. Below about 5 % the result is free of inertia effects.</p></div></details>
     </div>
   </div>
 </div></section>
@@ -239,9 +289,10 @@ pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);
       <p class="small" style="margin-top:14px">The coefficient falls with tensile strength, as reported for AHSS punching. Simulated, 1.5 mm, 10 % clearance.</p>
     </div>
     <div>
-      <details open><summary>The model</summary><div><p>Axisymmetric or plane-strain explicit FE on crossed triangles, Swift–Voce hardening fitted to Rp0.2, Rm and Ag, Johnson–Cook rate and thermal terms, adiabatic heating, and Cockcroft–Latham fracture with the true fracture strain of the sheet. Rigid tools with the exact edge outline; tool stress from an elastic FE of the edge at peak force.</p></div></details>
+      <details open><summary>The model</summary><div><p>Axisymmetric or plane-strain explicit FE on crossed triangles (round holes and straight cuts), and a 3D model on tetrahedra for shaped punches, Swift–Voce hardening fitted to Rp0.2, Rm and Ag, Johnson–Cook rate and thermal terms, adiabatic heating, and Cockcroft–Latham fracture with the true fracture strain of the sheet. Rigid tools with the exact edge outline; tool stress from an elastic FE of the edge at peak force.</p></div></details>
       <details><summary>Checks</summary><div><p>Ideal-plastic shear near the 0.58 limit, mesh convergence of force and burnish, falling force coefficient with strength, large burnish for mild steel and large fracture for AHSS, rising rollover with clearance, lower edge stress with edge rounding, kinetic energy below 5 % of internal energy.</p></div></details>
-      <details><summary>Limits</summary><div><p>2D geometry; zone heights move in steps of one element; burrs below one element come from an edge-rounding model you calibrate; wear coefficients are assumed, so calibrate absolute life with one regrind interval. The full list is in the method section of the simulator and in METHOD.md.</p></div></details>
+      <details><summary>Limits</summary><div><p>The 2D model covers round holes and straight cuts; the 3D model covers rectangle, square, slot and round punches with a coarser mesh, so use it for corner effects and the 2D model for zone heights. Zone heights move in steps of one element; burrs below one element come from an edge-rounding model you calibrate; wear coefficients are assumed, so calibrate absolute life with one regrind interval. The full list is in the method section of the simulator and in METHOD.md.</p></div></details>
+      <details><summary>3D model</summary><div><p>A quarter of the punch with two symmetry planes; long straight sides end 2.5 t from the corner on plane-strain planes and are added back to the force. Linear tetrahedra with average nodal pressure, the 2D edge profiles swept along the punch outline, and element deletion at the Cockcroft–Latham limit.</p></div></details>
       <details><summary>Wear and tool life</summary><div><p>Archard wear depth per stroke is (K/H) times the FE wear work per area along each tool edge. The worn outlines are simulated again; strokes follow for every tool steel and coating, and face regrinding sets the production life.</p></div></details>
     </div>
   </div>
@@ -257,11 +308,21 @@ pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);
     <pre aria-label="Citation"><code>@software{scfem,
   title   = {Shear Cutting FEM Lab},
   author  = {Aju Sukumaran Menon},
-  version = {2.0.0},
+  version = {2.1.0},
   year    = {2026},
   url     = {https://github.com/ajus00/shear-cutting-fem-lab}
 }</code></pre>
   </div>
+</div></section>
+
+<section class="band" id="faq"><div class="wrap text">
+  <div class="head"><h2>Questions</h2></div>
+  <details><summary>Should I use the 2D or the 3D model?</summary><div><p>Use 2D for round holes and long straight cuts: it is exact for those shapes, has the finer mesh and feeds tool life, the advisor and the optimisation study. Use 3D when the shape matters: corners of rectangular and square punches, slots, small corner radii. The 3D section reports the whole-punch force and the change from the straight side to the corner.</p></div></details>
+  <details><summary>How long does a run take?</summary><div><p>A 2D run takes a few seconds. A 3D run takes about 30 s on Fast, one to two minutes on Standard and several minutes on Fine on a laptop; the time grows with the corner radius and the sheet thickness relative to the mesh size.</p></div></details>
+  <details><summary>How accurate is it?</summary><div><p>Force coefficients and trends match handbook values and published measurements (see the validation table). Zone heights resolve to one element. Compare designs on the same basis, and calibrate absolute tool life with one observed regrind interval and the burr with one measured burr.</p></div></details>
+  <details><summary>Can I use my own material?</summary><div><p>Yes. Enter Rp0.2, Rm, uniform elongation, total elongation A80 and the true fracture strain (from the fracture area of a tensile test) as a custom material. It is used by both the 2D and the 3D model.</p></div></details>
+  <details><summary>Does my data leave my computer?</summary><div><p>No. The solver runs in your browser in a background thread, or in the desktop program on your own machine. Settings are stored in your browser only.</p></div></details>
+  <details><summary>Can I script it?</summary><div><p>Yes: the Python package <code>scfem</code> runs the same JavaScript solver. <code>lab.simulate(...)</code> runs the 2D model, <code>lab.life_study(...)</code> the wear study and <code>lab.simulate_3d(shape="rect", ...)</code> the 3D model. The notebook on GitHub shows every feature.</p></div></details>
 </div></section>
 
 <section class="band bg-accent"><div class="wrap">
@@ -270,6 +331,6 @@ pre{margin:0;padding:18px 20px;border-radius:var(--r-md);background:var(--well);
 </div></section>
 
 </main>
-<footer class="foot"><span>Shear Cutting FEM Lab 2.0.0 · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/shear-cutting-fem-lab">Source code on GitHub</a></footer>
+<footer class="foot"><span>Shear Cutting FEM Lab 2.1.0 · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/shear-cutting-fem-lab">Source code on GitHub</a></footer>
 </body>
 </html>

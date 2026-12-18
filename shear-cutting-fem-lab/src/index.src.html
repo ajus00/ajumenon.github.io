@@ -71,7 +71,7 @@ h3{font-size:18px}
       <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="2" width="12" height="17" rx="1.5" style="fill:var(--ink)"/><rect x="2" y="21" width="36" height="5" style="fill:var(--blue)"/><rect x="2" y="28" width="12" height="10" style="fill:var(--ink)"/><rect x="25" y="28" width="13" height="10" style="fill:var(--ink)"/><path d="M21 19 L25 28" style="stroke:var(--hot)" stroke-width="2.2"/></svg>
       <div><h1>Shear cutting FEM lab</h1><p>Punching AHSS: finite-element simulation, tool life and tooling design</p></div>
     </div>
-    <nav class="nav scroll" aria-label="Sections"><a href="#simulate">Simulate</a><a href="#designer">Tool design</a><a href="#results">Results</a><a href="#life">Tool life</a><a href="#advisor">Advisor</a><a href="#optimise">Optimise</a><a href="#materials">Materials</a><a href="#tooling">Tooling</a><a href="#method">Method</a></nav>
+    <nav class="nav scroll" aria-label="Sections"><a href="#simulate">Simulate</a><a href="#shape3d">3D punch</a><a href="#designer">Tool design</a><a href="#results">Results</a><a href="#life">Tool life</a><a href="#advisor">Advisor</a><a href="#optimise">Optimise</a><a href="#materials">Materials</a><a href="#tooling">Tooling</a><a href="#method">Method</a></nav>
     <!--HOMELINK-->
   </div>
 </header>
@@ -240,6 +240,72 @@ tbody tr[data-id]{cursor:pointer}
 @media(max-width:900px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
 </style>
+<style>
+.s3grid{display:grid;grid-template-columns:300px minmax(0,1fr) 320px;gap:16px;align-items:start}
+.s3plan{color:var(--ink);margin-top:6px}
+.mini{font-size:13px}.mini th,.mini td{padding:4px 5px}
+.tag3{display:inline-block;font:600 12px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--blue);border:1px solid var(--blue);border-radius:999px;padding:2px 9px;margin-bottom:8px}
+@media(max-width:1180px){.s3grid{grid-template-columns:300px minmax(0,1fr)}.s3grid .kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+@media(max-width:860px){.s3grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="shape3d" class="band sec">
+<div class="wrap">
+  <span class="tag3">New · true 3D finite elements</span>
+  <h2>Shaped punch in 3D</h2>
+  <p class="lede">Rectangular, square, slotted and round punches simulated with a 3D finite-element model: tetrahedral elements, the same material law, fracture criterion and tool edges as the 2D model. It shows what a 2D section cannot: how force, rollover and the sheared zone change between the straight sides and the corners. Sheet, clearance, tool edges, lubricant and speed come from <a href="#simulate">Simulate</a> above.</p>
+  <div class="s3grid">
+    <form class="pane setup" id="s3form" autocomplete="off" novalidate>
+      <h3>Punch shape</h3>
+      <div class="f"><div class="seg wrap" id="s3kind"><button type="button" data-v="rect">Rectangle</button><button type="button" data-v="square">Square</button><button type="button" data-v="slot">Slot</button><button type="button" data-v="round">Round</button></div></div>
+      <div class="row2">
+        <div class="f"><label for="s3a" id="s3aL">Length</label><div class="unit"><input id="s3a" type="number" step="any" min="1" max="200"><span>mm</span></div></div>
+        <div class="f" id="s3bBox"><label for="s3b">Width</label><div class="unit"><input id="s3b" type="number" step="any" min="1" max="200"><span>mm</span></div></div>
+      </div>
+      <div class="f" id="s3rBox"><label for="s3r">Corner radius</label><div class="unit"><input id="s3r" type="number" step="any" min="0.1" max="100"><span>mm</span></div></div>
+      <div class="s3plan" id="s3plan"></div>
+      <h3>Solver</h3>
+      <div class="f"><div class="seg" id="s3q"><button type="button" data-v="fast">Fast</button><button type="button" data-v="std">Standard</button><button type="button" data-v="fine">Fine</button></div><div class="props" id="s3time"></div></div>
+      <button class="go" id="s3run" type="submit">Run 3D simulation</button>
+      <p class="hint" id="s3hint">Runs in your browser in a background thread. The 3D model is coarser than the 2D one: use 2D for zone heights of round holes and straight cuts, 3D for corners and shapes.</p>
+    </form>
+    <div class="stage">
+      <div class="vbar">
+        <div class="chips" id="f3" role="group" aria-label="Result field"></div>
+        <select class="vsel" id="f3sel" aria-label="Result field"></select>
+      </div>
+      <div class="vfig" id="v3fig">
+        <canvas id="c3s" aria-label="3D finite element model of the shaped punch cut"></canvas>
+        <div class="hud num" id="hud3">Press “Run 3D simulation”</div>
+        <div class="legend" id="leg3"></div>
+        <div class="busy" id="busy3"><div><div id="busy3T" style="font:600 18px var(--font)">Simulating</div><div class="pb"><i id="busy3P"></i></div><div id="busy3S" style="font-size:13px;opacity:.85;margin-top:6px"></div></div></div>
+      </div>
+      <div class="vctl">
+        <button class="play" id="pl3" type="button" aria-label="Play">▶</button>
+        <input id="fr3" type="range" min="0" max="0" value="0" aria-label="Stroke">
+        <div class="seg" id="v3view" style="flex:none"><button type="button" data-v="section">Section</button><button type="button" data-v="corner">Corner</button><button type="button" data-v="overview">Overview</button></div>
+      </div>
+      <div class="vctl">
+        <label class="tg"><input type="checkbox" id="t3tools" checked> Tools</label>
+        <label class="tg" title="Mirrors the quarter model when it covers a full quarter of the punch"><input type="checkbox" id="t3mirror"> Whole punch</label>
+      </div>
+    </div>
+    <aside class="kpis" aria-live="polite">
+      <div class="pane kpi" id="k3Force"><div class="k">Peak punch force</div><div class="v num">–</div><div class="s"></div></div>
+      <div class="pane kpi" id="k3Line"><div class="k">Force per mm: straight side · corner</div><div class="v num">–</div><div class="s"></div></div>
+      <div class="pane kpi" id="k3Edge"><div class="k">Hole edge, % of thickness</div><div class="s"></div></div>
+      <div class="pane kpi" id="k3Sep"><div class="k">Separation</div><div class="v num">–</div><div class="s"></div></div>
+    </aside>
+  </div>
+  <h3 id="s3title" style="margin:22px 0 4px">Results</h3>
+  <div id="s3warn"></div>
+  <div class="grid3" style="margin-top:8px">
+    <div class="pane card"><h3>Force vs punch stroke</h3><p class="mute" style="margin:0;font-size:14px">Whole punch: the quarter model times four, plus the cut-off straight lengths at the plane-strain force per mm.</p><div class="fig" id="f3force"></div></div>
+    <div class="pane card"><h3>Force along the cut line</h3><p class="mute" style="margin:0;font-size:14px">At peak force, per mm of cut line. Shaded: the corner arc.</p><div class="fig" id="f3fl"></div></div>
+    <div class="pane card"><h3>Hole edge along the cut line</h3><p class="mute" style="margin:0;font-size:14px">Rollover, burnish and fracture at each station of the mesh. Shaded: the corner arc.</p><div class="fig" id="f3zone"></div></div>
+  </div>
+</div>
+</section>
+
 <style>
 .dz{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:16px;align-items:start}
 .dcan{position:relative;height:min(62vh,560px);min-height:340px;overflow:hidden;padding:0}
@@ -538,6 +604,11 @@ against local surface lines (slug dishing does not count as rollover)</div>
   <div class="eq">ΔN = Δd / ((K/H) · w_max)          N mapped for any tool steel / coating
 burr on the part = k_b · r_eq(edge that forms it)     hole: die edge, blank: punch edge
 regrind removal = flank-wear height + extra;   regrinds = allowance / removal</div>
+  <h3>3D model of shaped punches</h3>
+  <p>Rectangle, square, slot and round punches: a quarter of the punch on linear tetrahedra with average nodal pressure (the 3D form of the 2D element), meshed as a band along the outline that is graded across the clearance gap like the 2D section. The 2D edge profiles are swept along the outline; straight sides longer than 2.5 t end on plane-strain planes and are added back to the force. Same material law and fracture criterion; element deletion, adiabatic heating.</p>
+  <div class="eq">F = 4 · (F_quarter + f₁·ΔL₁ + f₃·ΔL₃)        f: force per mm next to each cut-off plane
+burnish(s) ≈ stroke at which station s is cut through − rollover(s)
+rollover(s): depression of the strip top surface at the hole wall</div>
   <h3>Quasi-static accuracy</h3>
   <p>Mass scaling is variable: 1/16 of the mass during the elastic-plastic onset, then full. The slug starts with the quasi-static velocity field, and rigid-body motion far from the cut is lightly damped. Every run reports its kinetic-to-internal energy ratio.</p>
   </div>

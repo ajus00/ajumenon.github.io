@@ -71,7 +71,7 @@ h3{font-size:18px}
       <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="2" width="12" height="17" rx="1.5" style="fill:var(--ink)"/><rect x="2" y="21" width="36" height="5" style="fill:var(--blue)"/><rect x="2" y="28" width="12" height="10" style="fill:var(--ink)"/><rect x="25" y="28" width="13" height="10" style="fill:var(--ink)"/><path d="M21 19 L25 28" style="stroke:var(--hot)" stroke-width="2.2"/></svg>
       <div><h1>Shear cutting FEM lab</h1><p>Punching AHSS: finite-element simulation, tool life and tooling design</p></div>
     </div>
-    <nav class="nav scroll" aria-label="Sections"><a href="#simulate">Simulate</a><a href="#designer">Tool design</a><a href="#results">Results</a><a href="#life">Tool life</a><a href="#advisor">Advisor</a><a href="#optimise">Optimise</a><a href="#materials">Materials</a><a href="#tooling">Tooling</a><a href="#method">Method</a></nav>
+    <nav class="nav scroll" aria-label="Sections"><a href="#simulate">Simulate</a><a href="#shape3d">3D punch</a><a href="#designer">Tool design</a><a href="#results">Results</a><a href="#life">Tool life</a><a href="#advisor">Advisor</a><a href="#optimise">Optimise</a><a href="#materials">Materials</a><a href="#tooling">Tooling</a><a href="#method">Method</a></nav>
     <a class="hbtn" href="../index.html">Website</a>
   </div>
 </header>
@@ -240,6 +240,72 @@ tbody tr[data-id]{cursor:pointer}
 @media(max-width:900px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
 </style>
+<style>
+.s3grid{display:grid;grid-template-columns:300px minmax(0,1fr) 320px;gap:16px;align-items:start}
+.s3plan{color:var(--ink);margin-top:6px}
+.mini{font-size:13px}.mini th,.mini td{padding:4px 5px}
+.tag3{display:inline-block;font:600 12px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--blue);border:1px solid var(--blue);border-radius:999px;padding:2px 9px;margin-bottom:8px}
+@media(max-width:1180px){.s3grid{grid-template-columns:300px minmax(0,1fr)}.s3grid .kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+@media(max-width:860px){.s3grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="shape3d" class="band sec">
+<div class="wrap">
+  <span class="tag3">New · true 3D finite elements</span>
+  <h2>Shaped punch in 3D</h2>
+  <p class="lede">Rectangular, square, slotted and round punches simulated with a 3D finite-element model: tetrahedral elements, the same material law, fracture criterion and tool edges as the 2D model. It shows what a 2D section cannot: how force, rollover and the sheared zone change between the straight sides and the corners. Sheet, clearance, tool edges, lubricant and speed come from <a href="#simulate">Simulate</a> above.</p>
+  <div class="s3grid">
+    <form class="pane setup" id="s3form" autocomplete="off" novalidate>
+      <h3>Punch shape</h3>
+      <div class="f"><div class="seg wrap" id="s3kind"><button type="button" data-v="rect">Rectangle</button><button type="button" data-v="square">Square</button><button type="button" data-v="slot">Slot</button><button type="button" data-v="round">Round</button></div></div>
+      <div class="row2">
+        <div class="f"><label for="s3a" id="s3aL">Length</label><div class="unit"><input id="s3a" type="number" step="any" min="1" max="200"><span>mm</span></div></div>
+        <div class="f" id="s3bBox"><label for="s3b">Width</label><div class="unit"><input id="s3b" type="number" step="any" min="1" max="200"><span>mm</span></div></div>
+      </div>
+      <div class="f" id="s3rBox"><label for="s3r">Corner radius</label><div class="unit"><input id="s3r" type="number" step="any" min="0.1" max="100"><span>mm</span></div></div>
+      <div class="s3plan" id="s3plan"></div>
+      <h3>Solver</h3>
+      <div class="f"><div class="seg" id="s3q"><button type="button" data-v="fast">Fast</button><button type="button" data-v="std">Standard</button><button type="button" data-v="fine">Fine</button></div><div class="props" id="s3time"></div></div>
+      <button class="go" id="s3run" type="submit">Run 3D simulation</button>
+      <p class="hint" id="s3hint">Runs in your browser in a background thread. The 3D model is coarser than the 2D one: use 2D for zone heights of round holes and straight cuts, 3D for corners and shapes.</p>
+    </form>
+    <div class="stage">
+      <div class="vbar">
+        <div class="chips" id="f3" role="group" aria-label="Result field"></div>
+        <select class="vsel" id="f3sel" aria-label="Result field"></select>
+      </div>
+      <div class="vfig" id="v3fig">
+        <canvas id="c3s" aria-label="3D finite element model of the shaped punch cut"></canvas>
+        <div class="hud num" id="hud3">Press “Run 3D simulation”</div>
+        <div class="legend" id="leg3"></div>
+        <div class="busy" id="busy3"><div><div id="busy3T" style="font:600 18px var(--font)">Simulating</div><div class="pb"><i id="busy3P"></i></div><div id="busy3S" style="font-size:13px;opacity:.85;margin-top:6px"></div></div></div>
+      </div>
+      <div class="vctl">
+        <button class="play" id="pl3" type="button" aria-label="Play">▶</button>
+        <input id="fr3" type="range" min="0" max="0" value="0" aria-label="Stroke">
+        <div class="seg" id="v3view" style="flex:none"><button type="button" data-v="section">Section</button><button type="button" data-v="corner">Corner</button><button type="button" data-v="overview">Overview</button></div>
+      </div>
+      <div class="vctl">
+        <label class="tg"><input type="checkbox" id="t3tools" checked> Tools</label>
+        <label class="tg" title="Mirrors the quarter model when it covers a full quarter of the punch"><input type="checkbox" id="t3mirror"> Whole punch</label>
+      </div>
+    </div>
+    <aside class="kpis" aria-live="polite">
+      <div class="pane kpi" id="k3Force"><div class="k">Peak punch force</div><div class="v num">–</div><div class="s"></div></div>
+      <div class="pane kpi" id="k3Line"><div class="k">Force per mm: straight side · corner</div><div class="v num">–</div><div class="s"></div></div>
+      <div class="pane kpi" id="k3Edge"><div class="k">Hole edge, % of thickness</div><div class="s"></div></div>
+      <div class="pane kpi" id="k3Sep"><div class="k">Separation</div><div class="v num">–</div><div class="s"></div></div>
+    </aside>
+  </div>
+  <h3 id="s3title" style="margin:22px 0 4px">Results</h3>
+  <div id="s3warn"></div>
+  <div class="grid3" style="margin-top:8px">
+    <div class="pane card"><h3>Force vs punch stroke</h3><p class="mute" style="margin:0;font-size:14px">Whole punch: the quarter model times four, plus the cut-off straight lengths at the plane-strain force per mm.</p><div class="fig" id="f3force"></div></div>
+    <div class="pane card"><h3>Force along the cut line</h3><p class="mute" style="margin:0;font-size:14px">At peak force, per mm of cut line. Shaded: the corner arc.</p><div class="fig" id="f3fl"></div></div>
+    <div class="pane card"><h3>Hole edge along the cut line</h3><p class="mute" style="margin:0;font-size:14px">Rollover, burnish and fracture at each station of the mesh. Shaded: the corner arc.</p><div class="fig" id="f3zone"></div></div>
+  </div>
+</div>
+</section>
+
 <style>
 .dz{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:16px;align-items:start}
 .dcan{position:relative;height:min(62vh,560px);min-height:340px;overflow:hidden;padding:0}
@@ -538,6 +604,11 @@ against local surface lines (slug dishing does not count as rollover)</div>
   <div class="eq">ΔN = Δd / ((K/H) · w_max)          N mapped for any tool steel / coating
 burr on the part = k_b · r_eq(edge that forms it)     hole: die edge, blank: punch edge
 regrind removal = flank-wear height + extra;   regrinds = allowance / removal</div>
+  <h3>3D model of shaped punches</h3>
+  <p>Rectangle, square, slot and round punches: a quarter of the punch on linear tetrahedra with average nodal pressure (the 3D form of the 2D element), meshed as a band along the outline that is graded across the clearance gap like the 2D section. The 2D edge profiles are swept along the outline; straight sides longer than 2.5 t end on plane-strain planes and are added back to the force. Same material law and fracture criterion; element deletion, adiabatic heating.</p>
+  <div class="eq">F = 4 · (F_quarter + f₁·ΔL₁ + f₃·ΔL₃)        f: force per mm next to each cut-off plane
+burnish(s) ≈ stroke at which station s is cut through − rollover(s)
+rollover(s): depression of the strip top surface at the hole wall</div>
   <h3>Quasi-static accuracy</h3>
   <p>Mass scaling is variable: 1/16 of the mass during the elastic-plastic onset, then full. The slug starts with the quasi-static velocity field, and rigid-body motion far from the cut is lightly damped. Every run reports its kinetic-to-internal energy ratio.</p>
   </div>
@@ -554,10 +625,10 @@ regrind removal = flank-wear height + extra;   regrinds = allowance / removal</d
 </section>
 </main>
 
-<footer class="afoot"><span>Shear Cutting FEM Lab 2.0.0 · finite-element simulation of shear cutting · MIT licence</span><a href="https://github.com/ajus00/shear-cutting-fem-lab">Source code and downloads</a></footer>
+<footer class="afoot"><span>Shear Cutting FEM Lab 2.1.0 · finite-element simulation of shear cutting · MIT licence</span><a href="https://github.com/ajus00/shear-cutting-fem-lab">Source code and downloads</a></footer>
 <style>.afoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:26px max(5vw,16px) 34px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}.afoot a{color:var(--ink-2)}</style>
 <script src="three.min.js"></script>
-<script>window.SCFEM_BUILD = {version: "2.0.0", target: "web"};</script>
+<script>window.SCFEM_BUILD = {version: "2.1.0", target: "web"};</script>
 <script id="solver-src">
 'use strict';
 /* =====================================================================
@@ -2142,6 +2213,660 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
 }
 if (typeof module !== 'undefined') module.exports = BS;
 
+'use strict';
+/* =====================================================================
+   Shear-cutting FEM solver, 3D (shaped punches)
+   Explicit dynamic, updated Lagrangian, linear tetrahedra with nodally
+   averaged volumetric strain rate (average nodal pressure type,
+   Bonet & Burton 1998), the 3D counterpart of the 2D solver in solver.js.
+   - Punch outline: rounded rectangle (rectangle, square, slot or round
+     punch) with corner radius r. A quarter of the punch is modelled with
+     two symmetry planes; long straight sides are cut off at 2.5 t from
+     the corner with plane-strain planes (no tangential motion), which is
+     exact where the straight cut is already plane strain.
+   - Mesh: band of hexahedra (6 tetrahedra each) that follows the cut
+     line: graded across the clearance gap exactly as the 2D section,
+     uniform through the thickness, graded along the outline towards the
+     corner.
+   - J2 plasticity, Jaumann rate, radial return with Newton, Swift-Voce
+     hardening, Johnson-Cook rate and thermal factors, adiabatic heating.
+   - Normalised Cockcroft-Latham damage, element deletion.
+   - Rigid punch, die and stripper: the 2D edge profile of each tool is
+     swept along the punch outline (die opening = outline + clearance),
+     kinematic contact with Coulomb friction.
+   Units: mm, N, s, MPa, tonne. Needs BS (solver.js).
+   ===================================================================== */
+
+var BS3 = (function () {
+  const PI = Math.PI;
+
+  /* ---------- punch outline (rounded rectangle, quarter model) ----------
+     Plan coordinates (x, z); the punch axis is y. Half sizes A (x), B (z), corner radius r.
+     The modelled quarter runs from the plane z = zs (segment 1: straight side x = A) over the
+     corner arc to the plane x = xe (segment 3: straight side z = B). */
+  function outline(shape, t, trunc) {
+    const kind = shape.kind || 'rect';
+    let a = +shape.a || 20, b = +shape.b || 10, r = +shape.r;
+    if (kind === 'round') { b = a; r = a / 2; }
+    if (kind === 'square') { b = a; }
+    if (kind === 'slot') { r = Math.min(a, b) / 2; }
+    const A = a / 2, B = b / 2;
+    const rmin = Math.min(A, B, Math.max(0.2 * t, 0.2));
+    r = Math.min(Math.min(A, B), Math.max(rmin, isFinite(r) ? r : t));
+    const Ltr = trunc == null ? 2.5 * t : trunc;
+    const L1 = Math.max(0, B - r), L3 = Math.max(0, A - r);
+    const L1p = Math.min(L1, Ltr), L3p = Math.min(L3, Ltr);
+    const zs = B - r - L1p, xe = A - r - L3p;
+    const xiA = -0.5 * r;
+    const arcL = r * PI / 2;
+    const O = { kind, a, b, A, B, r, L1, L3, L1p, L3p, zs, xe, xiA, arcL, Ltr, full: L1p >= L1 - 1e-9 && L3p >= L3 - 1e-9 };
+    // point on the outline offset by xi (outside > 0), segment seg (1 side, 2 arc, 3 side), fraction u
+    O.exact = function (xi, seg, u) {
+      if (seg === 1) return [A + xi, zs + u * L1p];
+      if (seg === 2) { const th = u * PI / 2, rr = r + xi; return [A - r + rr * Math.cos(th), B - r + rr * Math.sin(th)]; }
+      return [A - r - u * L3p, B + xi];
+    };
+    // mesh mapping: exact offsets for xi >= xiA, affine shrink towards (xe, zs) inside
+    O.plan = function (xi, seg, u) {
+      if (xi >= xiA) return O.exact(xi, seg, u);
+      const p = O.exact(xiA, seg, u);
+      const lx = 1 - (xiA - xi) / (A + xiA - xe), lz = 1 - (xiA - xi) / (B + xiA - zs);
+      return [xe + lx * (p[0] - xe), zs + lz * (p[1] - zs)];
+    };
+    O.room = Math.min(A + xiA - xe, B + xiA - zs);
+    // perimeter of the full punch
+    O.perim = 4 * (L1 + L3) + 2 * PI * r;
+    O.area = 4 * A * B - (4 - PI) * r * r;
+    return O;
+  }
+  // signed distance from the outline of a rounded rectangle (half sizes A, B, radius r) and outward plan normal
+  function sdRR(x, z, A, B, r, o) {
+    const ax = Math.abs(x), az = Math.abs(z), qx = ax - (A - r), qz = az - (B - r);
+    const sx = x < 0 ? -1 : 1, sz = z < 0 ? -1 : 1;
+    if (qx > 0 && qz > 0) { const L = Math.hypot(qx, qz); o.d = L - r; o.nx = sx * qx / L; o.nz = sz * qz / L; }
+    else if (qx > qz) { o.d = qx - r; o.nx = sx; o.nz = 0; }
+    else { o.d = qz - r; o.nx = 0; o.nz = sz; }
+    return o;
+  }
+  // stations along the outline (at xi = 0): seg, u, arc length s, tributary length
+  function stations(O, dsC, dsMax) {
+    const st = [];
+    const add = (seg, u, s) => st.push({ seg, u, s });
+    let s = 0;
+    if (O.L1p > 1e-9) {
+      const sp = BS.graded(O.L1p, dsC, 1.3, dsMax).reverse();
+      let acc = 0; add(1, 0, 0);
+      for (const d of sp) { acc += d; add(1, Math.min(1, acc / O.L1p), acc); }
+      s = O.L1p; st.pop();
+    }
+    const nA = Math.min(36, Math.max(3, Math.ceil(O.arcL / dsC)));
+    for (let i = 0; i <= nA; i++) add(2, i / nA, s + O.arcL * i / nA);
+    s += O.arcL;
+    if (O.L3p > 1e-9) {
+      const sp = BS.graded(O.L3p, dsC, 1.3, dsMax);
+      let acc = 0;
+      for (const d of sp) { acc += d; add(3, Math.min(1, acc / O.L3p), s + acc); }
+    }
+    for (let k = 0; k < st.length; k++) {
+      const a = k > 0 ? st[k].s - st[k - 1].s : 0, b = k < st.length - 1 ? st[k + 1].s - st[k].s : 0;
+      st[k].w = 0.5 * (a + b);
+    }
+    return st;
+  }
+
+  function maxPrincipal(a, b, c, d, e, f) { // xx yy zz xy yz zx
+    const q = (a + b + c) / 3, p1 = d * d + e * e + f * f;
+    const p2 = (a - q) * (a - q) + (b - q) * (b - q) + (c - q) * (c - q) + 2 * p1;
+    const p = Math.sqrt(p2 / 6);
+    if (p < 1e-9) return q;
+    const B11 = (a - q) / p, B22 = (b - q) / p, B33 = (c - q) / p, B12 = d / p, B23 = e / p, B13 = f / p;
+    const det = B11 * (B22 * B33 - B23 * B23) - B12 * (B12 * B33 - B23 * B13) + B13 * (B12 * B23 - B22 * B13);
+    let r = det / 2; if (r < -1) r = -1; else if (r > 1) r = 1;
+    return q + 2 * p * Math.cos(Math.acos(r) / 3);
+  }
+
+  function run(P, progress) {
+    const tStart = Date.now();
+    const t = P.t, mat = P.mat;
+    const E = mat.E, nu = mat.nu, rho = mat.rho || 7.85e-9;
+    const G = E / (2 * (1 + nu)), lam = E * nu / ((1 + nu) * (1 - 2 * nu));
+    const cd = Math.sqrt((lam + 2 * G) / rho);
+    const flow = BS.makeFlow(mat.flow);
+    const rateC = mat.rateC || 0, rateRef = mat.rateRef || 1e-3;
+    const T0 = 293, Tm = mat.Tm || 1773, mT = mat.mT || 1.0;
+    const rhoCp = mat.rhoCp || 3.611, betaTQ = mat.betaTQ == null ? 0.9 : mat.betaTQ;
+    const epsF = Math.max(0.02, (P.frac && P.frac.ef) || 0.6);
+    const mu = P.mu == null ? 0.1 : P.mu;
+    const vReal = Math.max(0.1, P.vReal || 100);
+    const heatOn = P.thermal !== 'isothermal' && vReal >= 5;
+    const NT = Math.max(6, Math.round(P.nT || 12));
+    const h = t / NT;
+    const warnings = [];
+    if (P.thermal !== 'isothermal' && !heatOn) warnings.push('Low punch speed: temperature rise treated as negligible (isothermal).');
+
+    /* --- geometry --- */
+    const c = P.clr * t;
+    const O = outline(P.shape || {}, t, P.trunc);
+    const specP = BS.specFromLegacy(P, 'punch'), specD = BS.specFromLegacy(P, 'die');
+    const Lfar = Math.max(10 * t, 20);
+    const pEdge = BS.buildProfile(specP, Lfar), dEdge = BS.buildProfile(specD, Lfar);
+    const sGap = Math.max(0.02, 0.01 * t);
+    const sEdge = BS.buildProfile({ kind: 'radius', r: Math.min(0.1, 0.1 * t) }, Lfar);
+    const pExt = Math.min(0.25 * t, pEdge.ext), dExt = Math.min(0.25 * t, dEdge.ext);
+    if (pEdge.ext > 0.3 * t || dEdge.ext > 0.3 * t) warnings.push('Edge modification larger than 0.3 t: the fine mesh covers only 0.25 t around the edge.');
+
+    /* --- section grid across the cut line (xi) --- */
+    let xi0 = Math.max(-3 * t, O.xiA - 0.85 * O.room);
+    const xi1 = c + 2.5 * t;
+    if (xi0 > -0.6 * t) warnings.push('Small punch: the slug is modelled only ' + (-xi0).toFixed(2) + ' mm inside the cutting edge.');
+    const nGapMin = Math.max(4, Math.round(P.nGap || 4));
+    let g0 = -0.25 * c - 0.6 * pExt, g1 = c + 0.25 * c + 0.6 * dExt;
+    if (g0 < xi0) g0 = xi0;
+    const ng = Math.max(nGapMin, Math.round((g1 - g0) / h)), wg = (g1 - g0) / ng;
+    const xf0 = Math.max(xi0, Math.min(g0, -(0.25 * t + 1.2 * pExt))), xf1 = Math.max(g1, c + 0.25 * t + 1.2 * dExt);
+    const gr = 1.3, hmax = Math.max(t / 3, h);
+    const toH = (L) => BS.graded(L, Math.min(h, wg * 1.3), 1.3, h);
+    const lf = toH(g0 - xf0).reverse(), rf = toH(xf1 - g1);
+    const left = BS.graded(xf0 - xi0, h * gr, gr, hmax).reverse();
+    const right = BS.graded(xi1 - xf1, h * gr, gr, hmax);
+    const xs = [xi0]; let xx = xi0;
+    const push = (arr, end) => { for (const s of arr) { xx += s; xs.push(xx); } xs[xs.length - 1] = end; xx = end; };
+    push(left, xf0); push(lf, g0);
+    for (let i = 0; i < ng; i++) { xx += wg; xs.push(xx); } xs[xs.length - 1] = g1; xx = g1;
+    push(rf, xf1); push(right, xi1);
+    for (let i = xs.length - 1; i > 0; i--) if (xs[i] - xs[i - 1] < 1e-9) xs.splice(i, 1);
+    const nx = xs.length - 1, ny = NT;
+
+    /* --- stations along the outline --- */
+    const dsC = Math.max(h, (P.dsF || 1.6) * h), dsMax = 0.5 * t;
+    const ST = stations(O, dsC, dsMax);
+    const nk = ST.length - 1;
+    const nI = nx + 1, nJ = ny + 1, nIJ = nI * nJ;
+    const nN = nIJ * (nk + 1);
+    const ne = 6 * nx * ny * nk;
+    if (ne > (P.maxElems || 900000)) throw new Error('3D mesh too large (' + ne + ' elements): use a smaller punch or a coarser quality.');
+
+    const X = new Float64Array(nN), Y = new Float64Array(nN), Z = new Float64Array(nN);
+    const VX = new Float64Array(nN), VY = new Float64Array(nN), VZ = new Float64Array(nN);
+    const FX = new Float64Array(nN), FY = new Float64Array(nN), FZ = new Float64Array(nN);
+    const M = new Float64Array(nN), NV = new Float64Array(nN), NW = new Float64Array(nN);
+    const XI0 = new Float64Array(nN), FIX = new Uint8Array(nN), FL = new Uint8Array(nN), nAct = new Uint8Array(nN).fill(1);
+    const KN = new Int32Array(nN);
+    // FIX bits: 1 fix vx, 4 fix vz. FL bits: 1 top, 2 bottom, 4 punch flank contact, 8 die flank contact, 16 punch, 32 die
+    for (let k = 0; k <= nk; k++) {
+      const S = ST[k];
+      for (let i = 0; i <= nx; i++) {
+        const p = O.plan(xs[i], S.seg, S.u);
+        for (let j = 0; j <= ny; j++) {
+          const n = i + nI * (j + nJ * k);
+          X[n] = p[0]; Y[n] = j * h; Z[n] = p[1]; XI0[n] = xs[i]; KN[n] = k;
+          if (j === ny) FL[n] |= 1; if (j === 0) FL[n] |= 2;
+          if (i === 0 || i === nx) FIX[n] |= 5;
+          if (k === 0) FIX[n] |= 4;
+          if (k === nk) FIX[n] |= 1;
+        }
+      }
+    }
+    // tetrahedra: Kuhn split of each hexahedron along its main diagonal
+    const CN = new Int32Array(4 * ne);
+    const KUHN = [[0, 1, 2, 6], [0, 2, 3, 6], [0, 3, 7, 6], [0, 7, 4, 6], [0, 4, 5, 6], [0, 5, 1, 6]];
+    let e = 0;
+    const hv = new Int32Array(8);
+    for (let k = 0; k < nk; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const b0 = i + nI * (j + nJ * k);
+      hv[0] = b0; hv[1] = b0 + 1; hv[2] = b0 + 1 + nI; hv[3] = b0 + nI;
+      hv[4] = b0 + nIJ; hv[5] = b0 + 1 + nIJ; hv[6] = b0 + 1 + nI + nIJ; hv[7] = b0 + nI + nIJ;
+      for (const T of KUHN) {
+        let a = hv[T[0]], b = hv[T[1]], cc = hv[T[2]], d = hv[T[3]];
+        const v6 = vol6(a, b, cc, d);
+        if (v6 < 0) { const q = b; b = cc; cc = q; }
+        CN[4 * e] = a; CN[4 * e + 1] = b; CN[4 * e + 2] = cc; CN[4 * e + 3] = d; e++;
+      }
+    }
+    function vol6(a, b, cc, d) {
+      const ax = X[b] - X[a], ay = Y[b] - Y[a], az = Z[b] - Z[a];
+      const bx = X[cc] - X[a], by = Y[cc] - Y[a], bz = Z[cc] - Z[a];
+      const qx = X[d] - X[a], qy = Y[d] - Y[a], qz = Z[d] - Z[a];
+      return ax * (by * qz - bz * qy) - ay * (bx * qz - bz * qx) + az * (bx * qy - by * qx);
+    }
+    // node -> element adjacency (CSR)
+    const NEc = new Int32Array(nN + 1);
+    for (let i = 0; i < 4 * ne; i++) NEc[CN[i] + 1]++;
+    for (let n = 0; n < nN; n++) NEc[n + 1] += NEc[n];
+    const NEl = new Int32Array(4 * ne); { const fill = NEc.slice(0, nN); for (let q = 0; q < ne; q++) for (let k = 0; k < 4; k++) NEl[fill[CN[4 * q + k]]++] = q; }
+
+    const S6 = new Float64Array(6 * ne), EPS = new Float64Array(ne), DAM = new Float64Array(ne), TE = new Float64Array(ne).fill(T0);
+    const V0 = new Float64Array(ne), ME = new Float64Array(ne), MF = new Float64Array(ne).fill(1);
+    const GR = new Float64Array(12 * ne), LD = new Float64Array(10 * ne); // shape-function gradients; D (6), W (3), V
+    const eAct = new Uint8Array(ne).fill(1);
+    let Lmin0 = 1e30;
+    function altMin(a, b, cc, d, v6) {
+      // smallest altitude = 3 V / largest face area = v6 / (2 * max area)
+      const fa = (p, q, r) => {
+        const ux = X[q] - X[p], uy = Y[q] - Y[p], uz = Z[q] - Z[p], wx = X[r] - X[p], wy = Y[r] - Y[p], wz = Z[r] - Z[p];
+        const cx = uy * wz - uz * wy, cy = uz * wx - ux * wz, cz = ux * wy - uy * wx; return Math.sqrt(cx * cx + cy * cy + cz * cz);
+      };
+      const A2 = Math.max(fa(a, b, cc), fa(a, b, d), fa(a, cc, d), fa(b, cc, d));
+      return v6 / A2;
+    }
+    for (let q = 0; q < ne; q++) {
+      const a = CN[4 * q], b = CN[4 * q + 1], cc = CN[4 * q + 2], d = CN[4 * q + 3];
+      const v6 = vol6(a, b, cc, d);
+      V0[q] = v6 / 6;
+      const L = altMin(a, b, cc, d, v6); if (L < Lmin0) Lmin0 = L;
+    }
+
+    /* --- time step & mass scaling (as the 2D solver) --- */
+    const CFL = 0.6;
+    const Sdesign = (P.maxStroke || 1.0) * t;
+    const vSim = 1000;
+    const Ttot = Sdesign / vSim;
+    const dtc0 = CFL * Lmin0 / cd;
+    // number of steps: at least P.steps, and enough that the mass scaling stays below msMax
+    // (kinetic energy below a few % of the internal energy, checked in the validation runs)
+    const msMax = P.msMax || 15000;
+    const Ntarget = Math.max(800, P.steps || 2000, Math.ceil(Ttot / (dtc0 * Math.sqrt(msMax))));
+    let dt = Ttot / Ntarget;
+    let MS = Math.pow(dt / dtc0, 2);
+    if (MS < 1) { MS = 1; dt = dtc0; }
+    const rhoS = rho * MS, dtFull = dt, Ltarget = Lmin0;
+    const betaD = 0.08 * dt;
+    const phiLo = 1 / 16, s1m = 0.025 * t, s2m = 0.09 * t;
+    const phiOf = (sk) => { if (sk <= s1m) return phiLo; if (sk >= s2m) return 1; const u = (sk - s1m) / (s2m - s1m); return Math.exp(Math.log(phiLo) * (1 - u * u * (3 - 2 * u))); };
+    let phi = phiLo;
+    function recomputeMasses() {
+      M.fill(0);
+      for (let q = 0; q < ne; q++) {
+        if (!eAct[q]) continue;
+        const mm = rhoS * V0[q] * MF[q] * phi / 4;
+        M[CN[4 * q]] += mm; M[CN[4 * q + 1]] += mm; M[CN[4 * q + 2]] += mm; M[CN[4 * q + 3]] += mm;
+      }
+      for (let n = 0; n < nN; n++) if (M[n] <= 0 && nAct[n]) { nAct[n] = 0; VX[n] = VY[n] = VZ[n] = 0; }
+    }
+    recomputeMasses();
+    const wa = -0.5 * pExt, wb = c + 0.5 * dExt;
+    const wRef = (x) => { if (x <= wa) return 1; if (x >= wb) return 0; const u = (x - wa) / (wb - wa); return 1 - u * u * (3 - 2 * u); };
+    const DMP = new Float32Array(nN), VREF = new Float32Array(nN);
+    const dampLo = -0.45 * t - pExt, dampHi = c + 0.45 * t + dExt;
+    for (let n = 0; n < nN; n++) {
+      const x = XI0[n];
+      VREF[n] = -vSim * wRef(x); VY[n] = VREF[n];
+      if (x < dampLo) DMP[n] = Math.min(1, (dampLo - x) / (0.3 * t));
+      else if (x > dampHi) DMP[n] = Math.min(1, (x - dampHi) / (0.3 * t));
+    }
+
+    /* --- tools (2D profiles swept along the outline; local X = sx (xi - ox)) --- */
+    const tools = [
+      { name: 'punch', T: pEdge, ox: 0, oy: t, sx: 1, sy: 1, vy: 0, Fy: 0 },
+      { name: 'die', T: dEdge, ox: c, oy: 0, sx: -1, sy: -1, vy: 0, Fy: 0 },
+      { name: 'stripper', T: sEdge, ox: sGap, oy: t, sx: -1, sy: 1, vy: 0, Fy: 0 }
+    ];
+    const Hh = { g: 0, nx: 0, ny: 0, prim: 0, s: 0 }, SD = { d: 0, nx: 0, nz: 0 };
+    const binK = new Float64Array(nk + 1), accK = new Float64Array(nk + 1), peakK = new Float64Array(nk + 1);
+
+    /* --- outputs --- */
+    const nFrames = P.nFrames == null ? 30 : P.nFrames;
+    const frames = [];
+    const hist = { s: [], F: [], Fm: [], KE: [], IE: [] };
+    let stroke = 0, step = 0, Fmax = 0, sFmax = 0, IE = 0;
+    let sepStroke = -1, crackP = -1, crackD = -1, ndel = 0, ndist = 0, stopAt = -1;
+    let accF = 0, accN = 0, Fcur = 0, FcurM = 0;
+    const pending = [];
+    const topRef = () => t - 0.5 * stroke;
+    const tribK = ST.map(s => s.w);
+    const fullScale = (Fm, kk) => {
+      // force of the whole punch from the quarter model: add the cut-off straight lengths at the
+      // plane-strain force per length measured next to the truncation planes
+      let f1 = 0, f3 = 0;
+      if (O.L1 - O.L1p > 1e-9) f1 = (kk[0] + kk[1]) / Math.max(1e-9, tribK[0] + tribK[1]);
+      if (O.L3 - O.L3p > 1e-9) f3 = (kk[nk] + kk[nk - 1]) / Math.max(1e-9, tribK[nk] + tribK[nk - 1]);
+      return 4 * (Fm + f1 * (O.L1 - O.L1p) + f3 * (O.L3 - O.L3p));
+    };
+
+    function nodalField(arr, out) {
+      out.fill(0); const cnt = new Float32Array(nN);
+      for (let q = 0; q < ne; q++) { if (!eAct[q]) continue; const v = arr(q); for (let k = 0; k < 4; k++) { const n = CN[4 * q + k]; out[n] += v; cnt[n]++; } }
+      for (let n = 0; n < nN; n++) if (cnt[n]) out[n] /= cnt[n];
+      return out;
+    }
+    function elemStress(q, o) {
+      const s = 6 * q, sxx = S6[s], syy = S6[s + 1], szz = S6[s + 2], sxy = S6[s + 3], syz = S6[s + 4], szx = S6[s + 5];
+      const p = (sxx + syy + szz) / 3, dx = sxx - p, dy = syy - p, dz = szz - p;
+      const vm = Math.sqrt(1.5 * (dx * dx + dy * dy + dz * dz + 2 * (sxy * sxy + syz * syz + szx * szx)));
+      o.vm = vm; o.p = p; o.s1 = maxPrincipal(sxx, syy, szz, sxy, syz, szx); return o;
+    }
+    function saveFrame(final) {
+      const fr = { stroke, punchY: tools[0].oy, F: Fcur, final: !!final, X: new Float32Array(3 * nN), act: eAct.slice() };
+      for (let n = 0; n < nN; n++) { fr.X[3 * n] = X[n]; fr.X[3 * n + 1] = Y[n]; fr.X[3 * n + 2] = Z[n]; }
+      const vm = new Float32Array(ne), s1 = new Float32Array(ne), pr = new Float32Array(ne), o = { vm: 0, p: 0, s1: 0 };
+      for (let q = 0; q < ne; q++) { if (!eAct[q]) continue; elemStress(q, o); vm[q] = o.vm; s1[q] = o.s1; pr[q] = o.p; }
+      fr.eps = nodalField(q => EPS[q], new Float32Array(nN));
+      fr.vm = nodalField(q => vm[q], new Float32Array(nN));
+      fr.s1 = nodalField(q => s1[q], new Float32Array(nN));
+      fr.p = nodalField(q => -pr[q], new Float32Array(nN));
+      fr.tri = nodalField(q => vm[q] > 1 ? Math.max(-2, Math.min(2, pr[q] / vm[q])) : 0, new Float32Array(nN));
+      fr.dam = nodalField(q => Math.min(1, DAM[q]), new Float32Array(nN));
+      fr.T = nodalField(q => TE[q] - 273.15, new Float32Array(nN));
+      frames.push(fr);
+    }
+    function deleteElem(q, kind) {
+      if (!eAct[q]) return;
+      eAct[q] = 0; ndel++; if (kind === 2) ndist++;
+      if (kind === 1) {
+        let yc = 0, xc = 0; for (let k = 0; k < 4; k++) { yc += Y[CN[4 * q + k]] / 4; xc += XI0[CN[4 * q + k]] / 4; }
+        if (yc > 0.5 * topRef()) { if (crackP < 0) crackP = stroke; } else if (crackD < 0) crackD = stroke;
+        for (let k = 0; k < 4; k++) FL[CN[4 * q + k]] |= 64;
+      }
+    }
+    // connectivity between strip and slug
+    const visit = new Int32Array(ne); let stamp = 0;
+    function reach(seed, target, mark) {
+      if (!eAct[seed]) return false;
+      stamp++; const stk = [seed]; visit[seed] = stamp; if (mark) mark[seed] = 1;
+      while (stk.length) {
+        const q = stk.pop(); if (q === target) return true;
+        for (let k = 0; k < 4; k++) {
+          const n = CN[4 * q + k];
+          for (let p = NEc[n]; p < NEc[n + 1]; p++) { const f = NEl[p]; if (visit[f] !== stamp && eAct[f]) { visit[f] = stamp; if (mark) mark[f] = 1; stk.push(f); } }
+        }
+      }
+      return false;
+    }
+    const hexId = (i, j, k) => 6 * (i + nx * (j + ny * k));
+    const kMid = Math.floor(nk / 2), jMid = Math.floor(ny / 2);
+    const seedStrip = hexId(nx - 1, jMid, kMid), seedSlug = hexId(0, jMid, kMid);
+    // per layer of hexahedra between two stations: stroke at which the layer is cut through
+    const perLayer = 6 * nx * ny, sepK = new Float64Array(nk).fill(-1);
+    function layerCut(k) {
+      const a = hexId(nx - 1, jMid, k), b = hexId(0, jMid, k), lo = k * perLayer, hi = lo + perLayer;
+      let sa = -1, sb = -1;
+      for (let q = a; q < a + 6; q++) if (eAct[q]) { sa = q; break; }
+      for (let q = b; q < b + 6; q++) if (eAct[q]) { sb = q; break; }
+      if (sa < 0 || sb < 0) return true;
+      stamp++; const stk = [sa]; visit[sa] = stamp;
+      while (stk.length) {
+        const q = stk.pop(); if (q >= b && q < b + 6) return false;
+        for (let kk = 0; kk < 4; kk++) {
+          const n = CN[4 * q + kk];
+          for (let p = NEc[n]; p < NEc[n + 1]; p++) { const f = NEl[p]; if (f >= lo && f < hi && visit[f] !== stamp && eAct[f]) { visit[f] = stamp; stk.push(f); } }
+        }
+      }
+      return true;
+    }
+
+    /* ======================= time loop ======================= */
+    let nextFrame = 0;
+    const frameDs = nFrames > 0 ? Sdesign / nFrames : 1e9;
+    const histEvery = Math.max(2, Math.round(Ntarget / 400));
+    const maxSteps = Math.round(Ntarget * 1.35) + 1000;
+    let sepChecked = 0, done = false, separated = false, lastProg = 0;
+    if (nFrames > 0) saveFrame(false);
+
+    while (!done) {
+      step++;
+      const phiN = phiOf(stroke);
+      if (phiN !== phi) { const kf = phiN / phi; for (let n = 0; n < nN; n++) M[n] *= kf; phi = phiN; }
+      dt = dtFull * Math.sqrt(phi);
+      const rateScale = vReal / vSim, dtPhys = dt * vSim / vReal;
+      tools[0].vy = -vSim;
+      for (const T of tools) T.Fy = 0;
+      binK.fill(0);
+
+      // 1. velocities
+      const cdt = (separated ? 0.004 : stroke < 0.04 * t ? 0.06 : 0.025);
+      for (let n = 0; n < nN; n++) {
+        if (!nAct[n]) continue;
+        const im = dt / M[n];
+        VX[n] -= FX[n] * im; VY[n] -= FY[n] * im; VZ[n] -= FZ[n] * im;
+        const dmp = DMP[n];
+        if (dmp > 0) { const kq = cdt * dmp; VX[n] -= kq * VX[n]; VZ[n] -= kq * VZ[n]; VY[n] -= kq * (VY[n] - VREF[n]); }
+        const fx = FIX[n]; if (fx & 1) VX[n] = 0; if (fx & 4) VZ[n] = 0;
+      }
+      // 2. contact
+      for (let ti = 0; ti < 3; ti++) {
+        const TL = tools[ti], oyN = TL.oy + TL.vy * dt, sx = TL.sx, sy = TL.sy, pr = TL.T;
+        const flankFlag = ti === 0 ? 4 : 8, anyFlag = ti === 0 ? 16 : 32;
+        for (let n = 0; n < nN; n++) {
+          if (!nAct[n]) continue;
+          const yn = Y[n] + VY[n] * dt, Yl = sy * (yn - oyN);
+          if (Yl < pr.win.y0) continue;
+          const xn = X[n] + VX[n] * dt, zn = Z[n] + VZ[n] * dt;
+          sdRR(xn, zn, O.A, O.B, O.r, SD);
+          const Xl = sx * (SD.d - TL.ox);
+          if (Xl > pr.win.x1) continue;
+          if (!BS.hitProfile(pr, Xl, Yl, Hh)) continue;
+          const nxi = sx * Hh.nx, nyg = sy * Hh.ny;
+          const gx = nxi * SD.nx, gy = nyg, gz = nxi * SD.nz;
+          const m = M[n], dvn = Hh.g / dt;
+          let vx = VX[n] + gx * dvn, vy = VY[n] + gy * dvn, vz = VZ[n] + gz * dvn;
+          const rx = vx, ry = vy - TL.vy, rz = vz;
+          const rn = rx * gx + ry * gy + rz * gz;
+          const tx = rx - rn * gx, ty = ry - rn * gy, tz = rz - rn * gz;
+          const vt = Math.sqrt(tx * tx + ty * ty + tz * tz), dvmax = mu * dvn;
+          if (vt <= dvmax) { vx -= tx; vy -= ty; vz -= tz; }
+          else { const kq = dvmax / vt; vx -= kq * tx; vy -= kq * ty; vz -= kq * tz; }
+          const fx = FIX[n]; if (fx & 1) vx = 0; if (fx & 4) vz = 0;
+          const fy = m * (vy - VY[n]) / dt;
+          VX[n] = vx; VY[n] = vy; VZ[n] = vz;
+          TL.Fy -= fy;
+          if (ti === 0) binK[KN[n]] -= fy;
+          if (ti < 2) { FL[n] |= anyFlag; if (Hh.prim === 2) FL[n] |= flankFlag; }
+        }
+      }
+      // 3. positions
+      for (let n = 0; n < nN; n++) { if (!nAct[n]) continue; X[n] += VX[n] * dt; Y[n] += VY[n] * dt; Z[n] += VZ[n] * dt; FX[n] = 0; FY[n] = 0; FZ[n] = 0; NV[n] = 0; NW[n] = 0; }
+      for (const T of tools) T.oy += T.vy * dt;
+      stroke = t - tools[0].oy;
+
+      // 4. element pass 1: gradients, rate of deformation, nodal volume change
+      for (let q = 0; q < ne; q++) {
+        if (!eAct[q]) continue;
+        const a = CN[4 * q], b = CN[4 * q + 1], cc = CN[4 * q + 2], d = CN[4 * q + 3];
+        const x0 = X[a], y0 = Y[a], z0 = Z[a];
+        const ax = X[b] - x0, ay = Y[b] - y0, az = Z[b] - z0;
+        const bx = X[cc] - x0, by = Y[cc] - y0, bz = Z[cc] - z0;
+        const qx = X[d] - x0, qy = Y[d] - y0, qz = Z[d] - z0;
+        // rows of J^-1 = (b x q, q x a, a x b) / det
+        const c1x = by * qz - bz * qy, c1y = bz * qx - bx * qz, c1z = bx * qy - by * qx;
+        const det = ax * c1x + ay * c1y + az * c1z;
+        if (!(det > 1e-16)) { pending.push(q, 2); continue; }
+        const id = 1 / det;
+        const g1x = c1x * id, g1y = c1y * id, g1z = c1z * id;
+        const g2x = (qy * az - qz * ay) * id, g2y = (qz * ax - qx * az) * id, g2z = (qx * ay - qy * ax) * id;
+        const g3x = (ay * bz - az * by) * id, g3y = (az * bx - ax * bz) * id, g3z = (ax * by - ay * bx) * id;
+        const g0x = -(g1x + g2x + g3x), g0y = -(g1y + g2y + g3y), g0z = -(g1z + g2z + g3z);
+        const o = 12 * q;
+        GR[o] = g0x; GR[o + 1] = g0y; GR[o + 2] = g0z; GR[o + 3] = g1x; GR[o + 4] = g1y; GR[o + 5] = g1z;
+        GR[o + 6] = g2x; GR[o + 7] = g2y; GR[o + 8] = g2z; GR[o + 9] = g3x; GR[o + 10] = g3y; GR[o + 11] = g3z;
+        const va = VX[a], vb = VX[b], vc = VX[cc], vd = VX[d];
+        const ua = VY[a], ub = VY[b], uc = VY[cc], ud = VY[d];
+        const wa_ = VZ[a], wb_ = VZ[b], wc = VZ[cc], wd = VZ[d];
+        const Lxx = va * g0x + vb * g1x + vc * g2x + vd * g3x, Lxy = va * g0y + vb * g1y + vc * g2y + vd * g3y, Lxz = va * g0z + vb * g1z + vc * g2z + vd * g3z;
+        const Lyx = ua * g0x + ub * g1x + uc * g2x + ud * g3x, Lyy = ua * g0y + ub * g1y + uc * g2y + ud * g3y, Lyz = ua * g0z + ub * g1z + uc * g2z + ud * g3z;
+        const Lzx = wa_ * g0x + wb_ * g1x + wc * g2x + wd * g3x, Lzy = wa_ * g0y + wb_ * g1y + wc * g2y + wd * g3y, Lzz = wa_ * g0z + wb_ * g1z + wc * g2z + wd * g3z;
+        const V = det / 6;
+        const l = 10 * q;
+        LD[l] = Lxx; LD[l + 1] = Lyy; LD[l + 2] = Lzz; LD[l + 3] = 0.5 * (Lxy + Lyx); LD[l + 4] = 0.5 * (Lyz + Lzy); LD[l + 5] = 0.5 * (Lzx + Lxz);
+        LD[l + 6] = 0.5 * (Lxy - Lyx); LD[l + 7] = 0.5 * (Lxz - Lzx); LD[l + 8] = 0.5 * (Lyz - Lzy); LD[l + 9] = V;
+        const vdv = V * (Lxx + Lyy + Lzz);
+        NV[a] += vdv; NV[b] += vdv; NV[cc] += vdv; NV[d] += vdv; NW[a] += V; NW[b] += V; NW[cc] += V; NW[d] += V;
+      }
+      // 5. element pass 2: stress update and internal forces
+      let dIE = 0;
+      const guard = (step & 15) === 0;
+      for (let q = 0; q < ne; q++) {
+        if (!eAct[q]) continue;
+        const a = CN[4 * q], b = CN[4 * q + 1], cc = CN[4 * q + 2], d = CN[4 * q + 3];
+        const l = 10 * q, V = LD[l + 9];
+        if (!(V > 0)) continue;
+        let Dxx = LD[l], Dyy = LD[l + 1], Dzz = LD[l + 2];
+        const Dxy = LD[l + 3], Dyz = LD[l + 4], Dzx = LD[l + 5];
+        const W12 = LD[l + 6], W13 = LD[l + 7], W23 = LD[l + 8];
+        const dvbar = 0.25 * (NV[a] / NW[a] + NV[b] / NW[b] + NV[cc] / NW[cc] + NV[d] / NW[d]);
+        const corr = (dvbar - (Dxx + Dyy + Dzz)) / 3;
+        Dxx += corr; Dyy += corr; Dzz += corr;
+        const s = 6 * q;
+        let sxx = S6[s], syy = S6[s + 1], szz = S6[s + 2], sxy = S6[s + 3], syz = S6[s + 4], szx = S6[s + 5];
+        // Jaumann rotation: sigma += dt (W sigma - sigma W)
+        {
+          const A_ = W12 * dt, B_ = W13 * dt, C_ = W23 * dt;
+          const R11 = A_ * sxy + B_ * szx, R12 = A_ * syy + B_ * syz, R13 = A_ * syz + B_ * szz;
+          const R21 = -A_ * sxx + C_ * szx, R22 = -A_ * sxy + C_ * syz, R23 = -A_ * szx + C_ * szz;
+          const R31 = -B_ * sxx - C_ * sxy, R32 = -B_ * sxy - C_ * syy, R33 = -B_ * szx - C_ * syz;
+          sxx += 2 * R11; syy += 2 * R22; szz += 2 * R33; sxy += R12 + R21; syz += R23 + R32; szx += R13 + R31;
+        }
+        const tr = (Dxx + Dyy + Dzz) * dt;
+        sxx += lam * tr + 2 * G * Dxx * dt; syy += lam * tr + 2 * G * Dyy * dt; szz += lam * tr + 2 * G * Dzz * dt;
+        sxy += 2 * G * Dxy * dt; syz += 2 * G * Dyz * dt; szx += 2 * G * Dzx * dt;
+        const p = (sxx + syy + szz) / 3;
+        let dxx = sxx - p, dyy = syy - p, dzz = szz - p;
+        const seq = Math.sqrt(1.5 * (dxx * dxx + dyy * dyy + dzz * dzz + 2 * (sxy * sxy + syz * syz + szx * szx)));
+        const ep = EPS[q];
+        let fac = 1;
+        if (rateC > 0) {
+          const dm = (Dxx + Dyy + Dzz) / 3, ex = Dxx - dm, ey = Dyy - dm, ez = Dzz - dm;
+          const edot = Math.sqrt((2 / 3) * (ex * ex + ey * ey + ez * ez + 2 * (Dxy * Dxy + Dyz * Dyz + Dzx * Dzx))) * rateScale;
+          if (edot > rateRef) fac *= 1 + rateC * Math.log(edot / rateRef);
+        }
+        if (heatOn && TE[q] > T0) { const th = Math.min(0.95, Math.pow((TE[q] - T0) / (Tm - T0), mT)); fac *= 1 - th; }
+        const sy0 = flow.s(ep) * fac;
+        if (seq > sy0) {
+          let dep = (seq - sy0) / (3 * G + flow.h(ep) * fac);
+          for (let it = 0; it < 6; it++) {
+            const gk = seq - 3 * G * dep - flow.s(ep + dep) * fac;
+            const dd = gk / (3 * G + flow.h(ep + dep) * fac);
+            dep += dd; if (Math.abs(dd) < 1e-12 + 1e-9 * dep) break;
+          }
+          if (dep < 0) dep = 0;
+          const seqN = Math.max(1e-6, seq - 3 * G * dep), ratio = seqN / seq;
+          dxx *= ratio; dyy *= ratio; dzz *= ratio; sxy *= ratio; syz *= ratio; szx *= ratio;
+          sxx = dxx + p; syy = dyy + p; szz = dzz + p;
+          EPS[q] = ep + dep;
+          if (heatOn) TE[q] += betaTQ * 0.5 * (sy0 + seqN) * dep / rhoCp;
+          const s1 = maxPrincipal(sxx, syy, szz, sxy, syz, szx);
+          if (s1 > 0) { DAM[q] += (s1 / seqN) * dep / epsF; if (DAM[q] >= 1) pending.push(q, 1); }
+        }
+        S6[s] = sxx; S6[s + 1] = syy; S6[s + 2] = szz; S6[s + 3] = sxy; S6[s + 4] = syz; S6[s + 5] = szx;
+        dIE += V * (sxx * Dxx + syy * Dyy + szz * Dzz + 2 * (sxy * Dxy + syz * Dyz + szx * Dzx)) * dt;
+        const vtr = Dxx + Dyy + Dzz, lb = lam * vtr;
+        const Sxx = sxx + betaD * (lb + 2 * G * Dxx), Syy = syy + betaD * (lb + 2 * G * Dyy), Szz = szz + betaD * (lb + 2 * G * Dzz);
+        const Sxy = sxy + betaD * 2 * G * Dxy, Syz = syz + betaD * 2 * G * Dyz, Szx = szx + betaD * 2 * G * Dzx;
+        const o = 12 * q;
+        for (let k = 0; k < 4; k++) {
+          const gx = GR[o + 3 * k], gy = GR[o + 3 * k + 1], gz = GR[o + 3 * k + 2], n = CN[4 * q + k];
+          FX[n] += V * (Sxx * gx + Sxy * gy + Szx * gz);
+          FY[n] += V * (Sxy * gx + Syy * gy + Syz * gz);
+          FZ[n] += V * (Szx * gx + Syz * gy + Szz * gz);
+        }
+        if (guard) {
+          const Le = altMin(a, b, cc, d, 6 * V);
+          if (Le < Ltarget / 7.5) pending.push(q, 2);
+          else MF[q] = Le < Ltarget ? Math.min(60, (Ltarget / Le) * (Ltarget / Le)) : 1;
+        }
+      }
+      IE += dIE;
+      let dirty = guard;
+      if (pending.length) { for (let i = 0; i < pending.length; i += 2) deleteElem(pending[i], pending[i + 1]); pending.length = 0; dirty = true; }
+      if (dirty) recomputeMasses();
+
+      // 6. bookkeeping
+      accF += tools[0].Fy; accN++;
+      for (let k = 0; k <= nk; k++) accK[k] += binK[k];
+      if (step % histEvery === 0) {
+        FcurM = accF / accN;
+        for (let k = 0; k <= nk; k++) accK[k] /= accN;
+        Fcur = fullScale(FcurM, accK);
+        let KE = 0; for (let n = 0; n < nN; n++) if (nAct[n]) { const dvy = VY[n] - VREF[n]; KE += 0.5 * M[n] * (VX[n] * VX[n] + dvy * dvy + VZ[n] * VZ[n]); }
+        hist.s.push(stroke); hist.F.push(Fcur); hist.Fm.push(FcurM); hist.KE.push(KE * 4); hist.IE.push(IE * 4);
+        if (Fcur > Fmax) { Fmax = Fcur; sFmax = stroke; peakK.set(accK); }
+        accK.fill(0); accF = 0; accN = 0;
+      }
+      if (nFrames > 0 && stroke >= nextFrame + frameDs) { nextFrame += frameDs; saveFrame(false); }
+      if (ndel > 0 && !separated && step - sepChecked >= 30) {
+        sepChecked = step;
+        for (let k = 0; k < nk; k++) if (sepK[k] < 0 && layerCut(k)) sepK[k] = stroke;
+        if (!reach(seedStrip, seedSlug, null)) { separated = true; sepStroke = stroke; stopAt = stroke + 0.04 * t; }
+      }
+      if (separated && stroke >= stopAt) done = true;
+      if (!separated && Fmax > 0 && stroke > 0.25 * t && Fcur < 0.004 * Fmax && hist.F.length > 5) { done = true; separated = true; sepStroke = stroke; warnings.push('Force dropped to ~0 before full separation was detected.'); }
+      if (step >= maxSteps || stroke >= Sdesign * 1.15) { done = true; if (!separated) warnings.push('No complete separation within the simulated stroke.'); }
+      if (progress && step - lastProg >= 100) { lastProg = step; progress(Math.min(0.99, stroke / (separated ? stopAt : Sdesign * 0.8)), stroke); }
+    }
+    if (nFrames >= 0) saveFrame(true);
+
+    /* ---------- cut edge along the outline ---------- */
+    const mStrip = new Uint8Array(ne), mSlug = new Uint8Array(ne);
+    reach(seedStrip, -1, mStrip); reach(seedSlug, -1, mSlug);
+    const nStrip = new Uint8Array(nN), nSlug = new Uint8Array(nN);
+    for (let q = 0; q < ne; q++) { if (!eAct[q]) continue; for (let k = 0; k < 4; k++) { if (mStrip[q]) nStrip[CN[4 * q + k]] = 1; if (mSlug[q]) nSlug[CN[4 * q + k]] = 1; } }
+    // when a thin ligament was left (force-drop stop) both sets overlap: split by the original side of the cut
+    for (let n = 0; n < nN; n++) if (nStrip[n] && nSlug[n]) { if (XI0[n] > 0.5 * c) nSlug[n] = 0; else nStrip[n] = 0; }
+    // per station: rollover from the top surface at the cut, sheared (burnish) height from the stroke at which the
+    // station was cut through (sheared height = penetration until the crack runs through, minus the rollover),
+    // fracture = the rest. The burr comes from the edge-rounding model, as in the 2D lab.
+    const SDc = { d: 0, nx: 0, nz: 0 };
+    const finalS = sepStroke > 0 ? sepStroke : stroke;
+    const cutAt = (k) => { const a = k > 0 ? sepK[k - 1] : -1, b = k < nk ? sepK[k] : -1; const v = [a, b].filter(x => x > 0); return v.length ? Math.max(...v) : finalS; };
+    function zones(k, mask, flip) {
+      const base = nIJ * k, jTop = flip ? 0 : ny;
+      let top = Infinity;
+      for (let i = 0; i <= nx; i++) {
+        const n = base + i + nI * jTop; if (!mask[n]) continue;
+        sdRR(X[n], Z[n], O.A, O.B, O.r, SDc);
+        const xi = flip ? c - SDc.d : SDc.d;
+        if (xi < -0.3 * t || xi > c + 0.6 * t) continue;
+        const y = flip ? t - Y[n] : Y[n]; if (y < top) top = y;
+      }
+      if (!isFinite(top)) return null;
+      const rollover = Math.min(0.6 * t, Math.max(0, t - top));
+      const burnish = Math.max(0, Math.min(t - rollover, cutAt(k) - rollover));
+      return { rollover: rollover / t, burnish: burnish / t, fracture: Math.max(0, 1 - (rollover + burnish) / t), cut: cutAt(k) };
+    }
+    const edges = ST.map((S, k) => ({ s: S.s, seg: S.seg, u: S.u, hole: separated ? zones(k, nStrip, false) : null, f: peakK[k] / Math.max(1e-9, S.w) }));
+    const avgOver = (seg) => {
+      const sel = edges.filter(e => e.seg === seg && e.hole); if (!sel.length) return null;
+      const o = { rollover: 0, burnish: 0, fracture: 0 }; for (const e of sel) for (const k in o) o[k] += e.hole[k] / sel.length; return o;
+    };
+    const straight = O.L1p > 0 || O.L3p > 0 ? [avgOver(1), avgOver(3)].filter(Boolean) : [];
+    const edgeStraight = straight.length ? straight.reduce((a, b) => ({ rollover: (a.rollover + b.rollover) / 2, burnish: (a.burnish + b.burnish) / 2, fracture: (a.fracture + b.fracture) / 2 })) : null;
+    const corner = edges.filter(e => e.seg === 2 && Math.abs(e.u - 0.5) < 0.26 && e.hole);
+    const edgeCorner = corner.length ? corner.reduce((a, e) => { for (const k in a) a[k] += e.hole[k] / corner.length; return a; }, { rollover: 0, burnish: 0, fracture: 0 }) : null;
+    // force per length at the peak: straight sides and corner
+    const fS = edges.filter(e => e.seg !== 2 && e.s > 0), fC = edges.filter(e => e.seg === 2 && Math.abs(e.u - 0.5) < 0.26);
+    const mean = (a) => a.length ? a.reduce((s, e) => s + e.f, 0) / a.length : null;
+
+    return {
+      mode: '3d', t, c, clr: P.clr, shape: { kind: O.kind, a: O.a, b: O.b, A: O.A, B: O.B, r: O.r, perim: O.perim, area: O.area, full: O.full },
+      geo: { Ltr: O.Ltr, zs: O.zs, xe: O.xe, L1: O.L1, L1p: O.L1p, L3: O.L3, L3p: O.L3p, xiA: O.xiA, xi0, xi1, xs, ny, h },
+      stations: ST.map(s => ({ seg: s.seg, u: s.u, s: s.s, w: s.w })),
+      tools: { punch: { spec: specP, y0: t }, die: { spec: specD }, stripper: { ox: sGap } },
+      conn: CN, nN, ne, frames, hist, Fmax, sFmax, separated, sepStroke, crackP, crackD,
+      edges, edgeStraight, edgeCorner, fStraight: mean(fS), fCorner: mean(fC),
+      Wcut: hist.F.reduce((acc, f, i) => i ? acc + 0.5 * (f + hist.F[i - 1]) * (hist.s[i] - hist.s[i - 1]) : 0, 0),
+      mesh: { nx, ny, nk, ne, nN, Lmin: Lmin0 }, sepK: Array.from(sepK),
+      numerics: { steps: step, dt, massScale: MS, cpu: (Date.now() - tStart) / 1000, deleted: ndel, distDeleted: ndist, keRatio: hist.IE.length ? Math.max(...hist.KE.slice(Math.floor(hist.KE.length * 0.1)).map((k, i) => k / Math.max(1e-9, hist.IE[i + Math.floor(hist.KE.length * 0.1)]))) : 0, heatOn },
+      warnings
+    };
+  }
+
+  return { run, outline, stations, sdRR, maxPrincipal };
+})();
+
+if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
+  const prev2d = self.onmessage;
+  self.onmessage = function (ev) {
+    const msg = ev.data;
+    if (msg.cmd !== 'run3d') { if (prev2d) prev2d(ev); return; }
+    try {
+      const R = BS3.run(msg.P, (p, s) => self.postMessage({ type: 'progress', id: msg.id, p, s }));
+      self.postMessage({ type: 'done', id: msg.id, R });
+    } catch (e) {
+      self.postMessage({ type: 'error', id: msg.id, message: e.message + '\n' + (e.stack || '') });
+    }
+  };
+}
+if (typeof module !== 'undefined') module.exports = BS3;
+
 </script>
 <script>
 /* ===== Data: sheet materials, tool steels, coatings, references ===== */
@@ -3274,13 +3999,24 @@ window.VALIDATION = [
   "R 0.03: σvM 2004 MPa, F 0.82 · chamfer 0.15×45°: σvM 2268 MPa, F 0.86 · chamfer 0.3×45°: σvM 1492 MPa, F 0.87"
  ],
  [
+  "3D model against 2D, DP980 1.5 mm, 10 % (Standard)",
+  "Round punch = axisymmetric result; straight side of a rectangle = plane-strain result",
+  "Round Ø10: F 0.80 (2D 0.86)·Rm·L·t, rollover 3 % (4 %), burnish 28 % (19 %), force per mm uniform within 1 % · Rectangle 20×12 R1.5, straight side: 0.81 (0.85)·Rm·t, rollover 4 % (4 %), burnish 23 % (20 %)"
+ ],
+ [
+  "3D corner effect, rectangle 20 × 12 mm",
+  "In the corners of a hole the surrounding strip restrains bending: less rollover, more burnish",
+  "Corner / straight side: R 0.75 mm rollover 0.15×, burnish 1.29× · R 1.5 mm 0.24×, 1.30× · R 3 mm 0.46×, 1.23×; force per mm 0.98–1.00×"
+ ],
+ [
   "Wear evolution, DP980 1.5 mm, 10 %",
   "Wear concentrates at the cutting edge on face and flank and rounds it; burr height grows with the edge radius (Falconnet 2012, Hambli 2001)",
   "punch r_eq 20 → 27 → 57 → 73 → 78 → 88 µm, die 30 → 122 µm at 44 / 49 µm wear depth; punch flank wear 413 µm high; peak force 4.6 %"
  ]
 ];
 window.LIMITS = [
- "2D model: exact for round holes (axisymmetric) and long straight cuts (plane strain). Shaped punches, corners and real shear angles are 3D; the shear-angle curve is a sectional superposition of the 2D result.",
+ "2D model: exact for round holes (axisymmetric) and long straight cuts (plane strain). Shaped punches and corners are covered by the 3D model; real shear angles are 3D too, and the shear-angle curve is a sectional superposition of the 2D result.",
+ "3D model: coarser mesh (8–14 rows through t), element deletion without node splitting and adiabatic heating. It reproduces the 2D force within 4–7 % but separates later, so its burnish is 3–9 % of t higher: read 3D zones as differences between corner and straight side and take absolute zone heights from 2D. Tool life, tool stress and the optimisation study use the 2D model.",
  "Ductile fracture uses element deletion: force, crack onset and burnish converge with mesh refinement (see table). Zone heights move in steps of one element height, and burrs smaller than about one element are not resolved, so the burr on the part comes from the edge-rounding model (burr factor k_b, default 1, calibrate with one measured burr).",
  "Wear evolution: the FE contact resolves the edge at the element size (about 0.02 t across the gap), which spreads the wear peak; edge rounding is therefore a lower bound on fine features and mesh dependent (about 20–30 % between Standard and Fine). Stripping wear is included only through the residual clamping force after separation, and wear is assumed uniform around the circumference.",
  "Material data are typical values inside the standard ranges unless marked measured; the true fracture strain is estimated for typical grades. For quantitative work, enter your coil's tensile data (custom material).",
@@ -4210,9 +4946,387 @@ window.LIMITS = [
     mdSel = S.mat; renderMatTable(); renderMatDetail(); renderTooling(); renderMethod();
     run();
   }
-  window.SCFEM = { get V3() { return V3; }, get R() { return R; }, get D() { return D; }, get LIFE() { return LIFE; }, set LIFE(v) { LIFE = v; renderLife(); }, get S() { return S; }, lifeCalc: (a, b) => lifeCalc(a, b) };
+  window.SCFEM = { buildP: (over) => { readForm(); return buildP(S, over); }, matById, lubById, coatById, get V3() { return V3; }, get R() { return R; }, get D() { return D; }, get LIFE() { return LIFE; }, set LIFE(v) { LIFE = v; renderLife(); }, get S() { return S; }, lifeCalc: (a, b) => lifeCalc(a, b) };
   function rederive() { if (!R) { renderLife(); return; } const keep = R.input; keep.tool = S.tool; keep.coat = S.coat; keep.lub = S.lub; D = derive(R, keep); renderKpis(); drawLoad(); renderAdvisor(); if ($('#tWear').checked) applyWearMap(); renderLife(); }
   init();
+}
+
+</script>
+<script>
+/* ===== Shaped punch in 3D: viewer and section logic (solver in solver3d.js) ===== */
+var VIEW3 = (function () {
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const FIELDS = VIEW.FIELDS, LUT = VIEW.LUT;
+
+  function ranges(R) {
+    const out = {};
+    for (const f of Object.keys(FIELDS)) {
+      let lo = Infinity, hi = -Infinity;
+      for (const fr of R.frames) { const a = fr[f]; for (let i = 0; i < a.length; i++) { const v = a[i]; if (v < lo) lo = v; if (v > hi) hi = v; } }
+      if (f === 'eps') { lo = 0; hi = Math.min(hi, 2.5); }
+      if (f === 'dam') { lo = 0; hi = 1; }
+      if (f === 'tri') { lo = -1; hi = 1; }
+      if (f === 'vm') lo = 0;
+      if (f === 's1' || f === 'p') { const m = Math.max(Math.abs(lo), Math.abs(hi)); lo = Math.max(lo, -m); }
+      if (!(hi > lo)) hi = lo + 1;
+      out[f] = [lo, hi];
+    }
+    return out;
+  }
+  /* all tetrahedron faces, paired: a face is on the boundary when exactly one of its tets is active */
+  function faceTable(conn, nN) {
+    const ne = conn.length / 4, nf = 4 * ne;
+    const F = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    const key = new Float64Array(nf), tri = new Int32Array(3 * nf), own = new Int32Array(nf);
+    for (let e = 0; e < ne; e++) for (let k = 0; k < 4; k++) {
+      const f = 4 * e + k, a = conn[4 * e + F[k][0]], b = conn[4 * e + F[k][1]], c = conn[4 * e + F[k][2]];
+      tri[3 * f] = a; tri[3 * f + 1] = b; tri[3 * f + 2] = c; own[f] = e;
+      let x = a, y = b, z = c, q;
+      if (x > y) { q = x; x = y; y = q; } if (y > z) { q = y; y = z; z = q; } if (x > y) { q = x; x = y; y = q; }
+      key[f] = (x * nN + y) * nN + z;
+    }
+    const ord = new Uint32Array(nf); for (let i = 0; i < nf; i++) ord[i] = i;
+    ord.sort((i, j) => key[i] - key[j]);
+    const mate = new Int32Array(nf).fill(-1);
+    for (let i = 0; i + 1 < nf; i++) if (key[ord[i]] === key[ord[i + 1]]) { mate[ord[i]] = ord[i + 1]; mate[ord[i + 1]] = ord[i]; i++; }
+    return { tri, own, mate, nf };
+  }
+
+  function Solid(canvas) {
+    this.canvas = canvas; this.ok = typeof THREE !== 'undefined';
+    this.field = 'eps'; this.frame = 0; this.R = null; this.showTools = true; this.mirror = true;
+    if (!this.ok) return;
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setClearColor(0x000000, 0);
+    this.r = r; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(32, 1, 0.01, 1000);
+    this.scene.add(new THREE.HemisphereLight(0xf4f7ff, 0x3a3f47, 0.85));
+    const d1 = new THREE.DirectionalLight(0xffffff, 0.75); d1.position.set(4, 7, 5); this.scene.add(d1);
+    const d2 = new THREE.DirectionalLight(0xbcd0ff, 0.35); d2.position.set(-5, 2, -3); this.scene.add(d2);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.18));
+    this.grp = new THREE.Group(); this.scene.add(this.grp);
+    this.grpSheet = new THREE.Group(); this.grpTools = new THREE.Group(); this.grpPunch = new THREE.Group();
+    this.grp.add(this.grpSheet); this.grp.add(this.grpTools); this.grpTools.add(this.grpPunch);
+    this.matSheet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide, flatShading: true });
+    this.matTool = new THREE.MeshStandardMaterial({ color: 0xaab3bd, roughness: 0.38, metalness: 0.45, side: THREE.DoubleSide });
+    this.matStrip = new THREE.MeshStandardMaterial({ color: 0x8792a0, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide, transparent: true, opacity: 0.3, depthWrite: false });
+    this.matGhost = new THREE.LineBasicMaterial({ color: 0x9fb4ff, transparent: true, opacity: 0.55 });
+    this.orb = { th: 0.8, ph: 0.55, dist: 30, tx: 0, ty: 0, tz: 0 };
+    this._bind(); this.resize();
+  }
+  // orbit, pan, zoom and rendering are shared with the 2D-result viewer
+  for (const k of ['_bind', '_pan', 'resize', 'render']) Solid.prototype[k] = VIEW.Viewer.prototype[k];
+
+  Solid.prototype.setResult = function (R) {
+    this.R = R; this.rng = ranges(R); this.frame = R.frames.length - 1;
+    if (!this.ok) return;
+    this.ft = faceTable(R.conn, R.nN);
+    this.O = BS3.outline(R.shape, R.t, R.geo.Ltr);
+    this._buildTools();
+    this.setView('section');
+    this.update();
+  };
+  Solid.prototype.setFrame = function (i) { this.frame = clamp(i, 0, this.R.frames.length - 1); this.update(); };
+  Solid.prototype.setField = function (f) { this.field = f; this.update(); };
+  Solid.prototype.setTools = function (on) { this.showTools = on; if (this.grpTools) { this.grpTools.visible = on; this.render(); } };
+  Solid.prototype.setMirror = function (on) { this.mirror = on; if (this.R) { this._buildTools(); this.update(); } };
+  Solid.prototype._mirrored = function () { return this.mirror && this.R && this.R.shape.full; };
+  Solid.prototype.setView = function (kind) {
+    const R = this.R; if (!R) return;
+    const o = this.orb, O = this.O, t = R.t, asp = this.cam.aspect || 1, ka = asp < 1.1 ? 1.1 / asp : 1;
+    const cx = O.A - O.r + O.r * Math.SQRT1_2, cz = O.B - O.r + O.r * Math.SQRT1_2;
+    if (kind === 'section') {
+      // look at the plane-strain cut-off (or symmetry) plane at z = zs: the through-thickness section of the cut
+      o.tx = O.A + 0.5 * R.c; o.ty = 0.45 * t; o.tz = O.zs; o.th = Math.PI - 0.55; o.ph = 0.32; o.dist = 7.5 * t * ka;
+    } else if (kind === 'corner') {
+      // from inside the hole onto the corner of the hole wall (tools hidden so the wall is visible)
+      o.tx = cx + 0.5 * R.c * Math.SQRT1_2; o.ty = 0.4 * t; o.tz = cz + 0.5 * R.c * Math.SQRT1_2; o.th = Math.PI * 1.25 + 0.3; o.ph = 0.42; o.dist = Math.max(5.5 * t, 1.2 * O.r + 4 * t) * ka;
+      this.setTools(false); const cb = document.getElementById('t3tools'); if (cb) cb.checked = false;
+    }
+    else if (this._mirrored()) { o.tx = 0; o.ty = 0; o.tz = 0; o.th = 0.75; o.ph = 0.62; o.dist = 2.6 * Math.max(O.A, O.B) * ka + 8 * t; }
+    else { o.tx = (O.xe + O.A) / 2; o.ty = 0; o.tz = (O.zs + O.B) / 2; o.th = 0.75; o.ph = 0.62; o.dist = (1.8 * Math.max(O.A - O.xe, O.B - O.zs) + 8 * t) * ka; }
+    this.render();
+  };
+  Solid.prototype._copies = function (make) {
+    const sc = this._mirrored() ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 1]];
+    return sc.map(([sx, sz]) => { const m = make(); m.scale.set(sx, 1, sz); return m; });
+  };
+  Solid.prototype.update = function () {
+    if (!this.ok || !this.R) return;
+    const R = this.R, fr = R.frames[this.frame], ft = this.ft, nN = R.nN;
+    const vals = fr[this.field], rg = this.rng[this.field], inv = 1 / (rg[1] - rg[0]);
+    const col = new Float32Array(3 * nN);
+    for (let i = 0; i < nN; i++) { const k = clamp(Math.round((vals[i] - rg[0]) * inv * 255), 0, 255); col[3 * i] = LUT[3 * k]; col[3 * i + 1] = LUT[3 * k + 1]; col[3 * i + 2] = LUT[3 * k + 2]; }
+    const act = fr.act, idx = [];
+    for (let f = 0; f < ft.nf; f++) {
+      if (!act[ft.own[f]]) continue;
+      const m = ft.mate[f]; if (m >= 0 && act[ft.own[m]]) continue;
+      idx.push(ft.tri[3 * f], ft.tri[3 * f + 1], ft.tri[3 * f + 2]);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(fr.X, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    this.grpSheet.children.forEach(c => { if (c.geometry && c.userData.own) c.geometry.dispose(); });
+    this.grpSheet.clear();
+    let first = true;
+    for (const m of this._copies(() => new THREE.Mesh(g, this.matSheet))) { m.userData.own = first; first = false; this.grpSheet.add(m); }
+    this.grpPunch.position.y = fr.punchY - R.t;
+    this.render();
+  };
+
+  /* tools: 2D edge profiles swept along the punch outline */
+  Solid.prototype._sweep = function (poly, mat) {
+    const O = this.O, st = [];
+    if (O.L1p > 1e-9) st.push([1, 0]);
+    for (let i = 0; i <= 24; i++) st.push([2, i / 24]);
+    if (O.L3p > 1e-9) st.push([3, 1]);
+    const pos = [], idx = [], m = poly.length;
+    // true offset of the outline (inner offsets of a rounded rectangle keep a sharp corner once xi < -r)
+    const off = (xi, seg, u) => {
+      if (O.r + xi >= 0 || xi >= O.xiA) return O.exact(xi, seg, u);
+      const ax = O.A + xi, bz = O.B + xi;
+      if (seg === 1) return [ax, O.zs + u * Math.max(0, bz - O.zs)];
+      if (seg === 2) return [ax, bz];
+      return [ax - u * Math.max(0, ax - O.xe), bz];
+    };
+    for (const [seg, u] of st) for (const p of poly) { const q = off(p[0], seg, u); pos.push(q[0], p[1], q[1]); }
+    for (let k = 0; k < st.length - 1; k++) for (let i = 0; i < m; i++) {
+      const a = k * m + i, b = k * m + (i + 1) % m, c = a + m, d = b + m;
+      idx.push(a, b, d, a, d, c);
+    }
+    // end caps
+    const tri = THREE.ShapeUtils.triangulateShape(poly.map(p => new THREE.Vector2(p[0], p[1])), []);
+    for (const base of [0, (st.length - 1) * m]) for (const t3 of tri) idx.push(base + t3[0], base + t3[1], base + t3[2]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return this._copies(() => new THREE.Mesh(g, mat));
+  };
+  Solid.prototype._buildTools = function () {
+    const R = this.R, t = R.t, c = R.c, gm = R.geo;
+    for (const g of [this.grpPunch, this.grpTools]) for (let i = g.children.length - 1; i >= 0; i--) { const ch = g.children[i]; if (ch === this.grpPunch) continue; g.remove(ch); }
+    const Lf = Math.max(10 * t, 20), eps = 0.004 * t;
+    const pp = BS.buildProfile(R.tools.punch.spec, Lf), dp = BS.buildProfile(R.tools.die.spec, Lf);
+    const xin = Math.max(gm.xi0, -0.7 * t, -0.9 * this.O.r), H = 2.2 * t; // near-edge part of the punch, on exact offsets of the outline
+    // punch: local X = xi, Y = y - t (tool above the sheet)
+    const pv = BS.profVerts(pp, -xin, H).filter(p => p[0] >= xin - 1e-9 && p[1] <= H + 1e-9);
+    const ppoly = [[xin, t + eps]].concat(pv.map(p => [p[0], t + p[1] + eps])).concat([[xin, t + H]]);
+    for (const m of this._sweep(ppoly, this.matTool)) this.grpPunch.add(m);
+    // die: local X = c - xi, Y = -y
+    const xo = gm.xi1 + 0.4 * t, Hd = 1.4 * t;
+    const dv = BS.profVerts(dp, xo - c, Hd).filter(p => c - p[0] <= xo + 1e-9 && p[1] <= Hd + 1e-9);
+    const dpoly = dv.map(p => [c - p[0], -p[1] - eps]).reverse().concat([[xo, -Hd - eps]]);
+    dpoly.unshift([xo, -eps]);
+    for (const m of this._sweep(dpoly, this.matTool)) this.grpTools.add(m);
+    // outline of the whole punch (thin line) for context when only a corner is modelled
+    if (!this._mirrored()) {
+      const O = this.O, pts = [];
+      const A = O.A, B = O.B, r = O.r;
+      const arc = (cx, cz, a0) => { for (let i = 0; i <= 12; i++) { const a = a0 + i / 12 * Math.PI / 2; pts.push(new THREE.Vector3(cx + r * Math.cos(a), t + 0.01, cz + r * Math.sin(a))); } };
+      arc(A - r, B - r, 0); arc(-(A - r), B - r, Math.PI / 2); arc(-(A - r), -(B - r), Math.PI); arc(A - r, -(B - r), 1.5 * Math.PI); pts.push(pts[0].clone());
+      const lg = new THREE.BufferGeometry().setFromPoints(pts);
+      this.grpTools.add(new THREE.Line(lg, this.matGhost));
+    }
+    this.grpTools.visible = this.showTools;
+  };
+  return { Solid, ranges };
+})();
+
+/* ---------- section logic ---------- */
+{
+  const $ = (s) => document.querySelector(s);
+  const esc = CH.esc;
+  const Q3 = { fast: { nT: 8, dsF: 2.0, msMax: 20000, nFrames: 24, time: '≈ 30 s' }, std: { nT: 10, dsF: 1.6, msMax: 15000, nFrames: 28, time: '≈ 1–2 min' }, fine: { nT: 14, dsF: 1.3, msMax: 12000, nFrames: 30, time: '≈ 4–8 min' } };
+  const DEF3 = { kind: 'rect', a: 20, b: 10, r: 2, qual: 'fast', field: 'eps', mirror: false };
+  const KEY3 = 'scfem.3d.v2';
+  let S3 = Object.assign({}, DEF3);
+  try { const sv = JSON.parse(localStorage.getItem(KEY3) || 'null'); if (sv && typeof sv === 'object') S3 = Object.assign({}, DEF3, sv); } catch (e) { }
+  const save3 = () => { try { localStorage.setItem(KEY3, JSON.stringify(S3)); } catch (e) { } };
+  const f0 = (v) => Math.round(v).toLocaleString('en-US'), f1 = (v) => (+v).toFixed(1);
+  let R3 = null, V = null, worker = null, runId = 0, playing = 0;
+
+  function segSet(id, v) { document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false')); }
+  function segBind(id, fn) { document.querySelectorAll(`#${id} button`).forEach(b => b.addEventListener('click', () => { segSet(id, b.dataset.v); fn(b.dataset.v); })); }
+  const num = (id, lo, hi, d) => { const x = parseFloat($(id).value); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+
+  function sync() {
+    segSet('s3kind', S3.kind); segSet('s3q', S3.qual);
+    $('#s3a').value = S3.a; $('#s3b').value = S3.b; $('#s3r').value = S3.r;
+    const k = S3.kind;
+    $('#s3aL').textContent = k === 'round' ? 'Diameter' : k === 'square' ? 'Side' : 'Length';
+    $('#s3bBox').style.display = (k === 'round' || k === 'square') ? 'none' : '';
+    $('#s3rBox').style.display = (k === 'round' || k === 'slot') ? 'none' : '';
+    $('#s3time').textContent = `${Q3[S3.qual].time} in this browser`;
+    $('#t3mirror').checked = S3.mirror;
+    drawPlan();
+  }
+  function read() {
+    S3.a = num('#s3a', 1, 200, 20); S3.b = num('#s3b', 1, 200, 10); S3.r = num('#s3r', 0.1, 100, 2);
+    save3(); sync();
+  }
+  function shapeOf() {
+    const k = S3.kind;
+    if (k === 'round') return { kind: 'round', a: S3.a };
+    if (k === 'square') return { kind: 'square', a: S3.a, r: S3.r };
+    if (k === 'slot') return { kind: 'slot', a: Math.max(S3.a, S3.b), b: Math.min(S3.a, S3.b) };
+    return { kind: 'rect', a: S3.a, b: S3.b, r: S3.r };
+  }
+  /* plan sketch of the punch with the modelled region */
+  function drawPlan() {
+    const el = $('#s3plan'); if (!el) return;
+    const t = parseFloat($('#thk').value) || 2;
+    const O = BS3.outline(shapeOf(), t);
+    const W = 220, H = 150, sc = Math.min((W - 30) / (2 * O.A), (H - 30) / (2 * O.B)), cx = W / 2, cy = H / 2;
+    const P = (x, z) => `${(cx + x * sc).toFixed(1)},${(cy - z * sc).toFixed(1)}`;
+    let d = '';
+    const corners = [[O.A - O.r, O.B - O.r, 0], [-(O.A - O.r), O.B - O.r, 90], [-(O.A - O.r), -(O.B - O.r), 180], [O.A - O.r, -(O.B - O.r), 270]];
+    for (const [x, z, a0] of corners) for (let i = 0; i <= 10; i++) { const a = (a0 + 9 * i) * Math.PI / 180; d += (d ? 'L' : 'M') + P(x + O.r * Math.cos(a), z + O.r * Math.sin(a)); }
+    d += 'Z';
+    // modelled band: xi from -1.2 t to c + 2.5 t along the quarter outline
+    const band = [], st = [];
+    if (O.L1p > 0) st.push([1, 0]); for (let i = 0; i <= 12; i++) st.push([2, i / 12]); if (O.L3p > 0) st.push([3, 1]);
+    for (const [s, u] of st) band.push(O.plan(2.6 * t, s, u));
+    for (const [s, u] of st.slice().reverse()) band.push(O.plan(Math.max(-1.2 * t, O.xiA - 0.85 * O.room), s, u));
+    const bd = band.map((p, i) => (i ? 'L' : 'M') + P(p[0], p[1])).join('') + 'Z';
+    el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Punch outline and modelled region">
+      <line x1="${cx}" x2="${cx}" y1="6" y2="${H - 6}" class="gl" stroke-dasharray="4 3"/><line y1="${cy}" y2="${cy}" x1="6" x2="${W - 6}" class="gl" stroke-dasharray="4 3"/>
+      <path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="${bd}" fill="var(--blue)" opacity="0.3" stroke="var(--blue)" stroke-width="1"/></svg>
+      <div class="hint">Shaded: the modelled region (quarter of the punch${O.full ? '' : ', straight sides cut off at 2.5 t with plane-strain planes'}). Perimeter ${f1(O.perim)} mm.</div>`;
+  }
+
+  function workerUrl() { const src = document.getElementById('solver-src').textContent; return URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); }
+  let wUrl = null;
+  async function run3() {
+    read();
+    if (!window.SCFEM || !SCFEM.buildP) return;
+    const id = ++runId;
+    if (worker) worker.terminate();
+    try { wUrl = wUrl || workerUrl(); worker = new Worker(wUrl); } catch (e) { worker = null; }
+    const q = Q3[S3.qual];
+    const P = SCFEM.buildP({ shape: shapeOf(), nT: q.nT, dsF: q.dsF, msMax: q.msMax, steps: 2000, nFrames: q.nFrames });
+    const snap = { shape: shapeOf(), qual: S3.qual, mat: SCFEM.S.mat, t: P.t, clr: SCFEM.S.clr, punch: P.punch, die: P.die };
+    $('#s3run').disabled = true; $('#busy3').classList.add('on'); $('#busy3T').textContent = 'Simulating the 3D cut'; $('#busy3P').style.width = '0%';
+    const t0 = performance.now();
+    const prog = (p, s) => { if (id !== runId) return; $('#busy3P').style.width = Math.round(100 * p) + '%'; $('#busy3S').textContent = `stroke ${s.toFixed(3)} mm · ${((performance.now() - t0) / 1000).toFixed(0)} s`; };
+    try {
+      const res = await new Promise((resolve, reject) => {
+        if (!worker) { setTimeout(() => { try { resolve(BS3.run(P, null)); } catch (e) { reject(e); } }, 30); return; }
+        worker.onmessage = (ev) => { const d = ev.data; if (d.type === 'progress') prog(d.p, d.s); else if (d.type === 'done') resolve(d.R); else if (d.type === 'error') reject(new Error(d.message)); };
+        worker.onerror = (e) => reject(new Error(e.message || 'worker error'));
+        worker.postMessage({ cmd: 'run3d', id, P });
+      });
+      if (id !== runId) return;
+      R3 = res; R3.input = snap; R3.matObj = SCFEM.matById(snap.mat);
+      show();
+    } catch (e) {
+      $('#busy3T').textContent = 'Simulation failed'; $('#busy3S').textContent = String(e.message || e).slice(0, 160);
+      $('#s3run').disabled = false; return;
+    }
+    $('#busy3').classList.remove('on'); $('#s3run').disabled = false;
+    $('#s3hint').textContent = `Last run: ${R3.numerics.cpu.toFixed(0)} s, ${R3.mesh.ne.toLocaleString('en-US')} tetrahedra, ${R3.numerics.steps.toLocaleString('en-US')} time steps, kinetic/internal energy ≤ ${(100 * R3.numerics.keRatio).toFixed(1)} %.`;
+  }
+
+  function show() {
+    const R = R3, m = R.matObj, t = R.t;
+    $('#fr3').max = R.frames.length - 1;
+    let fi = R.frames.length - 1;
+    if (R.crackP > 0) { const sT = R.crackP + 0.35 * Math.max(0, (R.sepStroke > 0 ? R.sepStroke : R.crackP) - R.crackP); let bd = Infinity; R.frames.forEach((f, i) => { const d = Math.abs(f.stroke - sT); if (d < bd) { bd = d; fi = i; } }); }
+    $('#fr3').value = fi;
+    if (V && V.ok) { V.setResult(R); V.setField(S3.field); V.setFrame(fi); segSet('v3view', 'section'); }
+    legend(); hud();
+    const L = R.shape.perim, hb = 0.8 * m.UTS * L * t;
+    const kf = $('#k3Force');
+    kf.querySelector('.v').textContent = `${f1(R.Fmax / 1000)} kN`;
+    kf.querySelector('.s').textContent = `whole punch · handbook 0.8·Rm·L·t = ${f1(hb / 1000)} kN · FE = ${(R.Fmax / (m.UTS * L * t)).toFixed(2)}·Rm·L·t`;
+    const kl = $('#k3Line');
+    if (R.fCorner != null) {
+      kl.querySelector('.v').textContent = R.fStraight != null ? `${f0(R.fStraight)} · ${f0(R.fCorner)}` : `${f0(R.fCorner)}`;
+      kl.querySelector('.s').textContent = R.fStraight != null ? `N/mm on the straight side · in the corner at peak force (${((R.fCorner / R.fStraight - 1) * 100).toFixed(0)} % in the corner)` : 'N/mm along the cut line at peak force';
+    }
+    const ke = $('#k3Edge'), es = R.edgeStraight, ec = R.edgeCorner;
+    const pc = (v) => (100 * v).toFixed(0) + ' %';
+    if (ec) ke.querySelector('.s').innerHTML = `<table class="num mini"><thead><tr><th></th><th class="n">Rollover</th><th class="n">Burnish</th><th class="n">Fracture</th></tr></thead><tbody>${es ? `<tr><td>Straight side</td><td class="n">${pc(es.rollover)}</td><td class="n">${pc(es.burnish)}</td><td class="n">${pc(es.fracture)}</td></tr>` : ''}<tr><td>${R.shape.kind === 'round' ? 'Around the hole' : 'Corner'}</td><td class="n">${pc(ec.rollover)}</td><td class="n">${pc(ec.burnish)}</td><td class="n">${pc(ec.fracture)}</td></tr></tbody></table>`;
+    else ke.querySelector('.s').textContent = 'No complete separation in the simulated stroke.';
+    const ks = $('#k3Sep');
+    ks.querySelector('.v').textContent = R.separated ? `${(100 * R.sepStroke / t).toFixed(0)} % of t` : '–';
+    ks.querySelector('.s').textContent = R.separated ? `stroke to separation ${R.sepStroke.toFixed(3)} mm · cutting work ${f1(R.Wcut / 1000)} J` : 'not separated';
+    $('#s3title').textContent = `${m.name}, ${t} mm, ${R.shape.kind === 'round' ? 'Ø' + f1(R.shape.a) + ' mm round' : R.shape.kind === 'slot' ? f1(R.shape.a) + ' × ' + f1(R.shape.b) + ' mm slot' : f1(R.shape.a) + ' × ' + f1(R.shape.b) + ' mm, corner R ' + f1(R.shape.r) + ' mm'}, ${R.input.clr} % clearance`;
+    $('#s3warn').innerHTML = R.warnings.filter(w => !/Force dropped/.test(w)).map(w => `<span class="warn" style="display:block">${esc(w)}</span>`).join('');
+    charts();
+  }
+  function charts() {
+    const R = R3; if (!R) return;
+    const h = R.hist;
+    const marks = []; if (R.crackP > 0) marks.push({ x: R.crackP, label: 'first crack' }); if (R.sepStroke > 0) marks.push({ x: R.sepStroke, label: 'separation' });
+    CH.line($('#f3force'), { series: [{ x: h.s, y: h.F.map(v => v / 1000), color: 'var(--blue)', w: 2.2, area: true }], xl: 'Punch stroke (mm)', yl: 'Punch force, whole punch (kN)', xmin: 0, marks, aria: '3D force-stroke curve' });
+    const E = R.edges, s = E.map(e => e.s), m = R.matObj;
+    const g = R.geo, arc0 = g.L1p, arc1 = g.L1p + R.shape.r * Math.PI / 2;
+    const band = [{ x0: arc0, x1: arc1, color: 'var(--hot)' }];
+    CH.line($('#f3fl'), { series: [{ x: s, y: E.map(e => e.f / (R.t * m.UTS)), color: 'var(--blue)', w: 2.2, label: 'force / (t·Rm)' }], xl: 'Position along the cut line from the symmetry or cut-off plane (mm)', yl: 'Force per mm / (t·Rm)', ymin: 0, band, aria: 'Force per length along the outline' });
+    const ok = E.filter(e => e.hole);
+    CH.line($('#f3zone'), { series: [
+      { x: ok.map(e => e.s), y: ok.map(e => 100 * e.hole.rollover), color: '#5b8def', w: 2.2, label: 'rollover' },
+      { x: ok.map(e => e.s), y: ok.map(e => 100 * e.hole.burnish), color: '#7f8a99', w: 2.2, label: 'burnish' },
+      { x: ok.map(e => e.s), y: ok.map(e => 100 * e.hole.fracture), color: '#e2823a', w: 2.2, label: 'fracture' }],
+    xl: 'Position along the cut line (mm)', yl: '% of sheet thickness', ymin: 0, band, aria: 'Cut edge zones along the outline' });
+  }
+  function gradStops() { const st = []; for (let i = 0; i <= 10; i++) { const c = VIEW.cmap(i / 10).map(v => Math.round(v * 255)); st.push(`rgb(${c}) ${i * 10}%`); } return st; }
+  function legend() {
+    if (!R3 || !V || !V.rng) return;
+    const f = VIEW.FIELDS[S3.field], rg = V.rng[S3.field], fm = (v) => (+v).toFixed(f.fmt);
+    $('#leg3').innerHTML = `<div>${esc(f.name)}${f.unit ? ' (' + f.unit + ')' : ''}</div><div class="bar" style="background:linear-gradient(90deg,${gradStops().join(',')})"></div><div class="ends num"><span>${fm(rg[0])}</span><span>${fm((rg[0] + rg[1]) / 2)}</span><span>${fm(rg[1])}</span></div>`;
+  }
+  function hud() {
+    if (!R3) return;
+    const fr = R3.frames[+$('#fr3').value] || R3.frames[R3.frames.length - 1];
+    $('#hud3').innerHTML = `${fr.stroke.toFixed(3)} mm<small>stroke · ${(100 * fr.stroke / R3.t).toFixed(0)} % of t · F ${f1(fr.F / 1000)} kN</small>`;
+  }
+  function setFrame(i) { if (!R3) return; if (V) V.setFrame(i); $('#fr3').value = i; hud(); }
+  function togglePlay() {
+    if (!R3) return;
+    if (playing) { clearInterval(playing); playing = 0; $('#pl3').textContent = '▶'; return; }
+    let i = +$('#fr3').value; if (i >= R3.frames.length - 1) i = 0;
+    $('#pl3').textContent = '❚❚';
+    playing = setInterval(() => { i++; if (i >= R3.frames.length) { clearInterval(playing); playing = 0; $('#pl3').textContent = '▶'; return; } setFrame(i); }, 120);
+  }
+  function setField(f) {
+    S3.field = f; save3();
+    document.querySelectorAll('#f3 .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === f ? 'true' : 'false'));
+    $('#f3sel').value = f;
+    if (R3 && V) { V.setField(f); legend(); }
+  }
+
+  function init3() {
+    if (!$('#shape3d')) return;
+    V = new VIEW3.Solid($('#c3s'));
+    const fl = Object.entries(VIEW.FIELDS);
+    $('#f3').innerHTML = fl.map(([k, f]) => `<button type="button" class="chip" data-f="${k}" aria-pressed="${k === S3.field}" title="${esc(f.name)}">${esc(f.short)}</button>`).join('');
+    $('#f3sel').innerHTML = fl.map(([k, f]) => `<option value="${k}">${esc(f.name)}</option>`).join('');
+    $('#f3sel').value = S3.field;
+    document.querySelectorAll('#f3 .chip').forEach(b => b.addEventListener('click', () => setField(b.dataset.f)));
+    $('#f3sel').addEventListener('change', (e) => setField(e.target.value));
+    segBind('s3kind', (v) => {
+      S3.kind = v;
+      if (v === 'slot' && S3.b >= S3.a) S3.b = S3.a / 3;
+      save3(); sync();
+    });
+    segBind('s3q', (v) => { S3.qual = v; save3(); sync(); });
+    segBind('v3view', (v) => { if (V) V.setView(v); });
+    ['#s3a', '#s3b', '#s3r'].forEach(id => $(id).addEventListener('change', read));
+    $('#thk').addEventListener('change', drawPlan);
+    $('#s3form').addEventListener('submit', (e) => { e.preventDefault(); run3(); });
+    $('#fr3').addEventListener('input', (e) => setFrame(+e.target.value));
+    $('#pl3').addEventListener('click', togglePlay);
+    $('#t3tools').addEventListener('change', (e) => V && V.setTools(e.target.checked));
+    $('#t3mirror').addEventListener('change', (e) => { S3.mirror = e.target.checked; save3(); if (V) { V.setMirror(S3.mirror); V.setView('overview'); segSet('v3view', 'overview'); } });
+    if (V) V.mirror = S3.mirror;
+    const ro = new ResizeObserver(() => { if (V) V.resize(); }); ro.observe($('#v3fig'));
+    if (!V.ok) $('#busy3T').textContent = 'WebGL is not available: the 3D view is off, results and charts still work.';
+    segSet('v3view', 'section');
+    sync();
+  }
+  window.SCFEM3 = { run: run3, get R() { return R3; }, get V() { return V; }, get S() { return S3; } };
+  init3();
 }
 
 </script>

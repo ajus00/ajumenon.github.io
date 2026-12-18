@@ -41,13 +41,24 @@ window.VALIDATION = [
   "R 0.03: σvM 2004 MPa, F 0.82 · chamfer 0.15×45°: σvM 2268 MPa, F 0.86 · chamfer 0.3×45°: σvM 1492 MPa, F 0.87"
  ],
  [
+  "3D model against 2D, DP980 1.5 mm, 10 % (Standard)",
+  "Round punch = axisymmetric result; straight side of a rectangle = plane-strain result",
+  "Round Ø10: F 0.80 (2D 0.86)·Rm·L·t, rollover 3 % (4 %), burnish 28 % (19 %), force per mm uniform within 1 % · Rectangle 20×12 R1.5, straight side: 0.81 (0.85)·Rm·t, rollover 4 % (4 %), burnish 23 % (20 %)"
+ ],
+ [
+  "3D corner effect, rectangle 20 × 12 mm",
+  "In the corners of a hole the surrounding strip restrains bending: less rollover, more burnish",
+  "Corner / straight side: R 0.75 mm rollover 0.15×, burnish 1.29× · R 1.5 mm 0.24×, 1.30× · R 3 mm 0.46×, 1.23×; force per mm 0.98–1.00×"
+ ],
+ [
   "Wear evolution, DP980 1.5 mm, 10 %",
   "Wear concentrates at the cutting edge on face and flank and rounds it; burr height grows with the edge radius (Falconnet 2012, Hambli 2001)",
   "punch r_eq 20 → 27 → 57 → 73 → 78 → 88 µm, die 30 → 122 µm at 44 / 49 µm wear depth; punch flank wear 413 µm high; peak force 4.6 %"
  ]
 ];
 window.LIMITS = [
- "2D model: exact for round holes (axisymmetric) and long straight cuts (plane strain). Shaped punches, corners and real shear angles are 3D; the shear-angle curve is a sectional superposition of the 2D result.",
+ "2D model: exact for round holes (axisymmetric) and long straight cuts (plane strain). Shaped punches and corners are covered by the 3D model; real shear angles are 3D too, and the shear-angle curve is a sectional superposition of the 2D result.",
+ "3D model: coarser mesh (8–14 rows through t), element deletion without node splitting and adiabatic heating. It reproduces the 2D force within 4–7 % but separates later, so its burnish is 3–9 % of t higher: read 3D zones as differences between corner and straight side and take absolute zone heights from 2D. Tool life, tool stress and the optimisation study use the 2D model.",
  "Ductile fracture uses element deletion: force, crack onset and burnish converge with mesh refinement (see table). Zone heights move in steps of one element height, and burrs smaller than about one element are not resolved, so the burr on the part comes from the edge-rounding model (burr factor k_b, default 1, calibrate with one measured burr).",
  "Wear evolution: the FE contact resolves the edge at the element size (about 0.02 t across the gap), which spreads the wear peak; edge rounding is therefore a lower bound on fine features and mesh dependent (about 20–30 % between Standard and Fine). Stripping wear is included only through the residual clamping force after separation, and wear is assumed uniform around the circumference.",
  "Material data are typical values inside the standard ranges unless marked measured; the true fracture strain is estimated for typical grades. For quantitative work, enter your coil's tensile data (custom material).",

@@ -915,7 +915,7 @@
     mdSel = S.mat; renderMatTable(); renderMatDetail(); renderTooling(); renderMethod();
     run();
   }
-  window.SCFEM = { get V3() { return V3; }, get R() { return R; }, get D() { return D; }, get LIFE() { return LIFE; }, set LIFE(v) { LIFE = v; renderLife(); }, get S() { return S; }, lifeCalc: (a, b) => lifeCalc(a, b) };
+  window.SCFEM = { buildP: (over) => { readForm(); return buildP(S, over); }, matById, lubById, coatById, get V3() { return V3; }, get R() { return R; }, get D() { return D; }, get LIFE() { return LIFE; }, set LIFE(v) { LIFE = v; renderLife(); }, get S() { return S; }, lifeCalc: (a, b) => lifeCalc(a, b) };
   function rederive() { if (!R) { renderLife(); return; } const keep = R.input; keep.tool = S.tool; keep.coat = S.coat; keep.lub = S.lub; D = derive(R, keep); renderKpis(); drawLoad(); renderAdvisor(); if ($('#tWear').checked) applyWearMap(); renderLife(); }
   init();
 }

@@ -172,6 +172,21 @@ cmp = study.compare_tooling(part="hole")
 cmp.set_index("tool_steel").round(-3)
 """)
 md("""
+## 6. Shaped punch in 3D
+
+`simulate_3d` runs the true 3D model (tetrahedral elements) for a rectangle, square, slot or round punch. A quarter of
+the punch is modelled; the summary gives the whole-punch force and the cut edge on the straight side and in the corner.
+""")
+code("""
+r3 = lab.simulate_3d(shape="rect", length=20, width=10, corner_radius=1.5,
+                     material="dp980", thickness=1.5, clearance=10, quality="fast")
+fig, axs = plt.subplots(1, 2, figsize=(12, 4), layout="constrained")
+r3.plot_force(axs[0]); r3.plot_outline(axs[1])
+plt.show()
+pd.Series(r3.summary)[["peak_force_kN", "handbook_force_kN", "force_per_mm_straight_N", "force_per_mm_corner_N",
+                       "rollover_straight_pct", "rollover_corner_pct", "burnish_straight_pct", "burnish_corner_pct"]]
+""")
+md("""
 ## Export
 
 All results are plain Python data: `res.raw` holds everything the solver returned.
@@ -186,7 +201,7 @@ print("saved force_curve.csv, wear_states.csv, tool_designs.csv")
 md("""
 ## Method and limits
 
-Explicit dynamic, updated-Lagrangian 2D FE (axisymmetric or plane strain) with J2 plasticity, Swift–Voce hardening
+Explicit dynamic, updated-Lagrangian FE in 2D (axisymmetric or plane strain) and in 3D (shaped punches) with J2 plasticity, Swift–Voce hardening
 fitted to Rp0.2, Rm and Ag, Johnson–Cook rate and thermal terms, adiabatic heating, and Cockcroft–Latham ductile
 fracture with element deletion. Tools are rigid profiles; tool stress comes from a separate elastic FE at peak force.
 Wear uses Archard's law with assumed coefficients: compare designs on the same basis, and calibrate absolute life with

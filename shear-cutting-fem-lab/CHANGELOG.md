@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 (2026-12-18)
+
+- **Shaped punches in 3D:** true 3D finite-element model (linear tetrahedra with average nodal pressure) for
+  rectangle, square, slot and round punches, with the same material law, fracture criterion and edge profiles as the
+  2D model. Whole-punch force, and force per mm, rollover, burnish and fracture along the cut line from the straight
+  side into the corner. New section *Shaped punch in 3D* with its own 3D viewer, and `Lab.simulate_3d` in Python.
+- **Validation:** the 3D model against the 2D model (round punch against axisymmetric, straight side against plane
+  strain) and a corner-radius study (`tests/js/validate3d.js`, `tests/js/smoke3d.js`); METHOD.md section 11.
+- **Documentation:** user guide for every section of the simulator, a glossary of the results, FAQ on the website.
+
 ## 2.0.0 (2026-12-14)
 
 - **Tool designer:** sharp, radius, chamfer, double chamfer and drawn edge profiles with per-corner radii, land with

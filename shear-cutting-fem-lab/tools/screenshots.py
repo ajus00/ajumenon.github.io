@@ -2,14 +2,14 @@
 """Capture the website pictures from the running app (dist/test.html via a local server).
 
 usage: python3 tools/screenshots.py http://localhost:8766/test.html
-Writes assets/*.webp. Needs playwright + Chrome and Pillow.
+Writes docs/assets/*.webp. Needs playwright + Chrome and Pillow.
 """
 import asyncio, io, os, sys
 from PIL import Image
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "assets")
+OUT = os.path.join(ROOT, "docs", "assets")
 URL = sys.argv[1]
 WAIT = "document.querySelector('#busy') && !document.querySelector('#busy').classList.contains('on') && document.querySelector('#kForce .v').textContent !== '–'"
 
