@@ -3,7 +3,9 @@ import * as Mt from './materials.js';
 import { buildDesign, applyMods, measure, runChecks, verdict } from './rules.js';
 import { drawSetup, drawnDesign } from './drawn.js';
 import { optimiseStrip } from './strip.js';
-import { summarise, stationPlan, forces, processOptions, recommend } from './process.js';
+import { summarise, stationPlan, forces, processOptions, recommend, DEFAULT_RATES } from './process.js';
+import { planStrip } from './layout.js';
+import { pressFor } from './tooling.js';
 
 const stripCache = new Map();
 function stripKey(P, t, kind, pen) { let h = 0; for (const p of P) h = (h * 31 + Math.round(p[0] * 100) * 7 + Math.round(p[1] * 100)) | 0; return `${kind}|${P.length}|${h}|${t}|${pen}`; }
@@ -46,4 +48,17 @@ export function evaluate(an, base, set) {
   const opts = processOptions(S, design, meas, { blank, prog }, stations, frc, { ...ctx, issues });
   const rec = recommend(opts, set.volume);
   return { ok: true, ctx, mat, t, design, meas, issues, verdict: ver, strips: { blank, prog }, S, stations, frc, opts, rec };
+}
+
+// The strip designed in full: every way of carrying the part is priced and the best one is worked out station by
+// station. evaluate() keeps its quick estimate; here the progressive die takes over the numbers of the real strip.
+export function planTooling(res, set, pick = null) {
+  if (!res || !res.ok) return null;
+  const L = planStrip({ design: res.design, meas: res.meas, mat: res.mat, t: res.t, volume: set.volume, rates: { ...DEFAULT_RATES, ...(set.rates || {}) }, draw: res.ctx.draw, pick }), o = res.opts.list.find(x => x.id === 'prog'), w = L.win;
+  if (!w) { o.ok = false; o.why = [L.fail]; }
+  else {
+    const c = w.cost, rated = pressFor(w.detail.F.total), S = w.detail.N, big = o.why.filter(x => /draw too large/.test(x)); L.press = rated;
+    Object.assign(o, { ok: !L.over && !big.length, why: L.over ? [L.over] : big, name: 'Progressive die' + (w.brake ? ' + press brake' : w.press2 ? ' + draw dies' : ''), tool: c.tool + c.dies, mat: c.mat, util: w.util, cycle: c.press + c.hand, setup: c.change, spm: c.spm, stations: S, note: `${S} stations at about ${Math.round(c.spm)} strokes/min on a ${rated} t press.` });
+  }
+  res.plan = L; res.rec = recommend(res.opts, set.volume); return L;
 }

@@ -1,6 +1,5 @@
 // Axisymmetric drawn parts (cups, flanged cups): blank size, draw radii, holes and the draw plan.
 import { V } from './step.js';
-import { G } from './geom2d.js';
 import * as Mt from './materials.js';
 
 const TAU = Math.PI * 2;
@@ -11,7 +10,8 @@ export function drawSetup(an, mat, over = {}) {
   const t = over.t || an.t;
   const wall = walls.slice().sort((a, b) => b.d * b.h - a.d * a.h)[0];
   const ax = wall.axis; const d = wall.d;
-  const radial = p => { const q = V.sub(p, ax.o); const z = V.dot(q, ax.d); return { rho: V.len(V.sub(q, V.mul(ax.d, z))), z }; };
+  const ex = V.perp(ax.d), ey = V.cross(ax.d, ex); // a fixed zero direction, so holes keep their angle
+  const radial = p => { const q = V.sub(p, ax.o); const z = V.dot(q, ax.d); return { rho: V.len(V.sub(q, V.mul(ax.d, z))), z, phi: Math.atan2(V.dot(q, ey), V.dot(q, ex)) }; };
   const faces = an.faces;
   // mid-surface area: mean of the two skins (hole areas added back below)
   const skinA = faces.filter(f => f.skin && f.side === an.sideA), skinB = faces.filter(f => f.skin && f.side !== an.sideA);
@@ -31,7 +31,7 @@ export function drawSetup(an, mat, over = {}) {
     if (!isCut(f, L) || L.pts.length < 3) continue;
     const c = L.pts.reduce((s, p) => V.add(s, p), [0, 0, 0]).map(x => x / L.pts.length);
     const rc = radial(c); const rr = L.pts.map(p => radial(p).rho); const per = L.pts.reduce((s, p, i) => s + V.dist(p, L.pts[(i + 1) % L.pts.length]), 0);
-    loops.push({ face: f, L, c, rho: rc.rho, z: rc.z, rMean: rr.reduce((s, x) => s + x, 0) / rr.length, rMax: Math.max(...rr), per, A: f.kind === 'plane' ? newellLen(L.pts) : (per / Math.PI) ** 2 * Math.PI / 4 });
+    loops.push({ face: f, L, c, rho: rc.rho, phi: rc.phi, z: rc.z, rMean: rr.reduce((s, x) => s + x, 0) / rr.length, rMax: Math.max(...rr), per, A: f.kind === 'plane' ? newellLen(L.pts) : (per / Math.PI) ** 2 * Math.PI / 4 });
   }
   const centred = loops.filter(l => l.rho < 0.1 * d);
   const trim = centred.sort((a, b) => b.rMean - a.rMean)[0] || null;
@@ -39,7 +39,7 @@ export function drawSetup(an, mat, over = {}) {
     const dh = l.per / Math.PI; // equivalent diameter
     const loc = l.face.kind === 'plane' ? (l.rho > d / 2 ? 'flange' : 'bottom') : 'wall';
     Amid += l.A; // pierced after drawing: the blank is solid there
-    return { id: 'd' + i, loc, d: dh, rho: l.rho, z: l.z, face: l.face.idx, wallFaces: [...new Set(l.L.edges.flatMap(oe => oe.e.faces.map(x => x.f)).filter(x => !faces[x].skin))] };
+    return { id: 'd' + i, loc, d: dh, rho: l.rho, phi: l.phi, z: l.z, face: l.face.idx, wallFaces: [...new Set(l.L.edges.flatMap(oe => oe.e.faces.map(x => x.f)).filter(x => !faces[x].skin))] };
   });
   // flange: planar side-A face outside the wall
   const flangeFace = skinA.filter(f => f.kind === 'plane' && Math.abs(Math.abs(V.dot(f.n, ax.d)) - 1) < 1e-3).map(f => ({ f, r: f.loops.flatMap(L => L.pts).map(p => radial(p).rho) })).filter(x => Math.min(...x.r) > d / 2 - 1e-6).sort((a, b) => Math.max(...b.r) - Math.max(...a.r))[0] || null;

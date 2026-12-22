@@ -5,6 +5,9 @@ manufacturing route, a strip layout and the forming physics, with every formula 
 it uses. The web app (`app/js`) and the Python package (`python/sheetmetal_checker`) implement
 the same method line by line; file names below are given for both.
 
+The strip layout and the die set that the app designs in full have a page of their own:
+[How the strip and the die are designed](strip-and-die.md).
+
 * [1. Data flow](#1-data-flow)
 * [2. Reading STEP](#2-reading-step)
 * [3. Meshing](#3-meshing)
@@ -32,12 +35,17 @@ STEP text ──► parse entities ──► B-rep (faces, loops, edges, surface
           ──► strip layouts (blanking, progressive)                             strip.js / strip.py
           ──► die stations, forces, press size                                  process.js / process.py
           ──► process routes, cost against volume, recommendation               process.js / process.py
+          ──► every way of carrying the part, priced; the best strip            layout.js, stations.js
+          ──► die set: tools, plates, springs, checks, exact solids             dieset.js, brep.js
+          ──► STEP files, parts list, report                                    stepout.js, export.js
 ```
 
 `pipeline.evaluate(analysis, design, settings)` runs everything after recognition in one call
 for one material, annual volume, list of design changes, K-factor override and set of rates.
 Recognition runs once per file; `evaluate` runs again for every change, which takes well under
-a second in the browser.
+a second in the browser. The last three steps are described in
+[strip-and-die.md](strip-and-die.md). They exist once, in `app/js`; Python runs that same code
+through Node.js (`Result.plan_tooling`).
 
 ## 2. Reading STEP
 
@@ -243,6 +251,9 @@ blank-holder press.  pBH = 0.0025 · ((β − 1)³ + 0.005 · d / t) · Rm      
 blank-holder force   BHF = pBH · π/4 · (D_blank² − (d + 10 t)²)
 ```
 
+Siebel's formula is printed with the power 3 in some books and 2 in others; the app uses 3. The
+power 2 gives up to a third more pressure, so set the blank holder in the try-out.
+
 **Thinning.** The thinning at the punch radius is an empirical estimate: about 6 % at a light
 first draw rising to about 20 % at the limit,
 
@@ -259,6 +270,11 @@ flange edge, side holes that need a cam, the number of draws, wrinkling, punch r
 findings carry one-click fixes (`drawR`).
 
 ## 9. Strip layout
+
+> This section and the next describe the quick estimate that the process comparison starts from, in
+> the app and in Python. The app then designs the progressive strip and its die in full and replaces
+> these figures; Python does the same on request with `plan_tooling()`. How that works is on its
+> [own page](strip-and-die.md).
 
 `strip.py` (`strip.js`) nests the flat blank for a blanking die and for a progressive die.
 
@@ -323,6 +339,10 @@ The stroke rate of the progressive die is estimated as
 spm = min(120, max(15, 9000 / (pitch + 50)))   × 0.8 when the die forms or draws
 ```
 
+The planned strip replaces the pitch, the strip width, the stations, the forces and the price of the
+die. There the press is the next size of which the load is at most 80 %, and the stripping force is
+calculated from the cuts instead of adding 15 %.
+
 ## 11. Process routes and cost
 
 `process_options` costs every route that could make the part. Every route has a feasibility
@@ -355,6 +375,11 @@ thickness `f_t = 1 + 0.12 · max(0, t − 2)` and with the material
 | Roll forming | all bends parallel, running the full length, longer than 250 mm | (2 · bends + 4) · 4500 + 8000 + 150 a hole | length at 15 m/min + 1.5 s |
 | Single-stage draw dies | drawn parts | blank die + one die a draw + trim die | (draws + 2) · 10 s |
 | Sheet hydroforming or spinning | drawn, d ≥ 30 mm | (3000 + 4000 S) · f_t | 90 s |
+
+For the progressive die, the app uses the planned strip: its own pitch, width, stations and die price,
+6000 + stations · (1400 + 800 · parts a stroke + 3300 S)
+([strip-and-die.md, section 5](strip-and-die.md#5-the-price-of-a-layout)). The first price in the
+table above assumes a typical number of stations.
 
 Cycle cost is time × machine-hour rate; set-up cost is set-up hours × rate. Defaults (USD an
 hour): laser 110, turret 85, press brake 75, stamping press 120, small press 75, transfer press
@@ -527,17 +552,20 @@ FLC0 is at 1 mm; it rises with thickness as described in section 12.
 | Unfolding against a hand calculation (notebook 02) | U-channel flat width 46.711 mm by DIN 6935 by hand and from the unfolder |
 | Flow-curve calibration (notebook 04) | The Swift curve's engineering stress peaks within 1 % of Rm for most grades (4 % at most, brass) at a true strain just below n |
 | Fix loop in the browser engine (`tests/js/fix_loop.mjs`) | Every sample ends at a score of 90 or more |
+| Strip and die of every layout of the samples (`tests/js/tooling.mjs`, 28 dies) | Closed solids, no openings that touch, no failed check, a reason for every choice, STEP files that can be read back |
+| Strip and die from Python (`python/tests/test_tooling.py`, 7 tests) | The same strips and dies as in the app; solids checked in OpenCascade when CadQuery is installed |
+| 45 die sets and strips in OpenCascade (20 parts, 7 metals) | Every solid valid, no two of more than 7 000 placed parts overlap ([details](strip-and-die.md#11-how-it-was-tested)) |
 
 Results on the sample parts (DC01, DC04 for the cup, 20 000 parts a year):
 
-| Sample | t (mm) | Bends | Score as designed | After *Apply all fixes* | Cheapest route at 20 000 a year |
-|---|--:|--:|--:|--:|---|
-| Flat plate | 1.5 | 0 | 90 | 100 | Compound blanking die, about 0.20 USD a part |
-| L-bracket | 2.0 | 1 | 97 | 100 | Progressive die, about 0.48 USD |
-| U-channel | 2.0 | 2 | 80 | 100 | Progressive die, about 0.53 USD |
-| Z-bracket | 1.5 | 2 | 100 | 100 | Progressive die, about 0.43 USD |
-| Tray | 1.2 | 4 | 55 | 100 | Progressive die, about 1.00 USD |
-| Drawn cup (DC04) | 1.0 | drawn | 91 | 94 | Progressive die, about 0.78 USD |
+| Sample | t (mm) | Bends | Score as designed | After *Apply all fixes* | Cheapest route at 20 000 a year | Price a part, quick estimate | With the planned strip |
+|---|--:|--:|--:|--:|---|--:|--:|
+| Flat plate | 1.5 | 0 | 90 | 100 | Compound blanking die | 0.20 USD | not used |
+| L-bracket | 2.0 | 1 | 97 | 100 | Progressive die | 0.48 USD | 0.53 USD |
+| U-channel | 2.0 | 2 | 80 | 100 | Progressive die | 0.53 USD | 0.55 USD |
+| Z-bracket | 1.5 | 2 | 100 | 100 | Progressive die | 0.43 USD | 0.46 USD |
+| Tray | 1.2 | 4 | 55 | 100 | Progressive die | 1.00 USD | 0.97 USD |
+| Drawn cup (DC04) | 1.0 | drawn | 91 | 94 | Progressive die | 0.78 USD | 0.76 USD |
 
 ## 15. Limits
 
@@ -557,5 +585,8 @@ the table. Confirm with your toolmaker before you commit.
   Material values are typical, not certified.
 * **Cost.** Rates, tooling and times are planning figures in USD for ranking routes and
   finding crossover volumes. They are not quotes. Set your own rates.
+* **Strip and die.** A first design for discussion with the toolmaker, not a released drawing. The
+  strip is not simulated, and side cams, sensors and slug chutes are not designed
+  ([what is left to the toolmaker](strip-and-die.md#13-what-is-left-to-the-toolmaker)).
 * **Not covered.** Tolerances and GD&T, welding and assembly, coatings, part stiffness and
   strength, and tool life.

@@ -19,8 +19,8 @@ html = f'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>Sheet metal feasibility checker</title>
-<meta name="claude:search" content="Sheet metal feasibility checker: upload a STEP file to check manufacturability against design rules, get one-click design fixes, the cheapest process and tooling cost by volume, a progressive die strip layout and the forming physics (springback, forming limits, anisotropy, deep drawing).">
-<meta name="description" content="Upload a STEP file of a sheet metal part: design-rule findings with one-click fixes, the cheapest process and tooling cost by volume, strip layout, die stations and forming physics.">
+<meta name="claude:search" content="Sheet metal feasibility checker: upload a STEP file to check manufacturability against design rules, get one-click design fixes, the cheapest process and tooling cost by volume, an optimised strip layout with its reasons, a complete progressive die set in 3D, STEP files of the strip and the die, and the forming physics (springback, forming limits, anisotropy, deep drawing).">
+<meta name="description" content="Upload a STEP file of a sheet metal part: design-rule findings with one-click fixes, the cheapest process, an optimised strip layout and a complete die set in 3D, both explained and saved as STEP files, and the forming physics.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">

@@ -1,4 +1,4 @@
-// Flat pattern and strip layout drawings (SVG at real pixel size).
+// Flat pattern drawing (SVG at real pixel size). The strip is drawn in stripview.js.
 import { G } from './geom2d.js';
 import { esc } from './charts.js';
 
@@ -65,78 +65,3 @@ function renderFlat(host, res, opts) {
   svg += `</svg>`;
   host.innerHTML = svg;
 }
-
-// ---------- strip layout ----------
-export function drawStrip(host, res, mode) {
-  observe(host, () => renderStrip(host, res, mode));
-}
-function renderStrip(host, res, mode) {
-  const st = res.strips[mode]; const c = st.best; if (!c) { host.innerHTML = ''; return; }
-  const t = res.t; const ang = c.deg * Math.PI / 180; const c0 = st.c0;
-  const rot = (P, k) => G.rotate(P, ang + (k ? Math.PI : 0), c0);
-  const design = res.design; const holes0 = design.inner.map(h => ({ id: h.id, pts: rot(h.pts, 0) })); const holes1 = design.inner.map(h => ({ id: h.id, pts: rot(h.pts, 1) }));
-  const bends0 = design.bends.map(b => ({ id: b.id, e: rot([b.entry[0], b.entry[1], b.exit[1], b.exit[0]], 0) }));
-  const outer0 = c.poly, outer1 = rot(design.outer[0].pts, 1);
-  const isProg = mode === 'prog';
-  const e = isProg ? Math.max(1.5 * t, 1.5) : Math.max(1.2 * t, 1); const carrier = isProg ? Math.max(6, 4 * t + 4) : 0;
-  const stations = isProg ? res.stations : null; const N = isProg ? stations.length : 5;
-  // vertical placement
-  let yMin = c.bb.y0, yMax = c.bb.y1;
-  if (c.rows.length > 1) { const r = c.rows[1]; const qb = G.bbox(outer1); yMin = Math.min(yMin, qb.y0 + r.dy); yMax = Math.max(yMax, qb.y1 + r.dy); }
-  const Wd = (yMax - yMin) + 2 * e + carrier; const yOff = carrier + e - yMin; const xOff = e - c.bb.x0;
-  const L = (N - 1) * c.p + c.bb.w + 2 * e + (isProg ? c.p * 0.15 : 0);
-  const avail = Math.max(300, host.clientWidth || 800); const minS = 96 / c.p; const s = Math.max(Math.min(avail / (L + (isProg ? c.bb.w * 0.9 : 0)), 2.5), minS);
-  const Wpx = Math.ceil((L + (isProg ? c.bb.w + 3 * e : 0)) * s) + 8; const topPad = isProg ? 46 : 14; const Hpx = Math.ceil(Wd * s) + topPad + 34;
-  const X = x => 4 + x * s, Y = y => topPad + (Wd - y) * s;
-  const P = (pts, dx, dy) => pts.map((p, i) => (i ? 'L' : 'M') + X(p[0] + dx).toFixed(1) + ' ' + Y(p[1] + dy).toFixed(1)).join('') + 'Z';
-  let svg = `<svg width="${Wpx}" height="${Hpx}" viewBox="0 0 ${Wpx} ${Hpx}" role="img" aria-label="${isProg ? 'Progressive die strip layout with stations' : 'Blanking strip layout'}" style="display:block">`;
-  svg += `<defs><marker id="st-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 9 5 0 9z" fill="var(--ink-3)"/></marker></defs>`;
-  const stripEnd = isProg ? (N - 1) * c.p + c.bb.w + 2 * e : L;
-  svg += `<rect x="${X(0)}" y="${Y(Wd)}" width="${stripEnd * s}" height="${Wd * s}" fill="var(--metal-fill)" stroke="var(--ink-3)" stroke-width="1"/>`;
-  if (isProg) svg += `<line x1="${X(0)}" x2="${X(stripEnd)}" y1="${Y(carrier)}" y2="${Y(carrier)}" stroke="var(--ink-3)" stroke-width="0.75" stroke-dasharray="4 4"/>`;
-  const drawn = res.ctx && res.ctx.draw;
-  for (let k = 0; k < N; k++) {
-    const dx = xOff + k * c.p;
-    if (!isProg) {
-      for (let r = 0; r < c.rows.length; r++) { const row = c.rows[r]; const out = r ? outer1 : outer0; const hs = r ? holes1 : holes0; svg += `<path d="${P(out, dx + row.dx, yOff + row.dy)}${hs.map(h => P(h.pts, dx + row.dx, yOff + row.dy)).join('')}" fill="var(--part-fill)" fill-rule="evenodd" stroke="var(--ink)" stroke-width="1"/>`; }
-      continue;
-    }
-    // progressive: state after station k
-    const done = stations.slice(0, k + 1); const pierced = new Set(done.filter(x => x.op === 'pierce' || x.op === 'cam').flatMap(x => x.holes || []));
-    const trimmed = done.some(x => x.op === 'trim' || x.op === 'lance'); const formed = new Set(done.filter(x => x.op === 'form' && x.bends).flatMap(x => x.bends));
-    const draws = done.filter(x => x.op === 'draw'); const isCut = done.some(x => x.op === 'cut');
-    // pilots in the carrier
-    const pr = Math.max(1.5, t); svg += `<circle cx="${X(dx + c.bb.x0 + c.bb.w / 2)}" cy="${Y(carrier / 2)}" r="${pr * s}" fill="var(--bg)" stroke="var(--ink-2)" stroke-width="1"/>`;
-    const dy = yOff; const hs = holes0.filter(h => pierced.has(h.id) || (drawn && pierced.has(h.id)));
-    if (isCut) {
-      // gap where the part left, then the finished part after the strip end
-      svg += `<path d="${P(outer0, dx, dy)}" fill="var(--bg)" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="3 3"/>`;
-      const fx = stripEnd + 1.5 * e - c.bb.x0 + (c.bb.w * 0.05);
-      if (drawn) { const cc = [c0[0] + fx, c0[1] + dy]; const R1 = (drawn.flangeD || drawn.d + 2 * t) / 2; svg += `<circle cx="${X(cc[0])}" cy="${Y(cc[1])}" r="${R1 * s}" fill="var(--formed-fill)" stroke="var(--ink)" stroke-width="1.25"/><circle cx="${X(cc[0])}" cy="${Y(cc[1])}" r="${drawn.d / 2 * s}" fill="none" stroke="var(--ink)" stroke-width="1.25"/>`; }
-      else {
-        svg += `<path d="${P(outer0, fx, dy)}${holes0.map(h => P(h.pts, fx, dy)).join('')}" fill="var(--formed-fill)" fill-rule="evenodd" stroke="var(--ink)" stroke-width="1.25"/>`;
-        for (const b of bends0) svg += `<path d="${P(b.e, fx, dy)}" fill="none" stroke="var(--ink-2)" stroke-width="1"/>`;
-      }
-      svg += `<line x1="${X(stripEnd - 2)}" x2="${X(fx + c.bb.x0) - 6}" y1="${Y(dy + c.bb.y1) - 8}" y2="${Y(dy + c.bb.y1) - 8}" stroke="var(--ink-3)" stroke-width="1.25" marker-end="url(#st-arr)"/>`;
-    } else if (trimmed) {
-      svg += `<path d="${P(outer0, dx, dy)}" fill="none" stroke="var(--bg)" stroke-width="${Math.max(2, 2 * e * s * 0.6)}" stroke-linejoin="round"/>`;
-      const fill = formed.size || draws.length ? 'var(--formed-fill)' : 'var(--part-fill)';
-      svg += `<path d="${P(outer0, dx, dy)}${hs.map(h => P(h.pts, dx, dy)).join('')}" fill="${fill}" fill-rule="evenodd" stroke="var(--ink)" stroke-width="1.25"/>`;
-      // tab to the carrier
-      const tw = Math.max(3, 2 * t) * 1.6; const tx = dx + c.bb.x0 + c.bb.w / 2 - tw / 2; svg += `<rect x="${X(tx)}" y="${Y(dy + c.bb.y0 + 0.5)}" width="${tw * s}" height="${Math.max(1, (dy + c.bb.y0 + 0.5 - carrier) * s)}" fill="var(--metal-fill)" stroke="none"/>`;
-      for (const b of bends0) if (formed.has(b.id)) svg += `<path d="${P(b.e, dx, dy)}" fill="var(--bend-fill)" stroke="var(--ink-2)" stroke-width="1"/>`;
-      if (draws.length && drawn) { const st2 = drawn.stages[draws.length - 1]; const cc = [c0[0] + dx, c0[1] + dy]; svg += `<circle cx="${X(cc[0])}" cy="${Y(cc[1])}" r="${st2.to / 2 * s}" fill="none" stroke="var(--ink)" stroke-width="1.25"/><circle cx="${X(cc[0])}" cy="${Y(cc[1])}" r="${Math.max(1, (st2.to / 2 - 2 * t)) * s}" fill="none" stroke="var(--ink-3)" stroke-width="1"/>`; }
-    } else {
-      svg += `<path d="${P(outer0, dx, dy)}" fill="none" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="4 3"/>`;
-      if (hs.length) svg += `<path d="${hs.map(h => P(h.pts, dx, dy)).join('')}" fill="var(--bg)" stroke="var(--ink-2)" stroke-width="1"/>`;
-    }
-    // station label
-    const cx = X(dx + c.bb.x0 + c.bb.w / 2); const nm = stations[k].name;
-    svg += `<text x="${cx}" y="${16}" text-anchor="middle" class="sn">${k + 1}</text><text x="${cx}" y="${34}" text-anchor="middle" class="sl">${esc(shortName(nm))}</text>`;
-  }
-  // feed arrow
-  svg += `<line x1="${X(0)}" x2="${X(Math.min(stripEnd, 3 * c.p))}" y1="${Hpx - 12}" y2="${Hpx - 12}" stroke="var(--ink-3)" stroke-width="1.25" marker-end="url(#st-arr)"/><text x="${X(Math.min(stripEnd, 3 * c.p)) + 8}" y="${Hpx - 8}" class="dim">Feed and rolling direction</text>`;
-  svg += `</svg>`;
-  host.innerHTML = svg;
-}
-function shortName(n) { return n.replace(/\s*\(.*\)$/, '').replace('Notch and trim outline', 'Trim').replace('Pilots and pierce', 'Pierce').replace('Cut-off and eject', 'Cut-off').replace('Lance carrier', 'Lance').replace('Pierce holes after drawing', 'Pierce').replace('Restrike radii and flange', 'Restrike').replace('Trim flange and cut off', 'Trim, cut-off').replace('Trim rim and cut off', 'Trim, cut-off').replace(/^Form (up|down) bends? /, 'Form $1 ').replace('Pre-form', 'Pre-form').replace('Pierce (second set)', 'Pierce 2').replace('Trim outline (second step)', 'Trim 2').replace('Cam-pierce after forming', 'Cam pierce').replace('Restrike (angle control)', 'Restrike'); }

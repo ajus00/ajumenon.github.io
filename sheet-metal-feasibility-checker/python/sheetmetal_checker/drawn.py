@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 from . import materials as Mt
-from ._util import TAU, Rec, fmt, vdist, vdot, vlen, vmul, vsub, vadd
+from ._util import TAU, Rec, fmt, vcross, vdist, vdot, vlen, vmul, vperp, vsub
 
 
 def _newell_len(P):
@@ -33,11 +33,13 @@ def draw_setup(an, mat, over=None):
     wall = max(walls, key=lambda w: w.d * w.h)
     ax = wall.axis
     d = wall.d
+    ex = vperp(ax.d)
+    ey = vcross(ax.d, ex)  # a fixed zero direction, so holes keep their angle
 
     def radial(p):
         q = vsub(p, ax.o)
         z = vdot(q, ax.d)
-        return vlen(vsub(q, vmul(ax.d, z))), z
+        return vlen(vsub(q, vmul(ax.d, z))), z, math.atan2(vdot(q, ey), vdot(q, ex))
 
     faces = an.faces
     skin_a = [f for f in faces if f.skin and f.side == an.sideA]
@@ -63,11 +65,11 @@ def draw_setup(an, mat, over=None):
                 continue
             n = len(L.pts)
             c = [sum(p[k] for p in L.pts) / n for k in range(3)]
-            rho_c, z_c = radial(c)
+            rho_c, z_c, phi_c = radial(c)
             rr = [radial(p)[0] for p in L.pts]
             per = sum(vdist(p, L.pts[(i + 1) % n]) for i, p in enumerate(L.pts))
             A = _newell_len(L.pts) if f.kind == "plane" else (per / math.pi) ** 2 * math.pi / 4
-            loops.append(Rec(face=f, L=L, c=c, rho=rho_c, z=z_c, rMean=sum(rr) / len(rr), rMax=max(rr), per=per, A=A))
+            loops.append(Rec(face=f, L=L, c=c, rho=rho_c, phi=phi_c, z=z_c, rMean=sum(rr) / len(rr), rMax=max(rr), per=per, A=A))
     centred = [l for l in loops if l.rho < 0.1 * d]
     trim = max(centred, key=lambda l: l.rMean) if centred else None
     holes = []
@@ -76,7 +78,7 @@ def draw_setup(an, mat, over=None):
         loc = ("flange" if l.rho > d / 2 else "bottom") if l.face.kind == "plane" else "wall"
         Amid += l.A  # pierced after drawing: the blank is solid there
         wall_faces = list(dict.fromkeys(x.f for oe in l.L.edges for x in oe.e.faces if not faces[x.f].skin))
-        holes.append(Rec(id="d" + str(i), loc=loc, d=dh, rho=l.rho, z=l.z, face=l.face.idx, wallFaces=wall_faces))
+        holes.append(Rec(id="d" + str(i), loc=loc, d=dh, rho=l.rho, phi=l.phi, z=l.z, face=l.face.idx, wallFaces=wall_faces))
 
     def planar_axial(f):
         return f.kind == "plane" and abs(abs(vdot(f.n, ax.d)) - 1) < 1e-3

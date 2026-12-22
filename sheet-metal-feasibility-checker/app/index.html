@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Sheet metal feasibility checker</title>
-<meta name="claude:search" content="Sheet metal feasibility checker: upload a STEP file to check manufacturability against design rules, get one-click design fixes, the cheapest process and tooling cost by volume, a progressive die strip layout and the forming physics (springback, forming limits, anisotropy, deep drawing).">
-<meta name="description" content="Upload a STEP file of a sheet metal part: design-rule findings with one-click fixes, the cheapest process and tooling cost by volume, strip layout, die stations and forming physics.">
+<meta name="claude:search" content="Sheet metal feasibility checker: upload a STEP file to check manufacturability against design rules, get one-click design fixes, the cheapest process and tooling cost by volume, an optimised strip layout with its reasons, a complete progressive die set in 3D, STEP files of the strip and the die, and the forming physics (springback, forming limits, anisotropy, deep drawing).">
+<meta name="description" content="Upload a STEP file of a sheet metal part: design-rule findings with one-click fixes, the cheapest process, an optimised strip layout and a complete die set in 3D, both explained and saved as STEP files, and the forming physics.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
@@ -116,7 +116,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 @media print{.nav{display:none}.band{padding-block:24px}}
 
 /* page: sheet metal feasibility checker */
-:root{--metal-fill:light-dark(#e4e7ec,#2b2f37);--part-fill:light-dark(#cfd5de,#444a55);--formed-fill:light-dark(#d6e4fb,#23395c);--bend-fill:light-dark(rgb(10 91 211/.1),rgb(91 157 255/.16));
+:root{--metal-fill:light-dark(#e4e7ec,#2b2f37);--part-fill:light-dark(#cfd5de,#444a55);--formed-fill:light-dark(#d6e4fb,#23395c);--bend-fill:light-dark(rgb(10 91 211/.1),rgb(91 157 255/.16));--bent-fill:light-dark(#aac8f4,#33548a);--tool-cut:light-dark(#d65410,#ff8a4c);--tool-form:light-dark(#0a5bd3,#5b9dff);--tool-pilot:light-dark(#0b7a4b,#3dd68c);
 --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
 --q1:light-dark(#84b9f3,#9dc8f7);--q2:light-dark(#257de0,#338ced);--q3:light-dark(#0e3d7e,#1b64be);
 --st-crit:#dc3c3d;--st-serious:#f18a59;--st-warn:#fbb315;--st-good:#0aac23}
@@ -149,7 +149,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 .vlabel{display:flex;align-items:center;gap:8px;font-size:1.125rem;font-weight:600;color:var(--ink)}
 .vlabel svg{flex:none}
 .vsub{font-size:.9375rem;color:var(--ink-2)}
-.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:16px 20px}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:16px 20px}
 .mini b{white-space:nowrap}
 .mini b{display:block;font-size:1.375rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
 .mini span{font-size:.875rem;color:var(--ink-3)}
@@ -212,11 +212,62 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 .ccard details{margin-top:4px}
 .bg-deep .card{background:color-mix(in srgb,var(--surface) 88%,transparent)}
 .bg-deep .chart .ml,.bg-deep .bl{stroke:var(--surface)}
-.stripbox{padding:18px 18px 10px}
+.stripbox{padding:22px 22px 18px}
 .stripbox .scroll{padding-bottom:6px}#stripSvg svg{max-width:none}
+.stripbox .legend i,.dkey i{width:12px;height:12px;border-radius:4px;vertical-align:-1px}
+.stripbox figcaption{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;min-height:44px;margin-top:10px;font-size:.9375rem;color:var(--ink-2)}
+.stripbox figcaption p{flex:1 1 20rem;max-width:66ch}.stripbox figcaption b{color:var(--ink)}.stripbox figcaption .btn{min-height:40px;font-size:.9375rem}
+.st-hit{cursor:pointer}.st-hit:hover .sn{fill:var(--accent)}.st-hit:focus{outline:none}.st-hit:focus-visible rect{stroke:var(--accent);stroke-width:2}
+#stripBody>.stats,#dieBody>.stats{margin-top:clamp(32px,4vw,48px)}#stripBody>.actions,#dieBody>.actions{margin-top:clamp(28px,3vw,40px);gap:12px 14px}
+.blk{margin-top:clamp(40px,5vw,64px);align-items:start}
+#strip.busy #stripBody{opacity:.55}#die.busy :is(.head,.dieview canvas,.diepanel,.diectl,#dieBody){opacity:.35}#die.nodie .dieview canvas{visibility:hidden}
+h4{margin:28px 0 8px;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+/* question and answer: the short answer is always visible, how it was found opens */
+.qa{padding:0 20px}.bg-soft .qa{background:var(--surface);box-shadow:0 0 0 1px var(--ring)}
+.qa summary{padding:15px 0;align-items:center;font-weight:400}.qa summary b{display:block;font-weight:600;color:var(--ink)}.qa summary em{display:block;font-style:normal;font-size:.9375rem;color:var(--ink-2)}
+.qa>div{font-size:.9375rem}.qa>div p+p{margin-top:8px}
+.calc{color:var(--ink-3);font-variant-numeric:tabular-nums}.src{font-size:.8125rem;color:var(--ink-3)}
+.chks{list-style:none;padding:0}.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px 14px;align-items:start}.duo .qa,.duo .qa+.qa{margin-top:0}.chk summary>span{display:grid;grid-template-columns:20px minmax(0,1fr);gap:14px;align-items:center}
+/* ways of carrying the part */
+.picks{display:grid;gap:8px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;width:100%;padding:14px 18px;border:0;border-radius:var(--r-md);background:none;color:var(--ink-2);font:500 .9375rem/1.4 var(--font);letter-spacing:inherit;text-align:left;cursor:pointer;transition:background-color .2s}
+.pick:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}.pick.on{background:var(--surface);box-shadow:0 0 0 2px var(--accent)}
+.pick .nm{color:var(--ink)}.pick em{font-style:normal;font-size:.8125rem;font-weight:600;color:var(--good);margin-left:6px}.pick b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.pick i{grid-column:1/-1;display:flex;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.pick i::before,.pick i::after{content:"";height:100%;background:var(--ink-3)}.pick i::before{width:var(--v)}.pick i::after{width:var(--x);opacity:.35}
+.pick.on i::before,.pick.on i::after{background:var(--accent-bg)}.pick .sub{grid-column:1/-1;font-size:.8125rem;font-weight:400;color:var(--ink-3)}
+.no{list-style:none;padding:0;margin:0;display:grid;gap:6px}.no b{font-weight:600;color:var(--ink-2)}
+/* stations */
+.stations{list-style:none;padding:0;display:grid;gap:4px}
+.stations button{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(130px,200px);gap:6px 18px;align-items:center;width:100%;padding:12px 16px 12px 12px;border:0;border-radius:var(--r-md);background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
+.stations button:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}.stations button[aria-pressed=true]{background:var(--surface);box-shadow:0 0 0 2px var(--accent)}
+.stations .n,.stbtns .n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--well);color:var(--ink);font-weight:600;font-size:.9375rem;font-variant-numeric:tabular-nums}
+.stations .w b{display:block;font-weight:600;color:var(--ink)}.stations .w span{display:block;font-size:.9375rem;color:var(--ink-2);max-width:78ch}
+.stations .k{display:grid;grid-template-columns:minmax(0,1fr) 4.6rem;gap:12px;align-items:center;font-size:.9375rem}.stations .k b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stations .k i{height:8px;border-radius:99px;background:var(--well);overflow:hidden}.stations .k i::before{content:"";display:block;height:100%;width:var(--v);border-radius:inherit;background:var(--ink-3)}
+@media(max-width:700px){.stations button{grid-template-columns:36px minmax(0,1fr)}.stations .k{grid-column:2}}
+.care{list-style:none;margin-top:28px;display:grid;gap:6px}
+/* rules: what and how much on the left, how and why on the right */
+.rules{list-style:none;padding:0;margin:0;display:grid}
+.rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:4px 28px;padding:18px 0;border-top:1px solid var(--line)}.rule:first-child{border-top:0}
+.rule b{display:block;font-weight:600;color:var(--ink)}.rule .num{font-size:1.25rem;font-weight:600;letter-spacing:-.02em;color:var(--ink)}.rule p{font-size:.9375rem;max-width:70ch}.rule p+p{margin-top:6px}
+@media(max-width:640px){.rule{grid-template-columns:minmax(0,1fr)}}
+/* die */
+.dietool{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 32px 64px -32px var(--sh);scroll-margin-top:76px}
+.dieview{position:relative;height:clamp(420px,62vh,660px);background:radial-gradient(70% 70% at 40% 20%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg-2),var(--floor));touch-action:none;overflow:hidden}
+.dieview canvas{display:block;width:100%;height:100%;cursor:grab}.dieview canvas:active{cursor:grabbing}
+.diepanel{height:clamp(420px,62vh,660px);overflow-y:auto;padding:26px 26px 22px;border-left:1px solid var(--line);font-size:.9375rem;display:grid;gap:14px;align-content:start;overscroll-behavior:contain}
+.diepanel h3{font-size:1.1875rem}.diepanel h4{margin:8px 0 0}.diepanel .rule{grid-template-columns:minmax(0,1fr);padding:14px 0}.diepanel .rule p{font-size:.875rem;color:var(--ink-2)}.diepanel .rule .src{font-size:.8125rem;color:var(--ink-3)}.diepanel .btn{justify-self:start}
+.diepanel dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 18px;margin:0}.diepanel dt{color:var(--ink-3)}.diepanel dd{margin:0;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.ph{display:flex;justify-content:space-between;align-items:start;gap:12px}.x{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-10px -12px -10px 0;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer}.x:hover{background:var(--well)}
+.stbtns{display:grid;gap:2px}.stbtns button{display:flex;align-items:center;gap:12px;min-height:44px;padding:5px 10px 5px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font:500 .9375rem/1.3 var(--font);letter-spacing:inherit;text-align:left;cursor:pointer}.stbtns button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 9%,transparent)}.stbtns button:disabled{color:var(--ink-3);cursor:default}.stbtns button:not(:has(.n)){padding-left:12px}
+.dkey{margin:6px 0 0}
+.diectl{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(180px,1fr) auto;gap:14px 26px;align-items:center;padding:18px 24px 20px;border-top:1px solid var(--line)}
+.slide{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:14px;align-items:center;font-size:.9375rem;color:var(--ink-2)}.slide output{min-width:6.6rem;color:var(--ink);font-weight:600}@media(max-width:480px){.slide output{min-width:4.6rem}}
+.diectl .chips{grid-column:1/-1}.chips button[aria-pressed]{display:inline-flex;align-items:center;gap:8px}.chips button[aria-pressed]::before{content:"";width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor}.chips button[aria-pressed=true]::before{background:currentColor}.chips button[aria-pressed=false]{color:var(--ink-3)}
+@media(max-width:960px){.dietool{grid-template-columns:minmax(0,1fr)}.diepanel{height:auto;max-height:none;border-left:0;border-top:1px solid var(--line);order:3}.diectl{grid-template-columns:minmax(0,1fr);justify-items:start;order:2}.slide{width:100%}.dieview{height:clamp(320px,56vh,560px);order:1}}
+.lnk{padding:4px 0;border:0;background:none;color:var(--accent);font:500 .9375rem var(--font);letter-spacing:inherit;text-align:left;cursor:pointer}.lnk:hover{text-decoration:underline}
+.actions .msg{min-height:0}
 @media(max-width:480px){.verdict{grid-template-columns:minmax(0,1fr)}}
-.segrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}
-.kn{display:grid;gap:12px}
 .matstats{margin-bottom:clamp(32px,4vw,56px);grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 .matstats .stat b{font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem)}
 .ask{display:grid;gap:14px}
@@ -229,7 +280,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 .method-grid{display:grid;gap:10px}
 .method-grid table td,.method-grid table th{padding:10px 12px}
 .foot p{max-width:70ch}
-.stat.long b{font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem);white-space:nowrap}
+.stat b{white-space:nowrap}.stat.long b{font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem)}
 .vnote{position:absolute;inset:auto 24px 50%;translate:0 50%;margin:0;text-align:center;font-size:.9375rem;color:var(--ink-2)}
 
 </style>
@@ -237,7 +288,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 <body>
 <header class="nav">
   <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h10l4-4V5"/><path d="M3 17v2h11l5-5V5h-2"/><path d="M8 11h.01"/></svg>Sheet metal check</a>
-  <nav class="links" aria-label="Sections"><a href="#checks">Checks</a><a href="#bends">Bends</a><a href="#cost">Process</a><a href="#strip">Strip</a><a href="#physics">Physics</a><a href="#handoff">Hand-off</a></nav>
+  <nav class="links" aria-label="Sections"><a href="#checks">Checks</a><a href="#bends">Bends</a><a href="#cost">Process</a><a href="#strip">Strip</a><a href="#die">Die</a><a href="#physics">Physics</a><a href="#handoff">Hand-off</a></nav>
   <span class="claude-ui"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></span>
   <button class="btn" type="button" id="navOpen">Open STEP</button>
 </header>
@@ -247,7 +298,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
     <div class="head">
       <p class="eyebrow">Sheet metal feasibility</p>
       <h1>Can tooling make this part?</h1>
-      <p class="lead">Open a STEP file. Get the verdict, one-click design fixes, the cheapest process and a strip layout before the first meeting.</p>
+      <p class="lead">Open a STEP file. Get the verdict, one-click design fixes, the cheapest process, an optimised strip and its die in 3D.</p>
     </div>
     <div class="tool" id="tool">
       <div class="controls">
@@ -333,13 +384,50 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 
 <section class="band bg-soft" id="strip">
   <div class="wrap wide">
-    <div class="head left"><h2 id="stripTitle">Strip layout</h2><p class="lead" id="stripLead">Nesting angle, pitch and bridges chosen for the best material use, with bends kept off the rolling direction where it matters.</p></div>
-    <div class="segrow"><div class="seg" role="group" aria-label="Layout"><button type="button" data-mode="prog" aria-pressed="true">Progressive die</button><button type="button" data-mode="blank" aria-pressed="false">Blanking die</button></div><span class="small" id="stripMeta"></span></div>
-    <div class="card stripbox"><div class="scroll"><div id="stripSvg" class="chart"></div></div></div>
-    <div class="stats" id="stripStats" style="margin-top:clamp(32px,4vw,48px)"></div>
-    <div class="grid g2" style="margin-top:clamp(40px,5vw,64px);align-items:start" id="stationBlock">
-      <div class="ccard"><h3>Station plan</h3><ol class="steps" id="stationSteps" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))"></ol></div>
-      <div class="ccard"><h3 id="forceTitle">Force per station</h3><div class="bars kn" id="forceBars"></div><p class="small" id="forceNote"></p></div>
+    <div class="head left"><h2 id="stripTitle">Strip layout</h2><p class="lead" id="stripLead">Working out the cheapest way to carry the part through the die.</p></div>
+    <div class="card" id="stripNone" hidden></div>
+    <div id="stripBody" hidden>
+      <figure class="card stripbox"><div class="legend" id="stripLegend"></div><div class="scroll"><div id="stripSvg" class="chart"></div></div><figcaption id="stationInfo" aria-live="polite"></figcaption></figure>
+      <div class="stats" id="stripStats"></div>
+      <div class="actions"><button class="btn" type="button" data-dl="strip">Download strip (STEP)</button><button class="btn soft" type="button" data-dl="stripsvg">Drawing (SVG)</button><span class="msg" data-msg></span></div>
+      <div class="grid g2 blk">
+        <div class="ccard"><h3>Why this layout</h3><div id="stripWhy"></div></div>
+        <div class="ccard"><h3>What it was compared with</h3><p class="muted">Price per part. Pick another one to see its strip and its die.</p><div class="picks" id="layoutBars"></div><div class="small" id="layoutNo"></div></div>
+      </div>
+      <div class="ccard blk"><h3>What each station does, and why there</h3><ol class="stations" id="stationList"></ol><p class="small" id="stationSum"></p></div>
+      <ul class="note care" id="stripCare" hidden></ul>
+      <div class="blk">
+        <details><summary>How the best layout is found</summary><div><ol class="steps" id="stripSteps"></ol>
+          <div id="angleBox"><h4>Price against part angle</h4><p class="small" id="angleNote"></p><div class="chart" id="angleChart"></div></div>
+          <h4>What the price is made of</h4><div class="scroll" id="stripCost"></div><p class="small" id="stripCostNote"></p></div></details>
+        <details><summary>Every dimension and its rule</summary><div id="stripRules"></div></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="die" hidden>
+  <div class="wrap wide">
+    <div class="head left"><h2 id="dieTitle">The die set</h2><p class="lead" id="dieLead">Designed from the strip above: every plate, punch and spring with the rule that sized it.</p></div>
+    <div class="dietool" id="dieTool">
+      <div class="dieview" id="dieView"><div class="vtools"><button class="btn soft" type="button" id="dieFit">Fit view</button></div><p class="vnote" id="dieNoView" hidden>The 3D view needs WebGL and its graphics library. The checks, the parts list and the STEP files below still work.</p><div class="vstatus" id="dieStatus"><span class="spin"></span><span>Designing the die</span></div></div>
+      <aside class="diepanel" id="diePanel" aria-live="polite"></aside>
+      <div class="diectl" id="dieCtl">
+        <div class="seg" id="dieModes" role="group" aria-label="View"><button type="button" data-mode="apart" aria-pressed="true">Taken apart</button><button type="button" data-mode="open" aria-pressed="false">Open</button><button type="button" data-mode="along" aria-pressed="false">Cut along</button><button type="button" data-mode="across" aria-pressed="false">Cut across</button></div>
+        <div class="slide"><span id="dieSlideName">Distance</span><input type="range" id="dieSlide" min="0" max="100" step="1" value="60" aria-label="Amount for the chosen view"><output class="num" id="dieSlideVal"></output></div>
+        <button class="btn soft" type="button" id="dieRun">Run two strokes</button>
+        <div class="chips" id="dieHide" role="group" aria-label="Show or hide parts of the die"></div>
+      </div>
+    </div>
+    <div id="dieBody" hidden>
+      <div class="stats" id="dieStats"></div>
+      <div class="actions"><button class="btn" type="button" data-dl="die">Download die set (STEP)</button><button class="btn soft" type="button" data-dl="bom">Parts list (CSV)</button><span class="msg" data-msg></span></div>
+      <div class="ccard blk"><h3>Does it hold up?</h3><ul class="chks duo" id="dieChecks"></ul></div>
+      <div class="ccard blk"><h3>Why it is built this way</h3><div class="duo" id="dieWhy"></div></div>
+      <div class="blk">
+        <details><summary>All parts</summary><div class="scroll" id="dieParts"></div></details>
+        <details><summary>What the model leaves out</summary><div><p>The die is a starting point for a toolmaker, not a released drawing. It has no stock guides, sensors, slug chutes, side cams, lubrication or safety guards. Threads are drawn as plain holes. Fits, tolerances and surface finishes are not in the STEP file. Purchased parts follow the standard named in the parts list; check them against your supplier.</p></div></details>
+      </div>
     </div>
   </div>
 </section>
@@ -360,10 +448,10 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 
 <section class="band" id="handoff">
   <div class="wrap wide">
-    <div class="head left"><h2>Hand the result to tooling</h2><p class="lead">One report instead of three meetings: findings, requested changes, process, strip and the numbers behind them.</p></div>
+    <div class="head left"><h2>Hand the result to tooling</h2><p class="lead">One report instead of three meetings: findings, requested changes, process, strip, die and the numbers behind them.</p></div>
     <div class="grid g2" style="align-items:start">
-      <div class="card ccard"><h3>Files</h3><p class="muted">The report opens in any browser. The flat pattern is in millimetres with cut and bend layers.</p>
-        <div class="dl" id="dlButtons"><button class="btn" type="button" data-dl="report">Download report</button><button class="btn soft" type="button" data-dl="csv">Change list (CSV)</button><button class="btn soft" type="button" data-dl="svg">Flat pattern (SVG)</button><button class="btn soft" type="button" data-dl="json">Analysis (JSON)</button></div>
+      <div class="card ccard"><h3>Files</h3><p class="muted">The report opens in any browser. The STEP files hold exact solids in millimetres, ready for your CAD system.</p>
+        <div class="dl" id="dlButtons"><button class="btn" type="button" data-dl="report">Download report</button><button class="btn soft" type="button" data-dl="strip">Strip (STEP)</button><button class="btn soft" type="button" data-dl="die">Die set (STEP)</button><button class="btn soft" type="button" data-dl="bom">Die parts (CSV)</button><button class="btn soft" type="button" data-dl="svg">Flat pattern (SVG)</button><button class="btn soft" type="button" data-dl="csv">Change list (CSV)</button><button class="btn soft" type="button" data-dl="json">Analysis (JSON)</button></div>
         <div class="dl"><button class="btn line" type="button" id="copyDxf">Copy flat pattern as DXF</button><button class="btn line" type="button" id="copySum">Copy summary</button></div>
         <p class="msg" id="dlMsg"></p></div>
       <div class="card ccard" id="askCard"><h3>Ask Claude about this part</h3><p class="muted" id="askText">Claude answers with this analysis in hand. Nothing is sent until you ask.</p>

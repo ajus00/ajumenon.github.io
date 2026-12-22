@@ -1,0 +1,216 @@
+// Strip layout optimiser: tries every part angle with every way of carrying the part, prices each one,
+// rejects what cannot be built and keeps the reason, then has the best of every kind designed station
+// by station (stations.js). The answer always comes with the alternatives and what made them dearer.
+import { G } from './geom2d.js';
+import * as Mt from './materials.js';
+import { minPitch, optimiseStrip } from './strip.js';
+import { stripRules, webRules, step, fmtN as f } from './tooling.js';
+import { design as designStations, toolFit, No } from './stations.js';
+
+const D2R = Math.PI / 180;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+export const TYPES = {
+  one: { name: 'Carrier on one side', plain: 'one carrier along one edge' },
+  two: { name: 'Carrier on both sides', plain: 'a carrier along both edges' },
+  pair: { name: 'Two parts on a shared carrier', plain: 'two parts per stroke on one shared carrier' },
+  link: { name: 'Linked part to part', plain: 'parts linked to each other, no carrier' },
+  single: { name: 'Blanked in one row', plain: 'one row cut from a skeleton' },
+  double: { name: 'Blanked in two rows', plain: 'two interlocked rows cut from a skeleton' },
+  cup1: { name: 'One row of cups', plain: 'one row held by links between hourglass slots' },
+  cup2: { name: 'Two rows of cups', plain: 'two rows held by links between hourglass slots' },
+};
+// blanking a bent or drawn part leaves the forming to other machines
+export const typeName = c => TYPES[c.type].name + (c.brake ? ', bent on a press brake' : c.press2 ? ', drawn in separate dies' : '');
+export const MATF = { steel: 1, ahss: 1.4, stainless: 1.3, aluminium: 1, copper: 1, titanium: 1.6 };
+export const SCRAP = { steel: 0.12, ahss: 0.12, stainless: 0.35, aluminium: 0.35, copper: 0.6, titanium: 0.2 };
+export const MAXW = 500, MAXP = 400, MAXT = 6;
+
+// ---------- the part as the strip sees it ----------
+// outline of a face without the bites that holes across its bend lines take out of it: a design change can move
+// such a hole away. lines: [start, direction, length] of the bend lines on this face
+function whole(pts, lines) {
+  for (const [p, d, len] of lines) {
+    const v = pts.map(q => { const r = [q[0] - p[0], q[1] - p[1]], s = dot(r, d); return Math.abs(r[0] * d[1] - r[1] * d[0]) < 1e-3 && s > -1e-3 && s < len + 1e-3 ? s : null; }), on = [...v.keys()].filter(i => v[i] != null); if (on.length < 3) continue;
+    const lo = Math.min(...on.map(i => v[i])), hi = Math.max(...on.map(i => v[i])), drop = new Set();
+    // from one point on the line to the next: a bite, unless it runs from one end of the bend to the other
+    on.forEach((i, k) => { const j = on[(k + 1) % on.length], a = Math.min(v[i], v[j]), b = Math.max(v[i], v[j]); if (a < lo + 1e-3 && b > hi - 1e-3) return; for (let m = (i + 1) % pts.length; m !== j; m = (m + 1) % pts.length) drop.add(m); });
+    pts = pts.filter((_, i) => !drop.has(i));
+  }
+  return pts;
+}
+export function stripPart(design, meas, t) {
+  const an = design.an, outer = meas.shape.outer, polys = [...design.facePolys].map(([id, v]) => ({ id, kind: v.kind, pts: v.pts, A: Math.abs(G.area(v.pts)) }));
+  const planar = polys.filter(p => p.kind === 'plane' && p.pts.length > 2), maxA = Math.max(...planar.map(p => p.A), 1e-9);
+  const nb = new Map(planar.map(p => [p.id, []])); for (const b of design.bends) { nb.get(b.parentFace)?.push([b, b.childFace]); nb.get(b.childFace)?.push([b, b.parentFace]); }
+  const walk = root => { const d = new Map([[root, []]]), q = [root]; while (q.length) { const x = q.shift(); for (const [b, y] of nb.get(x) || []) if (!d.has(y)) { d.set(y, [...d.get(x), b.id]); q.push(y); } } return d; };
+  // the face that stays flat: fewest bends in a row, then largest
+  const cand = planar.filter(p => p.A >= 0.4 * maxA).map(p => { const d = walk(p.id); return { p, d, deep: Math.max(...[...d.values()].map(c => c.length)) }; }).sort((a, b) => a.deep - b.deep || b.p.A - a.p.A);
+  const pick = cand[0] || { p: { id: an.baseFace, A: 0, pts: outer }, d: new Map([[an.baseFace, []]]), deep: 0 }, base = pick.p.id, chain = pick.d;
+  const bends = design.bends.map(b => {
+    const cp = chain.get(b.parentFace) || [], cc = chain.get(b.childFace) || [], fwd = cp.length <= cc.length, far = fwd ? b.childFace : b.parentFace, near = fwd ? b.parentFace : b.childFace;
+    const line = fwd ? b.entry : b.exit, u = fwd ? b.u : [-b.u[0], -b.u[1]], moving = [...chain].filter(([, c]) => c.includes(b.id)).map(([id]) => id);
+    const reach = Math.max(0, ...((design.facePolys.get(far) || { pts: [] }).pts.map(p => dot([p[0] - line[0][0], p[1] - line[0][1]], u) - b.BA)));
+    return { id: b.id, near, far, p: line[0], dir: b.dir, u, len: Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]), BA: b.BA, ang: b.angle, R: b.R, K: b.K, up: b.direction === 'up', depth: Math.min(cp.length, cc.length), reach, moving };
+  });
+  // burr side: cutting from above leaves the burr underneath, so most bends should go down; hems close from above
+  const Lup = bends.filter(b => b.up).reduce((s, b) => s + b.len, 0), Ldn = bends.filter(b => !b.up).reduce((s, b) => s + b.len, 0), hem = bends.filter(b => b.ang > 95), flip = hem.length ? hem.filter(b => !b.up).length > hem.length / 2 : Lup > Ldn * 1.0001;
+  // which face each edge of the outline belongs to
+  const n = outer.length, eps = Math.min(0.05, t / 20), edgeFace = outer.map((a, i) => { const b = outer[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = [(a[0] + b[0]) / 2 - (b[1] - a[1]) / l * eps, (a[1] + b[1]) / 2 + (b[0] - a[0]) / l * eps]; const hit = polys.find(p => p.pts.length > 2 && G.inside(q, p.pts)); return hit ? (hit.kind === 'plane' ? hit.id : -2) : (polys.length > 1 ? -1 : base); });
+  const part = { outer, edgeFace, base, baseArea: pick.p.A, chain, bends, flip, hem: hem.length > 0, Lup, Ldn, holes: meas.holes, area: meas.area, c0: G.centroid(outer), faces: planar.length, deep: pick.deep, facePts: new Map(planar.map(p => [p.id, whole(p.pts, bends.flatMap(b => (b.near === p.id ? [[b.p, b.dir, b.len]] : b.far === p.id ? [[[b.p[0] + b.u[0] * b.BA, b.p[1] + b.u[1] * b.BA], b.dir, b.len]] : [])))])) };
+  toolFit(part, t); return part;
+}
+// rigid map from the flat pattern to the strip, before the shift into its station
+const turner = (part, deg) => { const a = deg * D2R, c = Math.cos(a), s = Math.sin(a), k = part.flip ? -1 : 1, o = part.c0; return { pt: p => { const x = (p[0] - o[0]) * k, y = p[1] - o[1]; return [x * c - y * s, x * s + y * c]; }, vec: v => { const x = v[0] * k, y = v[1]; return [x * c - y * s, x * s + y * c]; } }; };
+export function turned(part, deg) {
+  const T = turner(part, deg); let P = part.outer.map(T.pt), ef = part.edgeFace; const n = P.length;
+  if (part.flip) { P = P.slice().reverse(); ef = P.map((_, j) => part.edgeFace[((n - 2 - j) % n + n) % n]); }
+  return { P, ef, bb: G.bbox(P), T };
+}
+// lowest outline point above every x, with the edge it belongs to
+function under(Q, N = 240) {
+  const { P, ef, bb } = Q, n = P.length, dx = bb.w / N, y = new Array(N).fill(Infinity), k = new Array(N).fill(-1);
+  for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; if (Math.abs(b[0] - a[0]) < 1e-9) continue; const lo = Math.max(0, Math.ceil((Math.min(a[0], b[0]) - bb.x0) / dx - 0.5)), hi = Math.min(N - 1, Math.floor((Math.max(a[0], b[0]) - bb.x0) / dx - 0.5)); for (let j = lo; j <= hi; j++) { const x = bb.x0 + (j + 0.5) * dx, v = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); if (v < y[j]) { y[j] = v; k[j] = i; } } }
+  // exact end of a run: the corner where its last edge ends
+  const end = (j, d) => { const g = bb.x0 + (j + (d > 0 ? 1 : 0)) * dx, i = k[j], a = P[i], b = P[(i + 1) % n], x = d > 0 ? Math.max(a[0], b[0]) : Math.min(a[0], b[0]); return Math.abs(x - g) < 1.5 * dx ? x : g; };
+  return { y, face: k.map(i => (i < 0 ? -3 : ef[i])), dx, x0: bb.x0, N, end };
+}
+// distance a tab keeps from the bend next to it: a flange that goes down needs a pocket in the die, one that goes up does not
+function bendGap(part, Q, face, q, R, t) {
+  let best = null, bd = 1e9; for (const b of part.bends) { if (b.near !== face && b.far !== face) continue; const o = b.near === face ? 0 : b.BA, a = Q.T.pt([b.p[0] + b.u[0] * o, b.p[1] + b.u[1] * o]), e = Q.T.pt([b.p[0] + b.u[0] * o + b.dir[0] * b.len, b.p[1] + b.u[1] * o + b.dir[1] * b.len]), d = G.segDist(q, a, e); if (d < bd) { bd = d; best = b; } }
+  return best && best.hi ? 2 * t : R.bend.v + (best ? Math.max(0, Math.max(1, 0.5 * t) - best.R) : 0);
+}
+// where a tab can join the part from below: on the flat face, or on a flange that is bent last
+function tabSite(part, Q, R, t) {
+  const U = under(Q), runs = []; let cur = null, far = null;
+  for (let j = 0; j < U.N; j++) { const same = cur && U.face[j] === cur.face && Math.abs(U.y[j] - U.y[j - 1]) < U.dx * 1.4 + 1e-6; if (same) { cur.j1 = j; cur.y = Math.max(cur.y, U.y[j]); } else { if (cur) runs.push(cur); cur = { face: U.face[j], j0: j, j1: j, y: U.y[j] }; } }
+  if (cur) runs.push(cur); const out = []; let best = 0;
+  for (const r of runs) {
+    if (r.face < 0) continue; const ch = part.chain.get(r.face); if (!ch || ch.length > 1) continue;
+    const side = (j, d) => { const q = j + d; if (q < 0 || q >= U.N) return Math.max(1, R.over.v); if (U.y[q] < (d < 0 ? U.y[r.j0] : U.y[r.j1]) - 0.3) return R.slot.v; return U.face[q] !== r.face && Math.abs(U.y[q] - U.y[j]) < 1 ? bendGap(part, Q, r.face, [U.end(j, d), U.y[j]], R, t) : Math.max(1, R.over.v); };
+    const x0 = U.end(r.j0, -1) + side(r.j0, -1), x1 = U.end(r.j1, 1) - side(r.j1, 1), room = x1 - x0; best = Math.max(best, room); if (room < R.tab.v - 1e-6) continue;
+    const wt = Math.min(room, Math.max(R.tab.v, Math.min(30, 0.3 * Q.bb.w))), x = Math.max(x0 + wt / 2, Math.min(x1 - wt / 2, 0)), L = r.y - Q.bb.y0 + R.slot.v; if (L > 2.5 * wt) { if (!far || L / wt < far.L / far.wt) far = { L, wt }; continue; }
+    out.push({ x, w: wt, y: r.y, face: r.face, bend: ch.length ? ch[0] : null, len: L, off: Math.abs(x) });
+  }
+  out.sort((a, b) => (a.bend == null ? 0 : 1) - (b.bend == null ? 0 : 1) || a.off + a.len - b.off - b.len); return out[0] || { none: true, room: best, far };
+}
+// a straight link from one part to the next across the gap, on the flat face
+function linkSite(part, Q, R, t) {
+  const { P, ef, bb } = Q, N = 160, dy = bb.h / N, xr = new Array(N).fill(-Infinity), xl = new Array(N).fill(Infinity), er = new Array(N).fill(-1), el = new Array(N).fill(-1), n = P.length;
+  for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; if (Math.abs(b[1] - a[1]) < 1e-9) continue; const lo = Math.max(0, Math.ceil((Math.min(a[1], b[1]) - bb.y0) / dy - 0.5)), hi = Math.min(N - 1, Math.floor((Math.max(a[1], b[1]) - bb.y0) / dy - 0.5)); for (let j = lo; j <= hi; j++) { const y = bb.y0 + (j + 0.5) * dy, x = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); if (x > xr[j]) { xr[j] = x; er[j] = i; } if (x < xl[j]) { xl[j] = x; el[j] = i; } } }
+  const ok = j => ef[er[j]] === part.base && ef[el[j]] === part.base, end = (j, d) => { const g = bb.y0 + (j + (d > 0 ? 1 : 0)) * dy, e = [er[j], el[j]].map(i => (d > 0 ? Math.max(P[i][1], P[(i + 1) % n][1]) : Math.min(P[i][1], P[(i + 1) % n][1]))), y = d > 0 ? Math.min(...e) : Math.max(...e); return Math.abs(y - g) < 1.5 * dy ? y : g; }; let best = null, r0 = -1, room = 0;
+  for (let j = 0; j <= N; j++) { if (j < N && ok(j)) { if (r0 < 0) r0 = j; continue; } if (r0 >= 0) { const m = (k, y) => bendGap(part, Q, part.base, [xr[k], y], R, t), e0 = end(r0, -1), e1 = end(j - 1, 1), y0 = e0 + (r0 > 0 ? m(r0, e0) : 1), y1 = e1 - (j < N ? m(j - 1, e1) : 1), h = y1 - y0; room = Math.max(room, h); if (h >= R.tab.v - 1e-6 && (!best || h > best.room)) best = { room: h, y0, y1 }; } r0 = -1; }
+  if (!best) return { none: true, room }; const w = Math.min(best.room, Math.max(R.tab.v, Math.min(30, 0.3 * bb.h))), y = Math.max(best.y0 + w / 2, Math.min(best.y1 - w / 2, 0)); return { y, w, bend: null, face: part.base };
+}
+
+// ---------- price of a layout ----------
+// metal, press time, setting up every month's batch, the die spread over all parts, and forming outside the die
+export function layoutCost(ctx, { p, W, out, nSt, forming, brake = 0, draws = 0 }) {
+  const { mat, t, rates: R, volume, area } = ctx, kg = A => A * t * mat.rho * 1e-9, gross = kg(p * W) / out, net = kg(area), credit = R.scrapCredit != null ? R.scrapCredit : (SCRAP[mat.group] || 0.15), total = Math.max(1, volume * R.years), batch = Math.max(25, Math.min(20000, volume / 12));
+  const spm = Math.min(120, Math.max(15, 9000 / (p + 50))) * (forming ? 0.8 : 1), S100 = Math.max(0.3, Math.sqrt(p * W) / 100), fm = MATF[mat.group] || 1, ft = 1 + 0.12 * Math.max(0, t - 2);
+  const tool = (6000 + nSt * (1400 + 800 * out + 3300 * S100)) * ft * fm, c = { mat: gross * mat.price - (gross - net) * mat.price * credit, press: 60 / spm * R.press / 3600 / out, setup: 0, die: tool / total, after: 0 };
+  // work outside the die: bends on a press brake, or draws in dies of their own
+  let hand = 0, change = 1.5 * R.press, dies = 0; if (brake) { hand = (brake * 10 + 8 + 0.004 * ctx.diag) * R.brake / 3600; change += (0.25 + 0.08 * brake) * R.brake; c.after = hand + (0.25 + 0.08 * brake) * R.brake / batch; }
+  if (draws) { const Sb = Math.max(0.3, ctx.side / 100); hand = (draws + 1) * 10 * R.smallPress / 3600; dies = (draws * (6000 + 12000 * Sb) + 4000 + 2500 * Sb) * ft * fm; change += 0.5 * (draws + 1) * R.smallPress; c.after = hand + 0.5 * (draws + 1) * R.smallPress / batch + dies / total; } c.setup = 1.5 * R.press / batch;
+  return { ...c, total: c.mat + c.press + c.setup + c.die + c.after, tool, dies, hand, change, spm, gross, net };
+}
+
+// ---------- the search ----------
+// The geometry (pitch at every angle, tabs, station plans) does not depend on volume or prices, so it is kept:
+// a new volume only prices the layouts again.
+const MEM = new Map();
+function memory(design, meas, mat, t, draw) {
+  const r = x => Math.round(x * 1e4), key = [mat.id, r(t), draw ? [draw.Dblank, draw.d, draw.H, draw.BHF, draw.flangeD, draw.holes.length].map(r) : '', meas.shape.outer.map(p => r(p[0]) + ',' + r(p[1])).join(';'), meas.holes.map(h => [h.id, r(h.c[0]), r(h.c[1]), r(h.A)].join(':')).join(';'), design.bends.map(b => [b.id, r(b.angle), r(b.R), r(b.BA), b.direction, b.entry.flat().map(r)].join(':')).join(';'), [...(design.pafm || [])].join()].join('|');
+  let m = MEM.get(key); if (!m) { m = { part: stripPart(design, meas, t), geo: new Map(), pitch: new Map(), full: new Map(), row: null }; MEM.set(key, m); if (MEM.size > 12) MEM.delete(MEM.keys().next().value); } return m;
+}
+const kept = (map, key, make) => { if (!map.has(key)) map.set(key, make()); return map.get(key); };
+export function planStrip({ design, meas, mat, t, volume, rates, draw = null, pick = null }) {
+  const mem = memory(design, meas, mat, t, draw), part = mem.part, form = part.bends.length > 0, mr = G.minRect(part.outer), ctx = { mat, t, rates, volume, area: part.area, diag: Math.hypot(mr.w, mr.h), side: Math.sqrt(mr.w * mr.h) }, R0 = stripRules(mat, t, Math.max(mr.w, mr.h));
+  const lim = { par: Mt.bendLimits(mat, t, true).Rmin, per: Mt.bendLimits(mat, t, false).Rmin }, groups = new Set(part.bends.map(b => `${b.up}|${b.depth}|${Math.round(((Math.atan2(b.dir[1], b.dir[0]) / D2R + 360) % 180) / 5) % 36}`)).size;
+  const guess = { flat: 2, form: 1 + 2 + 1 + groups + 1, cup: draw ? 2 + draw.stages.length + 3 : 0 }, scan = {}, all = [], isFlat = type => type === 'single' || type === 'double';
+  // a bend along the grain is ruled out below the minimum radius and costs a caution up to 1.5 times that radius
+  const grain = deg => { const T = turner(part, deg); let bad = 0, risk = 0; for (const b of part.bends) { if (Math.abs(T.vec(b.dir)[0]) < 0.707) continue; if (b.R < lim.par - 1e-6 && b.R >= lim.per - 1e-6) bad++; else if (b.R < 1.5 * lim.par) risk++; } return { bad, risk }; };
+  // a caution makes a layout harder to run; its share is added to the price before the layouts are ranked
+  const sag = (h, w) => 1.5 * mat.rho * 1e-9 * 9.81 * h ** 4 / (mat.E * 1000 * t * t) * w;
+  const cautions = c => {
+    const L = []; if (c.grain) L.push({ id: 'grain', add: 0.05 * c.grain, text: `${c.grain} bend${c.grain > 1 ? 's run' : ' runs'} along the grain with a radius near the minimum` });
+    const ft = [c.tab, c.tab2].filter(T => T && T.bend != null).length; if (ft) L.push({ id: 'tab', add: 0.15 * ft, text: `${ft > 1 ? 'both tabs sit on flanges' : 'the tab sits on a flange'}, so the last bend is made on a part that is already cut free` });
+    if ((c.type === 'one' || c.type === 'pair') && c.tab && !c.tab.none) { const b = turned(part, c.deg).bb, d = sag(b.h, b.w / c.tab.w); if (d > t) L.push({ id: 'sag', add: 0.15, text: `the part hangs on one tab and sags about ${f(d)} mm at its free end` }); }
+    if (c.deg % 90) L.push({ id: 'tilt', add: 0.01, text: 'a tilted part is harder to grind punches for' }); return L;
+  };
+  const price = (c, nSt) => { c.cost = layoutCost(ctx, { p: c.p, W: c.W, out: c.out, nSt, forming: !isFlat(c.type), brake: c.brake ? part.bends.length : 0, draws: c.press2 ? draw.stages.length : 0 }); c.util = c.out * part.area / (c.p * c.W); c.cautions = c.cautions || cautions(c); c.score = c.cost.total * (1 + c.cautions.reduce((s, x) => s + x.add, 0)); };
+  const add = (type, deg, o) => { const c = { type, deg, brake: isFlat(type) && form, press2: isFlat(type) && !!draw, ...o }; if (!c.why && (c.W > MAXW || c.p > MAXP)) c.why = c.W > MAXW ? `strip ${f(c.W, 0)} mm wide, the limit is ${MAXW} mm` : `pitch ${f(c.p, 0)} mm, the limit is ${MAXP} mm`; c.ok = !c.why; if (c.p) { price(c, isFlat(type) ? guess.flat : draw ? guess.cup : guess.form); c.est = c.score; } (scan[type] = scan[type] || []).push(c); all.push(c); return c; };
+  const span0 = Math.max(G.bbox(part.outer).w, G.bbox(part.outer).h), st = Math.max(0.05, span0 / 260);
+
+  if (draw) { const p = step(draw.Dblank + R0.slot.v, 0.1), car = R0.carrier.v, ring = draw.flangeD, none = ring ? null : 'a cup without a flange leaves no edge to hold it on the strip'; for (const rows of [1, 2]) add('cup' + rows, 0, { p, W: step(rows * draw.Dblank + (rows + 1) * (car + 2 * R0.slot.v) - 2 * R0.slot.v, 0.1), out: rows, why: none || (rows > 1 ? 'while the cups are drawn, the two rows would pull the links between them in opposite directions and tear them' : null) }); }
+  else if (form) {
+    const geo = deg => kept(mem.geo, deg, () => { const Q = turned(part, deg); return { Q, g: grain(deg), tab: tabSite(part, Q, R0, t), link: linkSite(part, Q, R0, t) }; }), pitch = deg => kept(mem.pitch, 'f' + deg % 180, () => step(minPitch(geo(deg % 180).Q.P, R0.slot.v, st), 0.1));
+    const noTab = T => T.far ? `the tab to the nearest free edge would be ${f(T.far.L, 0)} mm long and only ${f(T.far.wt, 0)} mm wide, too weak to hold the part` : `no edge of the flat face is free for a ${f(R0.tab.v)} mm tab${T.room > 0 ? ` (room ${f(Math.max(0, T.room))} mm)` : ''}`, car = R0.carrier.v, gs = R0.slot.v, tr = R0.trim.v;
+    for (let deg = 0; deg < 360; deg += 2) {
+      const { Q, g, tab } = geo(deg), p = pitch(deg), h = Q.bb.h, bad = part.no || (g.bad ? `${g.bad} bend${g.bad > 1 ? 's' : ''} would run along the grain below the minimum radius ${f(lim.par, 2)} mm` : null);
+      add('one', deg, { p, W: step(car + gs + h + tr, 0.1), out: 1, tab, grain: g.risk, why: bad || (tab.none ? noTab(tab) : null) });
+      add('pair', deg, { p, W: step(2 * (tr + h + gs) + car, 0.1), out: 2, tab, grain: g.risk, why: bad || (tab.none ? noTab(tab) : null) });
+      if (deg >= 180) continue;
+      const tab2 = geo(deg + 180).tab; add('two', deg, { p, W: step(2 * (car + gs) + h, 0.1), out: 1, tab, tab2, grain: g.risk, why: bad || (tab.none ? noTab(tab) : tab2.none ? noTab(tab2) : null) });
+      const L = geo(deg).link, hole = basePilots(part, R0), need = hole ? 0 : R0.pilot.v + 2 * R0.land.v, pl = Math.max(p, L.none ? p : step(Q.bb.w + need, 0.1)); add('link', deg, { p: pl, W: step(h + 2 * tr, 0.1), out: 1, tab: L.none ? null : L, link: true, direct: hole, grain: g.risk, why: bad || (L.none ? `the flat face has no free edges facing the next part${L.room > 0 ? ` (room ${f(L.room)} mm, ${f(R0.tab.v)} mm needed)` : ''}` : null) });
+    }
+  }
+  // cutting the blank out whole is always possible; bends or draws are then made elsewhere
+  const wr = webRules(t, 60, span0), w2 = webRules(t, 200, span0), dia = directPilots(part, t), band0 = R0.pilot.v + 2 * R0.land.v, round = !!draw;
+  for (let deg = 0; deg < (round ? 1 : 180); deg += 2) { const Q = turned(part, deg), { web, p } = kept(mem.pitch, 'b' + deg, () => { let web = wr.web.v, p = step(minPitch(Q.P, web, st), 0.1); if (p >= 64) { web = w2.web.v; p = step(minPitch(Q.P, web, st), 0.1); } return { web, p }; }), e = webRules(t, p, Q.bb.h).edge.v, extra = dia ? 0 : Math.max(0, band0 - e); add('single', deg, { p, W: step(Q.bb.h + 2 * e + extra, 0.1), out: 1, web, edge: e, band: extra ? band0 : e, direct: dia }); }
+  const o2 = mem.row || (mem.row = optimiseStrip(turned(part, 0).P, { bridge: w2.web.v, edge: 0, twoRow: true, angles: round ? [0] : null })), d2 = o2.double;
+  if (d2) { const e = webRules(t, d2.p, d2.H).edge.v, extra = dia ? 0 : Math.max(0, band0 - e); add('double', d2.deg, { p: step(d2.p, 0.1), W: step(d2.H + 2 * e + extra, 0.1), out: 2, web: w2.web.v, edge: e, band: extra ? band0 : e, direct: dia, row: d2.rows[1] }); }
+
+  // the cheapest angle of every kind is then designed in full, with its real number of stations;
+  // when its tools do not fit, the next clearly different angle is tried
+  const env = { part, mat, t, ctx, lim, design, meas, cup: draw, turned }, best = {}, done = [];
+  for (const [k, L] of Object.entries(scan)) {
+    const ok = L.filter(c => c.ok).sort((a, b) => a.score - b.score), tryList = []; for (const c of ok) { if (tryList.length === 4) break; if (tryList.every(q => Math.min(Math.abs(q.deg - c.deg), 360 - Math.abs(q.deg - c.deg)) >= 30)) tryList.push(c); }
+    best[k] = tryList[0] || L.slice().sort((a, b) => (a.score ?? 1e9) - (b.score ?? 1e9))[0];
+    for (const c of tryList) {
+      try { const K = kept(mem.full, `${c.type}|${c.deg}|${c.p}|${c.W}`, () => { try { return { D: designStations(c, env) }; } catch (e) { return { e }; } }); if (K.e) throw K.e; const D = K.D; c.detail = D; c.W = D.W; c.p = D.p; c.nSt = D.N; if (c.W > MAXW || c.p > MAXP) throw new No(`with room for the tools the strip is ${f(c.W, 0)} × ${f(c.p, 0)} mm, beyond ${MAXW} × ${MAXP} mm`); price(c, D.N); best[k] = c; done.push(c); break; }
+      catch (e) { c.ok = false; c.why = e instanceof No ? e.message : 'the cuts could not be laid out: ' + e.message; if (!(e instanceof No)) c.err = e; }
+    }
+  }
+  done.sort((a, b) => a.score - b.score); const win = (pick && done.find(c => c.type === pick)) || done[0] || null;
+  const res = { kind: draw ? 'cup' : form ? 'form' : 'flat', part, scan, best, list: done, win, auto: done[0] || null, lim, tried: all.length, groups, ctx, t, mat, draw, over: t > MAXT ? `${f(t, 2)} mm is thicker than the ${MAXT} mm a coil-fed progressive die usually takes` : null };
+  if (win) { res.rules = win.detail.rules; res.reasons = reasons(res); } else res.fail = Object.values(best).map(c => c && c.why).find(Boolean) || 'no layout fits'; return res;
+}
+// round holes good enough to pilot in: two far apart
+function directPilots(part, t) {
+  const H = part.holes.filter(h => h.type === 'round' && h.d >= Math.max(3, 2 * t) - 1e-6); let b = null;
+  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const d = Math.hypot(H[i].c[0] - H[j].c[0], H[i].c[1] - H[j].c[1]); if (!b || d > b.d + 1e-6) b = { d, ids: [H[i].id, H[j].id], dia: Math.min(H[i].d, H[j].d) }; }
+  const mr = G.minRect(part.outer); return b && b.d >= 0.4 * Math.max(mr.w, mr.h) ? b : null;
+}
+const basePilots = (part, R) => { const H = part.holes.filter(h => h.type === 'round' && h.d >= Math.max(3, R.pilot.v * 0.6) && h.face === part.base); if (!H.length) return null; const s = H.sort((a, b) => b.d - a.d)[0]; return { ids: [s.id], dia: s.d }; };
+
+// ---------- the reasoning in words ----------
+const usd = x => '$' + (Math.abs(x) < 1 ? x.toFixed(3) : x.toFixed(2));
+function reasons(L) {
+  const { win: w, part: P, mat, lim, list } = L, D = w.detail, out = [], add = (q, a, how, src) => out.push({ q, a, how, src }), n = L.scan[w.type].length;
+  if (L.kind === 'form' && D.kind === 'form') {
+    add('Which face stays flat?', `The ${P.faces > 1 ? 'largest face that keeps every bend one step away' : 'only face'} (${Math.round(P.baseArea).toLocaleString('en')} mm²).`, P.deep > 1 ? 'Some flanges sit behind two bends; the outer one is bent first.' : 'Every flange is one bend away, so nothing already bent has to move again.');
+    add('Which side is up?', P.flip ? 'The part is turned over.' : 'As drawn.', P.hem ? 'A hem is pressed flat from above, so it has to fold upwards.' : `${f(Math.max(P.Lup, P.Ldn), 0)} mm of ${f(P.Lup + P.Ldn, 0)} mm bend length then goes down. Cutting from above leaves the burr underneath, which is the inside of a downward bend, where the metal is squeezed instead of stretched.`);
+  }
+  if (D.kind === 'form') {
+    const g = P.bends.filter(b => Math.abs(turner(P, w.deg).vec(b.dir)[0]) < 0.707).length; const need = r => (r > 0.005 ? `a radius of ${f(r, 2)} mm` : 'no minimum radius');
+    add('Why this angle?', `${w.deg}° gives the lowest cost of ${n} angles tried.`, `${g} of ${P.bends.length} bends cross the grain. Along the grain ${mat.short} needs ${need(lim.par)}, across it ${need(lim.per)}.`);
+  } else if (D.kind === 'flat') add('Why this angle?', n > 1 ? `${w.deg}° gives the lowest cost of ${n} angles tried.` : 'A round blank is the same at every angle.', `Pitch ${f(w.p)} mm × width ${f(w.W)} mm uses ${f(w.util * 100, 0)} % of the strip.`);
+  const nx = list.find(c => c.type !== w.type); if (nx) add(w === L.auto ? 'Why this carrier?' : 'How does your choice compare?', `${typeName(w)}: ${usd(w.cost.total)} per part.`, `${nx.score < w.score ? 'Cheaper' : 'Next best'} is “${typeName(nx).toLowerCase()}” at ${usd(nx.cost.total)}. ${versus(w, nx)}`);
+  for (const T of D.tabs.slice(0, 1)) add('Where does the tab sit?', T.bend != null ? `On the flange of bend ${T.bend + 1}.` : T.link ? 'Between the flat faces of two parts.' : 'On the flat face.', T.bend != null ? 'No edge of the flat face can be reached from the carrier. That flange is therefore cut free and bent in the last station.' : `${f(T.w)} mm wide, as close to the middle of the part as the bends allow, so the part does not swing on the strip.`);
+  if (D.cup) add('Why hourglass slots?', 'They let the blank shrink.', `The blank goes from Ø${f(D.cup.db)} to Ø${f(2 * D.cup.Rf)} mm while the cup is drawn. The strip edges move in by ${f(D.cup.shift)} mm on each side, and the pitch stays the same.`);
+  if (D.pilots[0]) add('Where are the pilots?', D.pilots[0].hole ? 'In holes of the part.' : D.flat ? 'In the skeleton.' : 'In the carrier.', D.cup ? 'They line the strip up until the first draw. From there the cup itself sits in the die and finds the position.' : D.pilots[0].hole ? 'They are round, large enough and far apart, so no extra strip is needed.' : 'The part’s own holes are not touched, so their size and edge stay as pierced.');
+  add('Why this order of stations?', ...order(P, D));
+  const gap = D.flat ? D.rules.web : D.rules.slot; add('Why this pitch?', `${f(D.p)} mm = part ${f(D.w)} mm + ${f(D.p - D.w)} mm.`, D.flat ? gap.why : `${gap.why} ${gap.sub}.`, gap.src); return out;
+}
+function order(P, D) {
+  if (D.cup) return ['Slots, draws, sizing, holes, then the trim.', 'The slots come first, so that the blank can shrink while it is drawn. The holes wait until the cup has its shape, because drawing would pull them out of round. The flange is cut last: until then it holds the cup on the strip.', ['own']];
+  if (D.flat) return ['Pilots and holes, then the blank.', 'The strip still holds the part while its holes are pierced, so they sit exactly where the pilots put them. The part drops out of the last station.', ['afshari']];
+  const B = D.ops.filter(o => o.kind === 'form').flatMap(o => o.items), along = B.some(b => Math.abs(b.dir[0]) > 0.707), across = B.some(b => Math.abs(b.dir[0]) <= 0.707), holes = D.ops.some(o => o.kind === 'pierce');
+  return [`${holes ? 'Holes, cuts' : 'Cuts'}, bends, then the cut-off.`, [holes ? 'Holes are cleanest in flat metal, and an edge has to be free before it can be bent.' : 'An edge has to be free before it can be bent.', P.deep > 1 ? 'The bends farthest from the flat face come first, so no tool has to reach around a flange that is already bent.' : '', along && across ? 'Bends across the feed come before bends along it, which need more room for their tools.' : '', 'The cut-off is last, because the strip has to carry the part.'].filter(Boolean).join(' '), ['yang']];
+}
+// what makes b dearer than a
+export function versus(a, b) {
+  const d = { mat: b.cost.mat - a.cost.mat, press: b.cost.press - a.cost.press, die: b.cost.die - a.cost.die, after: b.cost.after - a.cost.after }, k = Object.keys(d).sort((x, y) => Math.abs(d[y]) - Math.abs(d[x]))[0], v = Math.abs(d[k]);
+  const what = { mat: `strip metal: ${f(a.p * a.W / a.out / 100, 0)} against ${f(b.p * b.W / b.out / 100, 0)} cm² per part`, press: `press time: ${f(a.cost.spm * a.out, 0)} against ${f(b.cost.spm * b.out, 0)} parts a minute`, die: a.nSt === b.nSt && a.out === b.out ? `die size: ${f(a.p, 0)} × ${f(a.W, 0)} against ${f(b.p, 0)} × ${f(b.W, 0)} mm per station` : `die cost: ${a.nSt ?? '-'} against ${b.nSt ?? '-'} stations${a.out !== b.out ? `, ${b.out} part${b.out > 1 ? 's' : ''} per stroke` : ''}`, after: 'work outside the die' }[k];
+  const extra = c => c.cautions.reduce((s, x) => s + x.add, 0), tail = b.cost.total < a.cost.total && b.score >= a.score ? ` It costs less but ranks lower: ${b.cautions.map(x => x.text).join('; ')} (+${f((extra(b)) * 100, 0)} %).` : ''; return `Main difference, ${what} (${d[k] >= 0 ? '+' : '−'}$${v < 0.1 ? v.toFixed(3) : v.toFixed(2)}).${tail}`;
+}

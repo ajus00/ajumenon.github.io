@@ -1,0 +1,2 @@
+# the same line endings on every system, so that the Windows app is built from the same bytes everywhere
+* text=auto eol=lf

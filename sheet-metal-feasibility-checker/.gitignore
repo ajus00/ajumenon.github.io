@@ -8,6 +8,11 @@ dist/
 .venv/
 venv/
 
+# the Windows app: tools/build_desktop.py makes these
+desktop/web/
+desktop/.cache/
+*.syso
+
 # tools
 .pytest_cache/
 .ipynb_checkpoints/

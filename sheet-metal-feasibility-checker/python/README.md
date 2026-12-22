@@ -2,8 +2,9 @@
 
 The Python package of the [Sheet Metal Feasibility Checker](https://github.com/ajus00/sheet-metal-feasibility-checker):
 STEP in; verdict, findings with one-click fixes, process and cost against volume, strip layout,
-die stations, forces and forming physics out. It is a line-by-line port of the web app's engine
-and gives the same numbers (checked by the tests in `tests/`).
+die set and forming physics out. The analysis is a line-by-line port of the web app's engine and
+gives the same numbers (checked by the tests in `tests/`). The strip and die planner runs the app's
+own code.
 
 ## Install
 
@@ -11,7 +12,8 @@ and gives the same numbers (checked by the tests in `tests/`).
 pip install -e ".[plots]"        # from this folder; ".[notebooks]" adds Jupyter, ".[test]" pytest
 ```
 
-Python 3.10 or newer, NumPy and Shapely 2.1 or newer; Matplotlib for the figures.
+Python 3.10 or newer, NumPy and Shapely 2.1 or newer; Matplotlib for the figures. Designing the
+strip and the die also needs [Node.js](https://nodejs.org) 18.3 or newer.
 
 ## Use
 
@@ -27,10 +29,15 @@ print(res.best.o.name, round(res.best.unit, 3))
 print(res.report())
 
 passes = part.fix_all(material="dc01", volume=20000)   # the app's "Apply all fixes"
+
+plan = res.plan_tooling()                    # optimised strip and die set
+print(plan.report(rules=True))               # with every reason, formula, check and source
+plan.save("u-channel-tooling")               # strip and die as STEP, parts list, drawing, report
 ```
 
 ```bash
 python -m sheetmetal_checker ../samples/tray.step -m dc04 -v 50000 --fix-all --json tray.json --plots figures/
+python -m sheetmetal_checker ../samples/tray.step --tooling tray-tooling
 sheetmetal-check --materials
 ```
 
@@ -44,8 +51,9 @@ sheetmetal-check --materials
 | `recognition` | Thickness, skins and sides, bends, drawn walls, unfolding |
 | `rules` | Design model, design changes (mods), measurements, design rules, verdict |
 | `drawn` | Round drawn cups: blank, radii, draw plan, drawn-part rules |
-| `strip` | Strip layout for blanking and progressive dies |
+| `strip` | Quick strip estimate for the process comparison |
 | `process` | Station plan, forces and press size, process routes and cost |
+| `tooling` | `ToolingPlan`: the optimised strip, the die set, their reasons, checks and STEP files |
 | `pipeline` | `prepare` and `evaluate`: everything after recognition in one call |
 | `materials` | Material data and forming physics |
 | `plots` | Matplotlib figures: part, flat pattern, strip, cost, forces, FLD, flow curves, yield locus, springback, draw plan |
@@ -60,6 +68,7 @@ pytest
 ```
 
 The reference results in `tests/reference` are written by the web app's own engine
-(`tests/js/export_reference.mjs` in the repository root).
+(`tests/js/export_reference.mjs` in the repository root). The tests of the strip and die planner
+need Node.js; with CadQuery installed they also check the solids in OpenCascade.
 
 MIT licence.

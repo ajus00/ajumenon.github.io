@@ -1,5 +1,5 @@
 // Runs the "Apply all fixes" loop of the web app on every sample and prints each pass.
-//   cd tests/js && npm install && node fix_loop.mjs
+//   node tests/js/fix_loop.mjs
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

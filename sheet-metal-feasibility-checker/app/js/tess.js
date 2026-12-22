@@ -222,7 +222,7 @@ function triangulatePiece(rings, M, swapped, push) {
   push(uv, tri);
 }
 
-function faceMesh(f, M, out) {
+function faceMesh(f, M, out, coarse) {
   const reg = regionOf(f, M); if (!reg) return false;
   const { outer, holes, swapped } = reg;
   const pc = globalThis.polygonClipping;
@@ -232,7 +232,7 @@ function faceMesh(f, M, out) {
     for (const [u, v] of uv) verts.push({ p: M.map(u, v), n: M.nrm(u, v) });
     for (let i = 0; i < tri.length; i += 3) tris.push([base + tri[i], base + tri[i + 1], base + tri[i + 2]]);
   };
-  if (M.kind === 'plane' && !holes.length && outer.length <= 16) { triangulatePiece([outer], M, false, push); }
+  if (M.kind === 'plane' && (coarse || (!holes.length && outer.length <= 16))) { triangulatePiece([outer, ...holes], M, false, push); }
   else if (M.kind === 'plane') {
     // larger planar faces are cut into cells so the triangles stay compact (long slivers render with speckles)
     let lo0 = Infinity, hi0 = -Infinity, lo1 = Infinity, hi1 = -Infinity;
@@ -315,11 +315,12 @@ function fallbackFace(f, out) {
   if (tris.length) emit(verts, tris, out);
 }
 
-export function tessellate(brep) {
+// coarse: flat faces in as few triangles as possible, for tools with many large plates
+export function tessellate(brep, coarse = false) {
   const out = { pos: [], nor: [], idx: [] }; const brep_faces = [];
   for (const f of brep.faces) {
     const first = out.idx.length / 3; let ok = false;
-    try { const M = surfModel(f); if (M) ok = faceMesh(f, M, out); } catch (e) { ok = false; }
+    try { const M = surfModel(f); if (M) ok = faceMesh(f, M, out, coarse); } catch (e) { ok = false; }
     if (!ok) { try { fallbackFace(f, out); } catch (e) { /* leave the face empty */ } }
     brep_faces.push({ first, last: out.idx.length / 3 - 1 });
   }

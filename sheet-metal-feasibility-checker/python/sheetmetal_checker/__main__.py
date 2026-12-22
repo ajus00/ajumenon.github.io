@@ -5,6 +5,7 @@ Examples::
     python -m sheetmetal_checker samples/tray.step
     python -m sheetmetal_checker samples/tray.step --material dc04 --volume 50000 --fix-all
     python -m sheetmetal_checker samples/u-channel.step --json result.json --plots figures/
+    python -m sheetmetal_checker samples/tray.step --tooling tray-tooling
     python -m sheetmetal_checker --materials
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ import sys
 from . import __version__
 from .api import load_part
 from .materials import MATERIALS
+from .tooling import ToolingError
 
 
 def main(argv=None):
@@ -33,6 +35,10 @@ def main(argv=None):
     ap.add_argument("--fix-all", action="store_true", help="apply every suggested fix and show each pass")
     ap.add_argument("--json", metavar="FILE", help="write the summary as JSON")
     ap.add_argument("--plots", metavar="DIR", help="save the figures as PNG files in DIR")
+    ap.add_argument("--tooling", metavar="DIR", help="design the strip and the die set (needs Node.js), explain them, and "
+                                                     "save the STEP files, parts list, drawing and report in DIR")
+    ap.add_argument("--layout", choices=["one", "two", "pair", "link", "single", "double", "cup1"],
+                    help="with --tooling: this way of carrying the part instead of the cheapest")
     ap.add_argument("--materials", action="store_true", help="list the materials and exit")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     a = ap.parse_args(argv)
@@ -82,6 +88,15 @@ def main(argv=None):
             except Exception as e:  # one figure failing should not stop the others
                 print(f"figure {name} skipped: {e}", file=sys.stderr)
         print(f"Figures saved in {a.plots}")
+    if a.tooling and final.ok:
+        try:
+            plan = final.plan_tooling(a.layout)
+        except ToolingError as e:
+            print(e, file=sys.stderr)
+            return 1
+        print("\n" + plan.report())
+        for path in plan.save(a.tooling):
+            print(f"wrote {path}")
     return 0 if final.ok else 2
 
 

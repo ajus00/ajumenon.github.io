@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheet Metal Feasibility Checker</title>
-<meta name="description" content="Open-source design-for-manufacturing checker for sheet metal parts: STEP file in; verdict, one-click design fixes, the cheapest process at your volume, strip layout, press size and forming physics out. In the browser, in Python and in Jupyter.">
+<meta name="description" content="Open-source design-for-manufacturing checker and die designer for sheet metal parts: STEP file in; verdict, one-click fixes, the cheapest process, an optimised strip layout and a complete die set in 3D out, with the method and reasons, as STEP files. In the browser, on Windows, in Python and in Jupyter.">
 <meta property="og:title" content="Sheet Metal Feasibility Checker">
-<meta property="og:description" content="Check a sheet metal part before the tooling meeting: verdict, one-click fixes, process and cost by volume, strip layout and forming physics from a STEP file.">
+<meta property="og:description" content="Check a sheet metal part before the tooling meeting: verdict, one-click fixes, cost by volume, an optimised strip layout and a complete die set in 3D, each with the reasons behind it.">
 <meta property="og:image" content="assets/card.jpg">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -135,7 +135,7 @@ pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);
 <body>
 <header class="nav">
   <a class="brand" href="#top"><img src="assets/favicon.svg" width="26" height="26" alt=""><span class="full">Sheet Metal Feasibility Checker</span><span class="short">Feasibility Checker</span></a>
-  <nav class="links" aria-label="Sections"><a href="#features">Features</a><a href="#physics">Physics</a><a href="#run">Run it</a><a href="#method">Method</a></nav>
+  <nav class="links" aria-label="Sections"><a href="#features">Features</a><a href="#die">Die set</a><a href="#physics">Physics</a><a href="#run">Run it</a><a href="#method">Method</a></nav>
   <a class="btn" href="app/">Open the app</a>
 </header>
 <main>
@@ -143,17 +143,17 @@ pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);
 <section class="band hero bg-studio" id="top"><div class="wrap">
   <p class="eyebrow">Sheet metal design for manufacturing</p>
   <h1>Check the part before the tooling meeting</h1>
-  <p class="lead">Drop in a STEP file and get the verdict, one-click fixes, the cheapest process and the strip, each with the rule behind it.</p>
+  <p class="lead">Drop in a STEP file and get the verdict, one-click fixes, the strip layout and the complete die, each with the rule behind it.</p>
   <div class="actions"><a class="btn" href="app/">Open the app</a><a class="more" href="#features">See what it checks</a></div>
-  <figure class="pic"><img class="shot" src="assets/app-tray.jpg" width="1600" height="1062" alt="The checker with a tray read from a STEP file: 3D view, settings and a score of 55 out of 100, not manufacturable as designed"></figure>
+  <figure class="pic"><img class="shot" src="assets/app-tray.jpg" width="1600" height="1037" alt="The checker with a tray read from a STEP file: 3D view, settings and a score of 55 out of 100, not manufacturable as designed"></figure>
 </div></section>
 
 <section class="band"><div class="wrap">
   <div class="stats">
     <div class="stat"><b class="num">37</b><span>Design checks, each with its source and most with a one-click fix</span></div>
     <div class="stat"><b class="num">10</b><span>Process routes, from laser cutting to transfer dies, costed by volume</span></div>
-    <div class="stat"><b class="num">14</b><span>Sheet grades: steels, stainless, aluminium, copper alloys, titanium</span></div>
-    <div class="stat"><b class="num">4</b><span>Ways to run it: browser, Python, command line and notebooks</span></div>
+    <div class="stat"><b class="num">631</b><span>Strip layouts priced for one bent part, to find the cheapest</span></div>
+    <div class="stat"><b class="num">5</b><span>Ways to run it: browser, Windows, Python, command line and notebooks</span></div>
   </div>
 </div></section>
 
@@ -161,9 +161,20 @@ pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);
   <div class="head"><h2>From STEP file to change list</h2><p class="lead">Each panel answers a question tooling would ask in the review.</p></div>
   <div class="grid g2">
     <article class="tile"><h3>Findings with one-click fixes</h3><p class="muted">Holes near bends, short flanges, missing reliefs, tight radii. Each finding names its rule and fixes in one click.</p><div class="shotw"><img src="assets/app-checks.jpg" width="1600" height="1739" loading="lazy" alt="Design checks: a critical cut-out across a bend and two missing bend reliefs, each with fix buttons, next to the flat pattern"></div></article>
-    <article class="tile"><h3>Bends and the flat blank</h3><p class="muted">Bend allowance from DIN 6935, springback, the V-die, minimum flange and press brake force for every bend.</p><div class="shotw"><img src="assets/app-bends.jpg" width="1600" height="1212" loading="lazy" alt="Flat blank size, cut length and mass, and a table of the four bends with springback and V-die"></div></article>
-    <article class="tile"><h3>The cheapest process at your volume</h3><p class="muted">Ten routes costed from 50 to a million parts a year, with the volumes where the best one changes.</p><div class="shotw"><img src="assets/app-cost.jpg" width="1600" height="1589" loading="lazy" alt="Cost per part split into material, machine time, set-up and tooling, and cost against annual volume for every route"></div></article>
-    <article class="tile"><h3>Strip, stations and press</h3><p class="muted">Blank nesting over 90 angles, the progressive die's stations, force per station and the press size.</p><div class="shotw"><img src="assets/app-strip.jpg" width="1600" height="1789" loading="lazy" alt="Progressive die strip with six stations, 83 percent material use and the force of each station"></div></article>
+    <article class="tile"><h3>Bends and the flat blank</h3><p class="muted">Bend allowance from DIN 6935, springback, the V-die, minimum flange and press brake force for every bend.</p><div class="shotw"><img src="assets/app-bends.jpg" width="1600" height="1213" loading="lazy" alt="Flat blank size, cut length and mass, and a table of the four bends with springback and V-die"></div></article>
+    <article class="tile"><h3>The cheapest process at your volume</h3><p class="muted">Ten routes costed from 50 to a million parts a year, with the volumes where the best one changes.</p><div class="shotw"><img src="assets/app-cost.jpg" width="1600" height="1514" loading="lazy" alt="Progressive die at 20,000 a year: 0.97 dollars a part and 48,600 dollars of tooling, with the cost of every route by volume"></div></article>
+    <article class="tile"><h3>The strip layout, with its reasons</h3><p class="muted">Hundreds of layouts are priced. The cheapest is drawn station by station, next to the reason for every choice.</p><div class="shotw"><img src="assets/app-strip.jpg" width="1600" height="2381" loading="lazy" alt="Strip with five stations and 77 percent material use, the best of 631 layouts tried, with the tools of every station marked"></div></article>
+  </div>
+</div></section>
+
+<section class="band" id="die"><div class="wrap">
+  <div class="head"><h2>The complete die, ready for CAD</h2><p class="lead">Every punch, plate, spring and screw is sized, modelled and placed. Save the die and the strip as STEP files.</p>
+  <div class="actions"><a class="btn" href="app/">Design a die</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/strip-and-die.md">How it is designed</a></div></div>
+  <figure><img class="shot" src="assets/app-die.jpg" width="1600" height="1063" loading="lazy" alt="The tray's progressive die taken apart in the 3D view: upper shoe, punch plate, stripper, strip, die plate and lower shoe, with the list of its five stations"></figure>
+  <div class="stats" style="margin-top:clamp(40px,5vw,64px)">
+    <div class="stat"><b class="num">195</b><span>Pieces in this die, each with its size, steel, hardness and mass</span></div>
+    <div class="stat"><b class="num">62</b><span>Strip and die rules, each with its formula, reason and source</span></div>
+    <div class="stat"><b class="num">13</b><span>Checks on the finished die, from punch buckling to press load</span></div>
   </div>
 </div></section>
 
@@ -185,25 +196,31 @@ pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);
 </div></section>
 
 <section class="band" id="run"><div class="wrap">
-  <div class="head"><h2>Run it where you work</h2><p class="lead">The browser app and the Python package share one engine and give the same numbers.</p></div>
-  <div class="grid g3">
+  <div class="head"><h2>Run it where you work</h2><p class="lead">The same engine everywhere, so the numbers are the same everywhere.</p></div>
+  <div class="grid g2">
     <article class="card run">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/></svg></div>
       <h3>In the browser</h3>
-      <p>Nothing to install. Open a STEP file or a sample part; settings stay on your computer.</p>
+      <p>Nothing to install. Open a STEP file or a sample part. Your files stay on your computer.</p>
       <div class="actions"><a class="btn" href="app/">Open the app</a></div>
+    </article>
+    <article class="card run">
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/></svg></div>
+      <h3>On Windows</h3>
+      <p>One file, no installation, works offline. It is not signed: if Windows stops it, choose More info, then Run anyway.</p>
+      <div class="actions"><a class="btn" href="https://github.com/ajus00/sheet-metal-feasibility-checker/releases/latest">Download for Windows</a></div>
     </article>
     <article class="card run">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg></div>
       <h3>Python and the command line</h3>
       <pre>pip install -e "python[plots]"
-sheetmetal-check part.step --fix-all</pre>
+sheetmetal-check part.step --tooling out</pre>
       <div class="actions"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/how-to-use.md#2-the-python-package">Python guide</a></div>
     </article>
     <article class="card run">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 11h6M9 15h6"/></svg></div>
       <h3>Jupyter notebooks</h3>
-      <p>Seven notebooks walk through the geometry, bending, material flow, deep drawing, strip and cost.</p>
+      <p>Seven notebooks walk through geometry, bending, material flow, deep drawing, strip, die and cost.</p>
       <div class="actions"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/tree/main/python/notebooks">Open the notebooks</a></div>
     </article>
   </div>
@@ -214,8 +231,8 @@ sheetmetal-check part.step --fix-all</pre>
   <ol class="steps">
     <li><b>Check</b><p>Design opens the STEP file and reads the verdict and findings.</p></li>
     <li><b>Fix</b><p>One-click fixes, or pierce after forming where a hole must stay.</p></li>
-    <li><b>Send</b><p>The report and change list go to tooling in one email.</p></li>
-    <li><b>Agree</b><p>Tooling checks the route, strip and press against its own presses.</p></li>
+    <li><b>Send</b><p>The report, the change list and the STEP files go to tooling in one email.</p></li>
+    <li><b>Agree</b><p>Tooling opens the strip and the die in CAD and checks them against its own presses.</p></li>
   </ol>
 </div></section>
 
@@ -224,13 +241,14 @@ sheetmetal-check part.step --fix-all</pre>
     <div>
       <h2>Rules and models you can check</h2>
       <p class="lead" style="margin-top:16px">Public design guidelines and textbook forming models, written out in full with their sources.</p>
-      <div class="links2"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/method.md">Method</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/design-rules.md">Design rules</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/references.md">Research and sources</a></div>
+      <div class="links2"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/method.md">Method</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/strip-and-die.md">Strip and die</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/design-rules.md">Design rules</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/references.md">Research and sources</a></div>
     </div>
     <div>
       <details open><summary>Geometry and unfolding</summary><div><p>Faces that face each other at one distance give the thickness and the two skins; side-A cylinders are bends. The flat pattern uses <code>BA = θ (R + K t)</code> with K from DIN 6935. The mesher matches OpenCascade within 0.18&nbsp;% per face.</p></div></details>
       <details><summary>Design rules</summary><div><p>Holes at least t, 2&nbsp;t from edges, other holes and bends; flanges at least the larger of 4&nbsp;t and 70&nbsp;% of the V-die; reliefs at least t wide; the minimum radius from Datsko–Yang and bend tables, raised along the grain.</p></div></details>
       <details><summary>Process and cost</summary><div><p><code>unit(V) = material + cycle + set-up / batch + tooling / (V · years)</code> for every feasible route, with tooling scaled by part size, stations, thickness and material. Planning figures for ranking, not quotes.</p></div></details>
-      <details><summary>Strip layout</summary><div><p>No-fit pitch at 90 rotations, bridges of 1.2&nbsp;t (blanking) or 1.5&nbsp;t (progressive), two-row layouts turned 180°, and tight bends kept across the rolling direction.</p></div></details>
+      <details><summary>Strip layout</summary><div><p>Six ways of carrying the part, each at every 2° of part angle. The pitch is the smallest that leaves the gap the punch needs, <code>w = ∛(24 τ t L² S / π² E)</code>. The lowest price wins, and layouts that are harder to run get a share added first.</p></div></details>
+      <details><summary>Die set</summary><div><p>Cutting force <code>F = 1.1 τ L t</code> per station, plus stripping, forming and holding. Punches are checked for buckling and pressure, the die plate for its thickness and thinnest wall, the springs for their force. The solids are exact and were tested in OpenCascade.</p></div></details>
       <details><summary>Forming physics</summary><div><p>Swift flow curve with strain-rate sensitivity, Hill 1948 yield locus, Keeler–Brazier forming limits, Gardiner–Kalpakjian springback, the limiting draw ratio from r̄ and Siebel's blank-holder pressure.</p></div></details>
     </div>
   </div>
@@ -238,7 +256,7 @@ sheetmetal-check part.step --fix-all</pre>
 
 <section class="band"><div class="wrap cite">
   <div class="head"><h2>Open source and citable</h2><p class="lead">MIT licence. The tool grew out of research on knowledge reuse in sheet metal tooling design at Jönköping University.</p></div>
-  <pre>Menon, A. S. (2026). Sheet Metal Feasibility Checker (version 1.0.0).
+  <pre>Menon, A. S. (2026). Sheet Metal Feasibility Checker (version 1.1.0).
 https://github.com/ajus00/sheet-metal-feasibility-checker</pre>
   <div class="actions" style="justify-content:center;margin-top:24px"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker">Source code on GitHub</a><a class="more" href="https://doi.org/10.3390/met16091043">The research paper</a></div>
 </div></section>
@@ -249,6 +267,6 @@ https://github.com/ajus00/sheet-metal-feasibility-checker</pre>
 </div></section>
 
 </main>
-<footer class="foot"><span>Sheet Metal Feasibility Checker 1.0.0 · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/sheet-metal-feasibility-checker">Source code on GitHub</a></footer>
+<footer class="foot"><span>Sheet Metal Feasibility Checker 1.1.0 · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/sheet-metal-feasibility-checker">Source code on GitHub</a></footer>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Writes the web app's results for every sample to python/tests/reference/*.json.
 // The Python parity tests (python/tests/test_parity.py) compare the Python port with these.
-//   cd tests/js && npm install && node export_reference.mjs
+//   node tests/js/export_reference.mjs
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -31,7 +31,7 @@ function summary(r, volume) {
     opts: r.opts.list.map(o => ({ id: o.id, name: o.name, ok: o.ok, why: o.why, tool: o.tool, mat: o.mat, cycle: o.cycle, setup: o.setup, util: o.util, note: o.note, unit: o.unit(volume) })),
     rec: { best: r.rec.best ? r.rec.best.o.id : null, unit: r.rec.best ? r.rec.best.unit : null, ranked: r.rec.ranked.map(x => x.o.id), cross: r.rec.cross },
     netMass: r.opts.netMass,
-    draw: r.ctx.draw ? (({ D0, Dblank, d, h, H, punchR, dieR, flangeD, trimAllow, thin, beta, ldr, F, BHF, pBH, stages }) => ({ D0, Dblank, d, h, H, punchR, dieR, flangeD, trimAllow, thin, beta, ldr, F, BHF, pBH, stages: stages.map(s => ({ from: s.from, to: s.to, beta: s.beta })) }))(r.ctx.draw) : null,
+    draw: r.ctx.draw ? (({ D0, Dblank, d, h, H, punchR, dieR, flangeD, trimAllow, thin, beta, ldr, F, BHF, pBH, stages, holes }) => ({ D0, Dblank, d, h, H, punchR, dieR, flangeD, trimAllow, thin, beta, ldr, F, BHF, pBH, stages: stages.map(s => ({ from: s.from, to: s.to, beta: s.beta })), holes: holes.map(q => ({ loc: q.loc, d: q.d, rho: q.rho, phi: q.phi, z: q.z })) }))(r.ctx.draw) : null,
   });
   return out;
 }

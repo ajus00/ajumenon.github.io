@@ -1,10 +1,11 @@
 # Design rules
 
-Every rule the checker applies, with its limit, its severity, the one-click fix it offers and
-its source. `t` is the sheet thickness and `R` the inside bend radius; all distances are taken
+Every design rule the checker applies, with its limit, its severity, the one-click fix it offers
+and its source. `t` is the sheet thickness and `R` the inside bend radius; all distances are taken
 in the flat pattern. The rules live in `rules.py` / `rules.js` (bent and flat parts) and
 `drawn.py` / `drawn.js` (drawn cups); the measurements behind them are described in
-[method.md, section 7](method.md#7-measurements-and-design-rules).
+[method.md, section 7](method.md#7-measurements-and-design-rules). The rules for the strip and the
+die are in [strip-and-die.md](strip-and-die.md#12-every-rule-and-its-source).
 
 **Severities and score.** *Critical* means the part cannot be made as designed, *major* that it
 needs a change or special tooling, *minor* that it costs more or is less robust than it could
@@ -90,4 +91,5 @@ them.
 The limits are plain numbers in `run_checks` (`rules.py`, `rules.js`) and `draw_checks`
 (`drawn.py`, `drawn.js`). Change both files to keep the web app and the Python package in step,
 then run `tests/js/export_reference.mjs` and `pytest` in `python/` so that the parity tests
-check the new rule (see the README).
+check the new rule (see the README). The rules for the strip and the die exist once, in
+`app/js/tooling.js` and `app/js/dieset.js`; run `tests/js/tooling.mjs` after changing one.

@@ -2,7 +2,7 @@
 import { V } from './step.js';
 
 // resolve a CSS colour token (light-dark(), var()) to rgb via a probe element
-const cssVar = (el, name) => { const p = document.createElement('span'); p.style.cssText = `position:absolute;visibility:hidden;color:var(${name})`; el.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+export const cssVar = (el, name) => { const p = document.createElement('span'); p.style.cssText = `position:absolute;visibility:hidden;color:var(${name})`; el.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
 
 export class Viewer {
   constructor(host) {

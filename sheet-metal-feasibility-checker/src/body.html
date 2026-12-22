@@ -1,6 +1,6 @@
 <header class="nav">
   <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h10l4-4V5"/><path d="M3 17v2h11l5-5V5h-2"/><path d="M8 11h.01"/></svg>Sheet metal check</a>
-  <nav class="links" aria-label="Sections"><a href="#checks">Checks</a><a href="#bends">Bends</a><a href="#cost">Process</a><a href="#strip">Strip</a><a href="#physics">Physics</a><a href="#handoff">Hand-off</a></nav>
+  <nav class="links" aria-label="Sections"><a href="#checks">Checks</a><a href="#bends">Bends</a><a href="#cost">Process</a><a href="#strip">Strip</a><a href="#die">Die</a><a href="#physics">Physics</a><a href="#handoff">Hand-off</a></nav>
   <span class="claude-ui"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></span>
   <button class="btn" type="button" id="navOpen">Open STEP</button>
 </header>
@@ -10,7 +10,7 @@
     <div class="head">
       <p class="eyebrow">Sheet metal feasibility</p>
       <h1>Can tooling make this part?</h1>
-      <p class="lead">Open a STEP file. Get the verdict, one-click design fixes, the cheapest process and a strip layout before the first meeting.</p>
+      <p class="lead">Open a STEP file. Get the verdict, one-click design fixes, the cheapest process, an optimised strip and its die in 3D.</p>
     </div>
     <div class="tool" id="tool">
       <div class="controls">
@@ -96,13 +96,50 @@
 
 <section class="band bg-soft" id="strip">
   <div class="wrap wide">
-    <div class="head left"><h2 id="stripTitle">Strip layout</h2><p class="lead" id="stripLead">Nesting angle, pitch and bridges chosen for the best material use, with bends kept off the rolling direction where it matters.</p></div>
-    <div class="segrow"><div class="seg" role="group" aria-label="Layout"><button type="button" data-mode="prog" aria-pressed="true">Progressive die</button><button type="button" data-mode="blank" aria-pressed="false">Blanking die</button></div><span class="small" id="stripMeta"></span></div>
-    <div class="card stripbox"><div class="scroll"><div id="stripSvg" class="chart"></div></div></div>
-    <div class="stats" id="stripStats" style="margin-top:clamp(32px,4vw,48px)"></div>
-    <div class="grid g2" style="margin-top:clamp(40px,5vw,64px);align-items:start" id="stationBlock">
-      <div class="ccard"><h3>Station plan</h3><ol class="steps" id="stationSteps" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))"></ol></div>
-      <div class="ccard"><h3 id="forceTitle">Force per station</h3><div class="bars kn" id="forceBars"></div><p class="small" id="forceNote"></p></div>
+    <div class="head left"><h2 id="stripTitle">Strip layout</h2><p class="lead" id="stripLead">Working out the cheapest way to carry the part through the die.</p></div>
+    <div class="card" id="stripNone" hidden></div>
+    <div id="stripBody" hidden>
+      <figure class="card stripbox"><div class="legend" id="stripLegend"></div><div class="scroll"><div id="stripSvg" class="chart"></div></div><figcaption id="stationInfo" aria-live="polite"></figcaption></figure>
+      <div class="stats" id="stripStats"></div>
+      <div class="actions"><button class="btn" type="button" data-dl="strip">Download strip (STEP)</button><button class="btn soft" type="button" data-dl="stripsvg">Drawing (SVG)</button><span class="msg" data-msg></span></div>
+      <div class="grid g2 blk">
+        <div class="ccard"><h3>Why this layout</h3><div id="stripWhy"></div></div>
+        <div class="ccard"><h3>What it was compared with</h3><p class="muted">Price per part. Pick another one to see its strip and its die.</p><div class="picks" id="layoutBars"></div><div class="small" id="layoutNo"></div></div>
+      </div>
+      <div class="ccard blk"><h3>What each station does, and why there</h3><ol class="stations" id="stationList"></ol><p class="small" id="stationSum"></p></div>
+      <ul class="note care" id="stripCare" hidden></ul>
+      <div class="blk">
+        <details><summary>How the best layout is found</summary><div><ol class="steps" id="stripSteps"></ol>
+          <div id="angleBox"><h4>Price against part angle</h4><p class="small" id="angleNote"></p><div class="chart" id="angleChart"></div></div>
+          <h4>What the price is made of</h4><div class="scroll" id="stripCost"></div><p class="small" id="stripCostNote"></p></div></details>
+        <details><summary>Every dimension and its rule</summary><div id="stripRules"></div></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="die" hidden>
+  <div class="wrap wide">
+    <div class="head left"><h2 id="dieTitle">The die set</h2><p class="lead" id="dieLead">Designed from the strip above: every plate, punch and spring with the rule that sized it.</p></div>
+    <div class="dietool" id="dieTool">
+      <div class="dieview" id="dieView"><div class="vtools"><button class="btn soft" type="button" id="dieFit">Fit view</button></div><p class="vnote" id="dieNoView" hidden>The 3D view needs WebGL and its graphics library. The checks, the parts list and the STEP files below still work.</p><div class="vstatus" id="dieStatus"><span class="spin"></span><span>Designing the die</span></div></div>
+      <aside class="diepanel" id="diePanel" aria-live="polite"></aside>
+      <div class="diectl" id="dieCtl">
+        <div class="seg" id="dieModes" role="group" aria-label="View"><button type="button" data-mode="apart" aria-pressed="true">Taken apart</button><button type="button" data-mode="open" aria-pressed="false">Open</button><button type="button" data-mode="along" aria-pressed="false">Cut along</button><button type="button" data-mode="across" aria-pressed="false">Cut across</button></div>
+        <div class="slide"><span id="dieSlideName">Distance</span><input type="range" id="dieSlide" min="0" max="100" step="1" value="60" aria-label="Amount for the chosen view"><output class="num" id="dieSlideVal"></output></div>
+        <button class="btn soft" type="button" id="dieRun">Run two strokes</button>
+        <div class="chips" id="dieHide" role="group" aria-label="Show or hide parts of the die"></div>
+      </div>
+    </div>
+    <div id="dieBody" hidden>
+      <div class="stats" id="dieStats"></div>
+      <div class="actions"><button class="btn" type="button" data-dl="die">Download die set (STEP)</button><button class="btn soft" type="button" data-dl="bom">Parts list (CSV)</button><span class="msg" data-msg></span></div>
+      <div class="ccard blk"><h3>Does it hold up?</h3><ul class="chks duo" id="dieChecks"></ul></div>
+      <div class="ccard blk"><h3>Why it is built this way</h3><div class="duo" id="dieWhy"></div></div>
+      <div class="blk">
+        <details><summary>All parts</summary><div class="scroll" id="dieParts"></div></details>
+        <details><summary>What the model leaves out</summary><div><p>The die is a starting point for a toolmaker, not a released drawing. It has no stock guides, sensors, slug chutes, side cams, lubrication or safety guards. Threads are drawn as plain holes. Fits, tolerances and surface finishes are not in the STEP file. Purchased parts follow the standard named in the parts list; check them against your supplier.</p></div></details>
+      </div>
     </div>
   </div>
 </section>
@@ -123,10 +160,10 @@
 
 <section class="band" id="handoff">
   <div class="wrap wide">
-    <div class="head left"><h2>Hand the result to tooling</h2><p class="lead">One report instead of three meetings: findings, requested changes, process, strip and the numbers behind them.</p></div>
+    <div class="head left"><h2>Hand the result to tooling</h2><p class="lead">One report instead of three meetings: findings, requested changes, process, strip, die and the numbers behind them.</p></div>
     <div class="grid g2" style="align-items:start">
-      <div class="card ccard"><h3>Files</h3><p class="muted">The report opens in any browser. The flat pattern is in millimetres with cut and bend layers.</p>
-        <div class="dl" id="dlButtons"><button class="btn" type="button" data-dl="report">Download report</button><button class="btn soft" type="button" data-dl="csv">Change list (CSV)</button><button class="btn soft" type="button" data-dl="svg">Flat pattern (SVG)</button><button class="btn soft" type="button" data-dl="json">Analysis (JSON)</button></div>
+      <div class="card ccard"><h3>Files</h3><p class="muted">The report opens in any browser. The STEP files hold exact solids in millimetres, ready for your CAD system.</p>
+        <div class="dl" id="dlButtons"><button class="btn" type="button" data-dl="report">Download report</button><button class="btn soft" type="button" data-dl="strip">Strip (STEP)</button><button class="btn soft" type="button" data-dl="die">Die set (STEP)</button><button class="btn soft" type="button" data-dl="bom">Die parts (CSV)</button><button class="btn soft" type="button" data-dl="svg">Flat pattern (SVG)</button><button class="btn soft" type="button" data-dl="csv">Change list (CSV)</button><button class="btn soft" type="button" data-dl="json">Analysis (JSON)</button></div>
         <div class="dl"><button class="btn line" type="button" id="copyDxf">Copy flat pattern as DXF</button><button class="btn line" type="button" id="copySum">Copy summary</button></div>
         <p class="msg" id="dlMsg"></p></div>
       <div class="card ccard" id="askCard"><h3>Ask Claude about this part</h3><p class="muted" id="askText">Claude answers with this analysis in hand. Nothing is sent until you ask.</p>

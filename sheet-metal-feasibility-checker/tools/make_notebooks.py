@@ -64,7 +64,8 @@ department asks in a design review:
 * **What should change?** Every finding carries a one-click fix that edits the design model.
 * **How should it be made, and at what cost?** Ten routes, from laser cutting to progressive
   and transfer dies, costed against the annual volume.
-* **What does the die look like?** Strip layout, die stations, forces and press size.
+* **What does the die look like?** Strip layout, die stations, forces and press size, and on request
+  a complete die set with STEP files (notebook 6).
 * **Is the material up to it?** Flow curve, anisotropy, forming limits, springback, draw ratio.
 
 This notebook runs the whole chain on the sample parts in `samples/`. The later notebooks open
@@ -584,9 +585,16 @@ NOTEBOOKS["06_strip_layout_and_progressive_die"] = [
     md("""
 # 6. Strip layout and the progressive die
 
-Material is often more than half the cost of a stamped part, so how the blanks sit on the coil
-matters. This notebook shows how the checker nests the flat blank on a strip, how it plans the
-stations of a progressive die and how it sizes the press.
+Material is often more than half the cost of a stamped part, so how the parts sit on the coil
+matters. The checker answers that twice:
+
+1. **A quick estimate** with every evaluation. It nests the flat blank, counts the stations and adds
+   up the forces, so that all process routes can be ranked at once.
+2. **The designed strip and die** on request. It prices hundreds of layouts, lays the best one out
+   station by station and builds a die set of 3D solids around it. Every choice comes with its
+   reason, and the strip and the die can be saved as STEP files.
+
+The second part runs the web app's engine, so it needs [Node.js](https://nodejs.org) 18.3 or newer.
 """),
     code(SETUP),
     code('''part = smc.load_part(SAMPLES / "tray.step")
@@ -594,7 +602,7 @@ res = part.fix_all(material="dc01", volume=20000)[-1]
 st = res.raw.strips
 print(f"blank area {st.blank.area:.0f} mm2, t = {res.thickness} mm")'''),
     md(r"""
-## Nesting on a strip
+## Quick estimate: nesting on a strip
 
 For each rotation of the blank (every 2°), the checker finds the smallest pitch `p` at which a
 copy shifted along the strip keeps the bridge `b` to the first one. It slices both copies into thin
@@ -633,9 +641,9 @@ print(f"one row: pitch {s1.p:.1f}, width {s1.W:.1f}, use {s1.util * 100:.1f} %")
 print(f"two rows: pitch {s2.p:.1f}, width {s2.W:.1f}, use {s2.util * 100:.1f} %")
 P.plot_strip(cup, "blank");'''),
     md("""
-## Station plan
+## Quick estimate: the stations
 
-The progressive die is planned with the usual rules of thumb:
+The quick plan of the progressive die uses the usual rules of thumb:
 
 1. Pierce the holes and the pilot holes first (split over two stations when punches would sit
    closer than `3t + 2` mm).
@@ -664,6 +672,143 @@ For the laser-and-brake route each bend gets its own V-die and tonnage.
 """),
     code('''for b in res.raw.frc.brake:
     print(f"bend {b.bend + 1}: V{b.V} die, {b.tonnes:.2f} t, {b.perMeter:.1f} t per metre")'''),
+    md("""
+## The designed strip
+
+`plan_tooling` designs the strip and the die for the design, material and volume of a result. It
+prices every way of carrying the part at every 2° of part angle, drops the layouts that break a
+rule, lays the best angle of every way out station by station and takes the cheapest. The method is
+written out in [docs/strip-and-die.md](../../docs/strip-and-die.md).
+"""),
+    code('''import textwrap
+from IPython.display import SVG
+
+def indent(text):
+    return textwrap.fill(text, 100, initial_indent="    ", subsequent_indent="    ")
+
+def figure(value, unit):
+    if not isinstance(value, str):
+        value = f"{value:,.0f}" if value >= 100 else f"{value:.3g}"
+    return f"{value} {unit or ''}".strip()
+
+plan = res.plan_tooling()
+s = plan.strip
+print(f"{s['layout']}: pitch {s['pitch_mm']} mm, strip {s['strip_width_mm']} mm wide, {len(s['stations'])} stations, "
+      f"{s['material_utilisation'] * 100:.0f} % of the strip used\\n")
+for m in s["method"]:
+    print(m["step"])
+    print(indent(m["text"]))'''),
+    code('''SVG(data=plan.files["tray-strip.svg"])'''),
+    md("""
+### Why this layout
+
+Every decision is kept with its reason, so tooling can question it instead of guessing.
+"""),
+    code('''for q in s["reasons"]:
+    print(q["question"], q["answer"])
+    print(indent(q["because"]))'''),
+    md("""
+### What it was compared with
+
+The price per part of the best layout of every way of carrying the part, split into what it pays
+for. A layout that is harder to run gets a share added before the ranking (`ranked_at`).
+"""),
+    code('''kinds = [("metal", "Metal"), ("press_time", "Press time"), ("set_up", "Set-up"), ("die", "Die"), ("after_the_die", "After the die")]
+fig, ax = plt.subplots(figsize=(7.5, 0.55 * len(plan.layouts) + 1.4))
+for y, q in enumerate(reversed(plan.layouts)):
+    x = 0
+    for k, (key, label) in enumerate(kinds):
+        if q[key]:
+            ax.barh(y, q[key], left=x, height=0.55, color=P.SERIES[k], edgecolor="white", linewidth=1.5)
+        x += q[key]
+    ax.text(x, y, f"  {q['cost_per_part']:.2f}, ranked at {q['ranked_at']:.2f}", va="center", fontsize=8.5, color=P.INK)
+ax.set_yticks(range(len(plan.layouts)), [q["layout"] for q in reversed(plan.layouts)])
+ax.legend([plt.Rectangle((0, 0), 1, 1, color=P.SERIES[k]) for k in range(len(kinds))], [label for _, label in kinds],
+          ncols=5, loc="lower left", bbox_to_anchor=(0, 1.08), frameon=False, fontsize=8.5, handlelength=1)
+ax.set_xlim(0, 1.35 * max(q["cost_per_part"] for q in plan.layouts))
+ax.set_xlabel("Cost per part, USD"); P.style(ax);
+for q in plan.layouts:
+    for c in q["cautions"]:
+        print(f"{q['layout']}: {c}")
+for q in s["rejected"]:
+    print(f"{q['layout']} cannot be built: {q['reason']}")'''),
+    md("""
+### The stations
+
+Each station has its force and the reason why it sits where it does.
+"""),
+    code('''for q in s["stations"]:
+    print(f"{q['n']}. {q['name']}, {q['force_kN']:.0f} kN")
+    print(indent(q["why"]))
+f = s["forces_kN"]
+print(f"cutting {f['cutting']:.0f} + forming {f['forming']:.0f} + stripping {f['stripping']:.0f} = {f['total']:.0f} kN "
+      f"-> {s['press_tonnes']} t press, loaded to 80 % at most")'''),
+    md("""
+### The answer depends on the volume
+
+A die that makes two parts per stroke costs more, but every part then takes half the press time. So
+the best way of carrying the part changes with the number of parts a year.
+"""),
+    code('''for V in (2000, 20000, 500000):
+    q = part.plan_tooling(volume=V, mods=res.settings.mods).strip
+    print(f"{V:7,d} a year: {q['layout']}, {q['material_utilisation'] * 100:.0f} % material use, "
+          f"{len(q['stations'])} stations, ${q['layouts'][0]['cost_per_part']:.2f} a part")'''),
+    md("""
+## The die set
+
+The die is designed from the strip outwards: punches and openings from the cut outlines, bending
+tools, plates, springs, guide posts, lifters, pilots, screws and dowels. The app shows it in 3D:
+
+![The tray's die, taken apart in the app](../../assets/app-die.jpg)
+"""),
+    code('''die = plan.die
+press = die["press"]
+print(f"{die['pieces']} pieces, {die['mass_kg']:.0f} kg, cutting clearance {die['cutting_clearance_mm']} mm a side")
+print(f"{press['size_t']} t press, load {press['load_t']:.0f} t, shut height {press['shut_height_mm']:.0f} mm, stroke {press['stroke_mm']:.0f} mm\\n")
+print(f"{'Part':42s} {'pcs':>3s}  {'material':12s} {'hardness':11s} size")
+for q in plan.parts:
+    print(f"{q['name'][:42]:42s} {q['pieces']:3d}  {q['material']:12s} {q['hardness'] or '':11s} {q['size']}")'''),
+    md("""
+### The rule behind a part
+
+Every part carries the rules that sized it: formula, numbers, reason and source.
+"""),
+    code('''for r in plan.parts[0]["rules"]:
+    print(f"{r['name']}: {figure(r['value'], r['unit'])}")
+    for line in (r["formula"], r["numbers"], r["why"], "Source: " + "; ".join(r["source"])):
+        print(indent(line))'''),
+    md("""
+### The checks on the finished die
+
+The finished die is measured again, independently of the rules that shaped it.
+"""),
+    code('''for c in plan.checks:
+    print(f"{c['result']:7s} {c['name']:36s} {figure(c['value'], c['unit']):18s} {c['limit']}")'''),
+    md("""
+## STEP files
+
+`save` writes the strip and the die as STEP files, with the parts list, the strip drawing, the
+analysis as JSON and a report with every reason. The solids are exact, so holes stay cylinders in
+CAD. `python tools/check_step.py FOLDER` opens them in OpenCascade and looks for invalid solids and
+parts that overlap (it needs `pip install cadquery`).
+"""),
+    code('''import tempfile
+
+out = Path(tempfile.mkdtemp())
+for f in plan.save(out):
+    print(f"{f.name:22s} {f.stat().st_size / 1024:6.0f} KB")'''),
+    md("""
+## A drawn cup
+
+The same call plans a drawn cup: slots let the blank shrink, every draw has its own ring, punch,
+ejector and blank holder.
+"""),
+    code('''cp = cup.plan_tooling()
+print(cp)
+for q in cp.strip["stations"]:
+    print(f"{q['n']}. {q['name']}, {q['force_kN']:.0f} kN")
+    print(indent(q["why"]))
+SVG(data=cp.files["drawn-cup-strip.svg"])'''),
 ]
 
 # --------------------------------------------------------------------------- 07

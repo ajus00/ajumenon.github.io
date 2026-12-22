@@ -23,6 +23,7 @@ from .pipeline import evaluate, prepare
 from .process import app_rates, recommend
 from .recognition import analyze_body
 from .step import load_step
+from .tooling import ToolingPlan, plan_tooling
 
 SEV_ORDER = ("critical", "major", "minor", "info")
 
@@ -32,6 +33,7 @@ class Part:
 
     def __init__(self, text: str, name: str = "part", body: int | None = None):
         self.name = name
+        self.text = text
         self.model, self.bodies = load_step(text)
         if not self.bodies:
             raise ValueError("No solid body found in the STEP file")
@@ -74,9 +76,14 @@ class Part:
     def evaluate(self, material: str = "dc01", volume: float = 20000, mods: Iterable = (), rates: dict | None = None,
                  k_factor: float | None = None) -> "Result":
         """All results for one material, annual volume and set of design changes."""
-        st = Rec(matId=material, volume=volume, mods=list(mods), kOverride=k_factor,
-                 rates=rates if rates is not None else app_rates())
+        st = _settings(material, volume, mods, rates, k_factor)
         return Result(self, evaluate(self.analysis, self.base, st), st)
+
+    def plan_tooling(self, material: str = "dc01", volume: float = 20000, layout: str | None = None,
+                     mods: Iterable = (), rates: dict | None = None, k_factor: float | None = None) -> ToolingPlan:
+        """The optimised strip and the die set for it, with the reasoning and the STEP files.
+        Runs the app's own engine, so it needs Node.js (see :mod:`sheetmetal_checker.tooling`)."""
+        return plan_tooling(self, _settings(material, volume, mods, rates, k_factor), layout)
 
     def fix_all(self, material: str = "dc01", volume: float = 20000, passes: int = 4, **kw) -> list["Result"]:
         """Apply the first suggested fix of every finding, re-check, and repeat until no
@@ -95,6 +102,11 @@ class Part:
         a = self.analysis
         kind = "drawn" if self.is_drawn else f"{len(self.bends)} bend(s)" if self.is_sheet else "not sheet metal"
         return f"<Part {self.name!r}: t = {fmt(self.thickness, 2)} mm, {kind}, {len(a.faces)} faces>"
+
+
+def _settings(material, volume, mods, rates, k_factor) -> Rec:
+    return Rec(matId=material, volume=volume, mods=list(mods), kOverride=k_factor,
+               rates=rates if rates is not None else app_rates())
 
 
 def load_part(source: str | os.PathLike, body: int | None = None) -> Part:
@@ -146,6 +158,10 @@ class Result:
     def at_volume(self, volume: float):
         """Re-rank the routes for another annual volume without re-running the analysis."""
         return recommend(self.raw.opts, volume)
+
+    def plan_tooling(self, layout: str | None = None) -> ToolingPlan:
+        """The strip and the die set for the design, material and volume of this result."""
+        return plan_tooling(self.part, self.settings, layout)
 
     @property
     def material(self):
@@ -221,7 +237,8 @@ def summary(r: Rec, volume: float) -> dict:
         "draw": None if not d else {
             "D0": d.D0, "Dblank": d.Dblank, "d": d.d, "h": d.h, "H": d.H, "punchR": d.punchR, "dieR": d.dieR,
             "flangeD": d.flangeD, "trimAllow": d.trimAllow, "thin": d.thin, "beta": d.beta, "ldr": d.ldr, "F": d.F,
-            "BHF": d.BHF, "pBH": d.pBH, "stages": [{"from": s["from"], "to": s.to, "beta": s.beta} for s in d.stages]},
+            "BHF": d.BHF, "pBH": d.pBH, "stages": [{"from": s["from"], "to": s.to, "beta": s.beta} for s in d.stages],
+            "holes": [{"loc": h.loc, "d": h.d, "rho": h.rho, "phi": h.phi, "z": h.z} for h in d.holes]},
     })
     return out
 
