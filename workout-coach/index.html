@@ -269,16 +269,17 @@ claude-share{--claude-height:38px;--claude-radius:999px;--claude-font-family:var
 
 /* exercise figures: stick figures drawn in code, static in lists and animated on the exercise page */
 .fig{display:block;flex:none;width:44px;height:44px;color:var(--ink-2);overflow:visible}
-.fig .lim,.fig .tor{stroke:currentColor;stroke-linecap:round;fill:none}
+.fig .lim,.fig .tor{stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .fig .lim{stroke-width:2.3}.fig .tor{stroke-width:2.9}.fig .far{opacity:.4}
-.fig .head{fill:currentColor}
+.fig .head{fill:currentColor;stroke:var(--bg-2);stroke-width:1.6;paint-order:stroke}
 .fig .eq{stroke:var(--accent);stroke-width:1.3;fill:color-mix(in srgb,var(--accent) 22%,var(--surface))}
 .fig .eq.db,.fig .hub{fill:var(--accent)}
-.fig .eqb{stroke:var(--accent);stroke-width:1.6;stroke-linecap:round}.fig .plt{stroke-width:2.6}
+.fig .eqb{stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.fig .plt{stroke-width:2.6}
 .fig .cab{stroke:var(--accent);stroke-width:.7;fill:none}.fig .pul{fill:var(--ink-3)}
-.fig .pr{stroke:var(--ink-3);stroke-width:2.2;stroke-linecap:round}.fig .prt{stroke:color-mix(in srgb,var(--ink-3) 55%,transparent);stroke-width:1.2}
+.fig .pr,.fig .prt{fill:none;stroke-linejoin:round}.fig .pr{stroke:var(--ink-3);stroke-width:2.2;stroke-linecap:round}.fig .prt{stroke:color-mix(in srgb,var(--ink-3) 55%,transparent);stroke-width:1.2}
 .fig .prc{stroke:var(--ink-3);stroke-width:1.4;fill:none}.fig .fl{stroke:color-mix(in srgb,var(--ink-3) 35%,transparent);stroke-width:1}
 .fig .box{fill:var(--well);stroke:color-mix(in srgb,var(--ink-3) 55%,transparent);stroke-width:1}
+.fig .bnd{stroke:var(--accent);stroke-width:1.1;stroke-linecap:round;fill:none}.fig .lev{stroke:var(--ink-3);stroke-width:1.6;stroke-linecap:round}
 .fig-i{width:48px;height:48px;padding:2px;border-radius:14px;background:var(--bg-2)}
 .lx{grid-template-columns:52px minmax(0,1fr);column-gap:14px}
 .lx .fig{grid-row:span 3;width:52px;height:52px}
@@ -291,13 +292,13 @@ claude-share{--claude-height:38px;--claude-radius:999px;--claude-font-family:var
 .pick button.wf{grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:center}
 .pick button.wf .fig{grid-row:span 2;width:40px;height:40px;border-radius:12px}
 .xc header h3{display:flex;align-items:center;gap:12px}
-.xc header h3 .fig{width:44px;height:44px}
-.exhero{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:center;margin-top:16px}
+.xc header h3 .fig{width:44px;height:44px}@media(min-width:481px){.xc header h3 .fig{width:56px;height:56px}}
+.exhero{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:center;margin-top:16px}
 .figbox{position:relative;margin:0;padding:6px;border-radius:var(--r-md);background:var(--bg-2)}
 .figbox .fig{width:100%;height:auto;aspect-ratio:1;color:var(--ink)}
 .figbox .figpp{position:absolute;right:0;bottom:0;color:var(--ink-3)}
 .figbox .figpp svg{width:18px;height:18px}
-@media(max-width:480px){.exhero{grid-template-columns:112px minmax(0,1fr);gap:14px}}
+@media(max-width:480px){.exhero{grid-template-columns:minmax(0,1fr);gap:16px}.exhero .figbox{width:min(100%,240px);justify-self:center}}
 
 /* cycle: ring, life-stage card and settings */
 :root{--rose:light-dark(#c2255c,#f783ac);--gold:light-dark(#a86f00,#ffc53d);--flame:light-dark(#c4410c,#ff8a4c)}
@@ -873,11 +874,13 @@ const CHALLENGES = [
 // Total weight lifted, compared with things of a known weight (rounded, commonly quoted figures)
 const MASSES = [[1500, 'car', 'cars'], [6000, 'African elephant', 'African elephants'], [150000, 'blue whale', 'blue whales'], [10100000, 'Eiffel Tower', 'Eiffel Towers']];
 
-// ---------- Exercise figures: one stick figure per movement pattern, drawn as an icon or as a looping animation.
+// ---------- Exercise figures: a stick figure for each exercise, drawn as an icon or as a looping animation.
 // Poses are joint angles (degrees from straight down, + toward the front) or hand and foot targets solved with
-// two-joint inverse kinematics, so limbs keep their length while they move. Side views face right.
+// two-joint inverse kinematics, so limbs keep their length while they move. Side views face right. Front views
+// (view 'f') can lean (t), shorten the torso (tf) or a limb (as, ls) to show depth, such as arms reaching
+// toward the viewer. A pose's timeline (seq) holds and moves between its keys: [key, hold, move] per step.
 const FIG = (() => {
-  const L = { t: 11.5, nh: 4.1, hr: 3, ua: 6, fa: 5.6, th: 9, sh: 9, ft: 2.8 };
+  const L = { t: 11.5, nh: 4.1, hr: 3, ua: 6, fa: 5.6, th: 9, sh: 9, ft: 2.8, hd: 2 };
   const R = Math.PI / 180, G = 44;
   const dir = a => [Math.sin(a * R), Math.cos(a * R)];
   const add = (p, v, k = 1) => [p[0] + v[0] * k, p[1] + v[1] * k];
@@ -900,15 +903,19 @@ const FIG = (() => {
   // ---------- Solve one pose into joint positions
   function solve(q) {
     const front = q.view === 'f', t = q.t || 0, j = {};
+    const tf = q.tf == null ? 1 : q.tf, hs = q.hs == null ? 1 : q.hs;
     j.p = [0, 0];
     const up = [Math.sin(t * R), -Math.cos(t * R)];
-    j.n = add(j.p, up, L.t);
+    j.n = add(j.p, up, L.t * tf);
     const ht = t + (q.hd || 0);
-    j.h = add(j.n, [Math.sin(ht * R), -Math.cos(ht * R)], L.nh);
+    j.h = add(j.n, [Math.sin(ht * R), -Math.cos(ht * R)], L.nh * hs);
     const sy = q.sy || 0;
     j.s = add(j.n, up, sy - 0.4); j.s2 = j.s;
     j.hp = j.p; j.hp2 = j.p;
-    if (front) { j.s = [j.n[0] + 2.6, j.n[1] + 0.9 - sy]; j.s2 = [j.n[0] - 2.6, j.n[1] + 0.9 - sy]; j.hp = [1.7, 0]; j.hp2 = [-1.7, 0]; }
+    if (front) {
+      j.s = add(j.n, rot([2.6, 0.9 - sy], t)); j.s2 = add(j.n, rot([-2.6, 0.9 - sy], t));
+      j.hp = add(j.p, rot([1.7, 0], t)); j.hp2 = add(j.p, rot([-1.7, 0], t));
+    }
     const mir = (a, side) => front && side === 2 ? -a : a;
     const limb = (root, spec, a, b, side) => {
       if (!spec || spec.to) return null;
@@ -917,11 +924,14 @@ const FIG = (() => {
     };
     const arm = q.arm || [0, 0], leg = q.leg || [0, 0];
     const arm2 = q.arm2 || arm, leg2 = q.leg2 || leg;
+    const as = q.as || [1, 1], as2 = q.as2 || as, ls = q.ls || [1, 1], ls2 = q.ls2 || ls;
+    const UA = L.ua * as[0], FA = L.fa * as[1], UA2 = L.ua * as2[0], FA2 = L.fa * as2[1];
+    const TH = L.th * ls[0], SH = L.sh * ls[1], TH2 = L.th * ls2[0], SH2 = L.sh * ls2[1];
     let x;
-    if ((x = limb(j.s, arm, L.ua, L.fa, 1))) [j.e, j.w] = x;
-    if ((x = limb(j.s2, arm2, L.ua, L.fa, 2))) [j.e2, j.w2] = x;
-    if ((x = limb(j.hp, leg, L.th, L.sh, 1))) [j.k, j.a] = x;
-    if ((x = limb(j.hp2, leg2, L.th, L.sh, 2))) [j.k2, j.a2] = x;
+    if ((x = limb(j.s, arm, UA, FA, 1))) [j.e, j.w] = x;
+    if ((x = limb(j.s2, arm2, UA2, FA2, 2))) [j.e2, j.w2] = x;
+    if ((x = limb(j.hp, leg, TH, SH, 1))) [j.k, j.a] = x;
+    if ((x = limb(j.hp2, leg2, TH2, SH2, 2))) [j.k2, j.a2] = x;
     const ft = q.ft == null ? 90 : q.ft, ft2 = q.ft2 == null ? ft : q.ft2;
     if (j.a) j.toe = add(j.a, dir(ft), L.ft);
     if (j.a2) j.toe2 = add(j.a2, dir(mir(ft2, 2)), L.ft);
@@ -936,24 +946,31 @@ const FIG = (() => {
       const g = at(j, spec.to, t);
       [j[mk], j[ek]] = ik(j[rootK], g, a, b, spec.b || 1);
     };
-    solveT('s', arm.to ? arm : null, L.ua, L.fa, 'e', 'w');
+    solveT('s', arm.to ? arm : null, UA, FA, 'e', 'w');
     if (front && arm.to && !q.arm2) {
       const cx = j.n[0], g = at(j, arm.to, t), g2 = [2 * cx - g[0], g[1]];
-      [j.e2, j.w2] = ik(j.s2, g2, L.ua, L.fa, -(arm.b || 1));
-    } else solveT('s2', arm2.to ? arm2 : null, L.ua, L.fa, 'e2', 'w2');
-    solveT('hp', leg.to ? leg : null, L.th, L.sh, 'k', 'a');
+      [j.e2, j.w2] = ik(j.s2, g2, UA2, FA2, -(arm.b || 1));
+    } else solveT('s2', arm2.to ? arm2 : null, UA2, FA2, 'e2', 'w2');
+    solveT('hp', leg.to ? leg : null, TH, SH, 'k', 'a');
     if (front && leg.to && !q.leg2) {
       const cx = j.p[0], g = at(j, leg.to, t), g2 = [2 * cx - g[0], g[1]];
-      [j.k2, j.a2] = ik(j.hp2, g2, L.th, L.sh, -(leg.b || 1));
-    } else solveT('hp2', leg2.to ? leg2 : null, L.th, L.sh, 'k2', 'a2');
+      [j.k2, j.a2] = ik(j.hp2, g2, TH2, SH2, -(leg.b || 1));
+    } else solveT('hp2', leg2.to ? leg2 : null, TH2, SH2, 'k2', 'a2');
     if (leg.to && j.a) j.toe = add(j.a, dir(ft), L.ft);
     if (leg2.to && j.a2) j.toe2 = add(j.a2, dir(mir(ft2, 2)), L.ft);
-    j.t = t; j.front = front;
+    // Hands as short segments, for wrist work
+    if (q.hw != null && j.w) j.hn = add(j.w, dir(q.hw), L.hd);
+    if (q.hw != null && j.w2 && !front) j.hn2 = add(j.w2, dir(q.hw), L.hd);
+    j.t = t; j.front = front; if (q.rq != null) j.rq = q.rq;
     return j;
   }
   // ---------- Shapes for one frame: [tag, class, attrs]
+  const f1 = x => Math.round(x * 10) / 10;
+  const pt = p => f1(p[0]) + ' ' + f1(p[1]);
   const ln = (cls, a, b) => ['line', cls, { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }];
   const ci = (cls, c, r) => ['circle', cls, { cx: c[0], cy: c[1], r }];
+  const pth = (cls, pts) => ['path', cls, { d: 'M' + pts.map(pt).join('L') }];
+  const unit = (a, b, k = 1) => { const v = [b[0] - a[0], b[1] - a[1]], d = Math.hypot(v[0], v[1]) || 1; return [v[0] / d * k, v[1] / d * k]; };
   const PROP = {
     plate: (j, ref) => [ci('eq', at(j, ref, j.t), 3.1), ci('hub', at(j, ref, j.t), 0.75)],
     db: (j, ref) => [ci('eq db', at(j, ref, j.t), 1.9)],
@@ -963,169 +980,541 @@ const FIG = (() => {
     grip: (j, ref) => [ci('eq db', at(j, ref, j.t), 1.3)],
     pad: (j, ref) => [ci('eq', at(j, ref, j.t), 1.6)],
     cable: (j, ref, to) => [ln('cab', at(j, ref, j.t), to), ci('pul', to, 1.3)],
-    fbar: j => { const a = j.w2, b = j.w; return [ln('eqb', [a[0] - 6, a[1]], [b[0] + 6, b[1]]), ln('eqb plt', [a[0] - 5.5, a[1] - 3], [a[0] - 5.5, a[1] + 3]), ln('eqb plt', [b[0] + 5.5, b[1] - 3], [b[0] + 5.5, b[1] + 3])]; },
+    // Barbell seen from the front, plates outside the hands (or at a fixed half-width)
+    fbar: (j, half) => {
+      const a = j.w2, b = j.w, c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = half || Math.abs(b[0] - a[0]) / 2 + 5.5;
+      return [ln('eqb', [c[0] - h - 0.6, c[1]], [c[0] + h + 0.6, c[1]]), ln('eqb plt', [c[0] - h, c[1] - 3], [c[0] - h, c[1] + 3]), ln('eqb plt', [c[0] + h, c[1] - 3], [c[0] + h, c[1] + 3])];
+    },
+    // EZ bar from the front: the angled grips show as a zigzag between the hands
+    ez: j => {
+      const a = j.w2, b = j.w, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = Math.abs(b[0] - a[0]) / 2 + 5;
+      return [pth('eqb', [[m[0] - h - 0.6, a[1]], a, [a[0] + 1.4, a[1] + 1.2], [m[0] - 0.9, m[1] - 0.7], [m[0] + 0.9, m[1] - 0.7], [b[0] - 1.4, b[1] + 1.2], b, [m[0] + h + 0.6, b[1]]]),
+        ln('eqb plt', [m[0] - h, a[1] - 3], [m[0] - h, a[1] + 3]), ln('eqb plt', [m[0] + h, b[1] - 3], [m[0] + h, b[1] + 3])];
+    },
+    // Dumbbell seen from the side (neutral grip): the handle crosses the forearm
+    dbs: j => { const n = unit(j.e, j.w, 2.3), v = [-n[1], n[0]]; return [ln('eqb', add(j.w, v), add(j.w, v, -1)), ci('eq db', add(j.w, v), 1.25), ci('eq db', add(j.w, v, -1), 1.25)]; },
+    band: j => [ln('bnd', j.w2, j.w)],
+    // A bar pivoting on the floor (landmine, T-bar): plates sit near the hands
+    lbar: (j, piv) => { const c = add(j.w, unit(j.w, piv, 3.2)); return [ln('eqb', j.w, piv), ci('eq', c, 2.8), ci('hub', c, 0.7), ci('pul', piv, 1.2)]; },
+    lever: (j, ref, piv) => [ln('lev', at(j, ref, j.t), piv), ci('pul', piv, 1.4)],
+    chain: (j, len) => { const a = add(j.p, [0, 1]), b = add(j.p, [0, len]); return [ln('cab', a, b), ci('eq', add(b, [0, 2.5]), 2.5), ci('hub', add(b, [0, 2.5]), 0.7)]; },
+    hex: j => [ln('eqb', [j.w[0] - 6.4, j.w[1]], [j.w[0] + 6.4, j.w[1]]), ci('eq', j.w, 3.1), ci('hub', j.w, 0.75)],
+    kpad: j => [ln('pr', [j.k[0] - 7, j.k[1] + 1.7], [j.k[0] + 1.4, j.k[1] + 1.7]), ln('prt', [j.k[0] - 2.6, j.k[1] + 1.7], [j.k[0] - 2.6, G])],
+    ballF: j => [ci('eq', [j.a[0] + 0.6, G - 4.4], 4.4)],
+    pedal: (j, k) => [ln('eqb', [j[k][0] - 1.6, j[k][1] + 1.2], [j[k][0] + 3.8, j[k][1] + 1.2])],
     platform: j => { const v = [j.a[0] - j.p[0], j.a[1] - j.p[1]], d = Math.hypot(v[0], v[1]) || 1, n = [-v[1] / d * 4, v[0] / d * 4], c = add(j.a, [v[0] / d * 1.6, v[1] / d * 1.6]); return [ln('eqb', add(c, n), add(c, n, -1))]; },
+    platformT: j => { const v = unit(j.hp, j.a), n = [-v[1] * 4, v[0] * 4], c = add(j.toe, v, 1.2); return [ln('eqb', add(c, n), add(c, n, -1))]; },
     rope: j => [['path', 'cab', { d: `M${f1(j.w2[0])} ${f1(j.w2[1])}Q${f1(j.p[0])} ${f1(j.rq)} ${f1(j.w[0])} ${f1(j.w[1])}` }]]
   };
-  const f1 = x => Math.round(x * 10) / 10;
   // Static scenery, drawn once
   const SC = {
     floor: (x1, x2, y = G + 0.6) => ln('fl', [x1, y], [x2, y]),
     bench: (x1, x2, y) => [ln('pr', [x1, y], [x2, y]), ln('prt', [x1 + 2, y], [x1 + 2, G]), ln('prt', [x2 - 2, y], [x2 - 2, G])],
     line: (a, b, cls = 'pr') => ln(cls, a, b),
+    poly: (pts, cls = 'pr') => pth(cls, pts),
     box: (x, y, w, h) => ['rect', 'box', { x, y, width: w, height: h, rx: 1 }],
     dot: (c, r = 1.5) => ci('pul', c, r),
     wheel: (c, r) => ci('prc', c, r),
+    rail: (x, top = 5) => [ln('prt', [x, G], [x, top]), ln('pr', [x - 2.4, top], [x + 2.4, top])],
+    seat: (x1, x2, y, back) => [ln('pr', [x1, y], [x2, y]), ln('prt', [(x1 + x2) / 2, y], [(x1 + x2) / 2, G])].concat(back ? [ln('pr', back[0], back[1])] : []),
     wave: y => ['path', 'prt', { d: `M2 ${y}q4 -2 8 0t8 0t8 0t8 0t8 0t8 0` }]
   };
-  // ---------- Pose library. Each entry: keys (two or more poses), props, scenery, loop, key (pose for the icon), dur
+  // ---------- Pose library. Each entry: keys (two or more poses), props, scenery, seq or loop, key (pose for the icon), dur
   const HANG = [9, 15];
   const st = (o = {}) => ({ anc: ['a', 22, G], t: 0, leg: [0, 0], arm: HANG, ...o });
+  const fr = (o = {}) => ({ view: 'f', p: [24, 26], leg: [4, 4], arm: [10, 10], ...o });
+  const seatF = (o = {}) => ({ view: 'f', p: [24, 32], leg: [30, 2], ls: [0.35, 1], ...o });
   const handProps = (eq, two = false) => {
     const one = eq === 'barbell' || eq === 'ezbar' || eq === 'smith' ? 'plate' : eq === 'kettlebell' ? 'kb' : eq === 'dumbbell' ? 'db' : eq === 'cable' || eq === 'machine' || eq === 'band' ? 'grip' : null;
     if (!one) return [];
     return two && one === 'db' ? [[one, 'w'], [one, 'w2']] : [[one, 'w']];
   };
+  // Timelines: hold, move up, hold, move down (a rep); pauses lengthen a hold
+  const rep = (h0 = 0.12, up = 0.38, h1 = 0.12, dn = 0.38) => [[0, h0, up], [1, h1, dn]];
+  const fbench = [SC.bench(10, 33, 33)].flat();
+  const flatLie = w => ({ p: [17, 31.4], t: 90, leg: { to: [8, G], b: 1 }, leg2: { to: [8, G], b: 1 }, arm: { to: w, b: -1 } });
+  const declineSc = [SC.line([8.6, 29.6], [31, 35.2]), SC.line([12.4, 30.6], [12.4, G], 'prt'), SC.line([27.6, 34.4], [27.6, G], 'prt'), SC.dot([5.6, 35.4], 1.6)];
+  const csBench = [SC.line([18.4, 33], [25, 26.4]), SC.line([21.6, 29.8], [21.6, G], 'prt'), SC.line([16, G], [28, G], 'prt')];
+  const seatSide = [SC.line([9, 36.7], [22, 36.7]), SC.line([15.5, 36.7], [15.5, G], 'prt')];
   const POSE = {
-    squat: eq => {
+    // ----- Squat and knee-dominant
+    squat: (eq, o = {}) => {
       const back = eq === 'barbell' || eq === 'smith' || eq === 'machine', bw = eq === 'bodyweight' || eq === 'other' || eq === 'band';
-      const hand = back ? { to: ['n', -1.9, 1.3], b: -1 } : bw ? null : { to: ['n', 3, 2.6], b: 1 };
-      const A = st({ t: back ? 4 : 2, arm: hand || HANG }), B = st({ t: back ? 42 : 28, leg: back ? [82, -32] : [86, -36], arm: hand || [84, 92] });
-      return { keys: [A, B], key: 1, props: back ? [['plate', ['n', -1.9, 1.3]]] : bw ? [] : [[eq === 'kettlebell' ? 'kb' : 'db', ['n', 3, 2.6]]], scene: [SC.floor(10, 36)] };
+      const bar = o.bar || ['n', -1.9, 1.3];
+      const hand = back ? { to: bar, b: -1 } : bw ? null : { to: ['n', 3, 2.6], b: 1 };
+      const A = st({ t: back ? 4 : 2, arm: hand || HANG }), B = st({ t: o.lean || (back ? 42 : 28), leg: o.legB || (back ? [82, -32] : [86, -36]), arm: hand || [84, 92] });
+      return { keys: [A, B], key: 1, seq: o.seq, props: back ? [['plate', bar]] : bw ? [] : [[eq === 'kettlebell' ? 'kb' : 'db', ['n', 3, 2.6]]], scene: [SC.floor(10, 36)] };
     },
+    lowbar: () => POSE.squat('barbell', { bar: ['n', -2.5, 3.4], lean: 54, legB: [76, -26] }),
+    pausesquat: () => POSE.squat('barbell', { seq: [[0, 0.06, 0.3], [1, 0.34, 0.3]] }),
+    goblet: () => POSE.squat('dumbbell'),
+    bwsquat: () => POSE.squat('bodyweight'),
     frontsquat: () => ({ keys: [st({ t: 2, arm: { to: ['n', 2.6, 0.4], b: 1 } }), st({ t: 24, leg: [88, -38], arm: { to: ['n', 2.6, 0.4], b: 1 } })], key: 1, props: [['plate', ['n', 2.6, 0.4]]], scene: [SC.floor(10, 36)] }),
+    smithsquat: () => {
+      const q = (ny, t) => ({ anc: ['n', 21.6, ny], t, leg: { to: [24.6, G], b: -1 }, arm: { to: ['n', -1.6, 1.4, 'w'], b: -1 } });
+      return { keys: [q(14.8, 4), q(23.6, 30)], key: 1, props: [['plate', ['n', -1.6, 1.4, 'w']]], scene: [SC.floor(10, 36), ...SC.rail(20, 4)] };
+    },
+    hack: () => {
+      const q = d => ({ p: [20.6 + 0.34 * d, 26.4 + 0.94 * d], t: -20, leg: { to: [27.2, 42.4], b: -1 }, ft: 74, arm: { to: ['n', 1.4, 2.8], b: 1 } });
+      return { keys: [q(0), q(8.6)], key: 1, props: [['pad', ['n', 0.4, 0.2]]], scene: [SC.line([13.4, 12.8], [22.8, 38.6]), SC.line([23.6, 44.6], [34.6, 41.6], 'pr'), SC.line([30, 42.8], [30, G], 'prt')] };
+    },
+    pendulum: () => {
+      const q = (n, t) => ({ anc: ['n', n[0], n[1]], t, leg: { to: [25.4, 41.6], b: -1 }, ft: 76, arm: { to: ['n', 1.4, 2.8], b: 1 } });
+      return { keys: [q([19.8, 14.4], 2), q([13.4, 23.6], -8)], key: 1, props: [['lever', 'n', [6, 12]]], scene: [SC.line([22, 43.8], [33.6, 40.8], 'pr'), SC.line([6, 12], [6, G], 'prt')] };
+    },
+    beltsquat: () => {
+      const q = py => ({ view: 'f', p: [24, py], leg: { to: [30.6, 34], b: -1 }, arm: { to: ['n', 2.2, 5.4], b: 1 }, as: [0.55, 0.55] });
+      return { keys: [q(16.2), q(24.6)], key: 1, props: [['chain', 15.4]], scene: [SC.box(12.4, 34, 8.6, 10), SC.box(27, 34, 8.6, 10)] };
+    },
     legpress: () => {
       const q = to => ({ p: [15, 37.5], t: -62, leg: { to, b: -1 }, leg2: { to, b: -1 }, arm: { to: [18.5, 38.5], b: 1 } });
       return { keys: [q([24.5, 29.5]), q([28.2, 25.2])], key: 0, props: [['platform']], scene: [SC.line([3, 30.5], [12, 40]), SC.line([12, 40], [24, 40]), SC.line([16, 40], [16, G], 'prt')] };
+    },
+    lpcalf: () => {
+      const q = (to, ft) => ({ p: [15, 37.5], t: -62, leg: { to, b: -1 }, leg2: { to, b: -1 }, ft, arm: { to: [18.5, 38.5], b: 1 } });
+      return { keys: [q([27.4, 26.4], -150), q([27.9, 25.9], -112)], key: 1, props: [['platformT']], scene: [SC.line([3, 30.5], [12, 40]), SC.line([12, 40], [24, 40]), SC.line([16, 40], [16, G], 'prt')] };
+    },
+    lunge: eq => {
+      const q = p => ({ p, t: 0, leg: { to: [28.5, 43], b: -1 }, leg2: { to: [13, 42.4], b: -1 }, ft2: 58, arm: HANG, arm2: HANG });
+      return { keys: [q([20.6, 27.4]), q([20.2, 35.6])], key: 1, props: handProps(eq, true), scene: [SC.floor(6, 38)] };
+    },
+    bss: eq => {
+      const q = p => ({ p, t: 4, leg: { to: [26.4, 43.4], b: -1 }, leg2: { to: [8.6, 33.2], b: -1 }, ft2: -76, arm: HANG, arm2: HANG });
+      return { keys: [q([18.8, 26.6]), q([17.6, 34])], key: 1, props: handProps(eq, true), scene: [SC.bench(1, 12.6, 34.6), SC.floor(1, 36)] };
+    },
+    // Alternating forward lunges: stand, step the near leg forward, stand, step the far leg forward
+    walklunge: eq => {
+      const q = (p, a, b, fa, fb, t = 2) => ({ p, t, leg: { to: a, b: -1 }, leg2: { to: b, b: -1 }, ft: fa, ft2: fb, arm: HANG, arm2: HANG });
+      const S = q([21.4, 26.2], [22.4, G], [21.6, G], 90, 90), A = q([21, 34.2], [30.2, G], [12.6, 41.8], 90, 40, 6), B = q([21, 34.2], [12.6, 41.8], [30.2, G], 40, 90, 6);
+      return { keys: [S, A, B], seq: [[0, 0.05, 0.2], [1, 0.08, 0.2], [0, 0.05, 0.2], [2, 0.08, 0.2]], dur: 4.2, key: 1, props: handProps(eq, true), scene: [SC.floor(6, 38)] };
+    },
+    revlunge: eq => {
+      const q = (p, b, fb) => ({ p, t: 4, leg: { to: [25.4, G], b: -1 }, leg2: { to: b, b: -1 }, ft2: fb, arm: HANG, arm2: HANG });
+      return { keys: [q([24.2, 26.2], [24.4, G], 90), q([18.6, 34.4], [9.4, 41.8], 40)], key: 1, props: handProps(eq, true), scene: [SC.floor(6, 36)] };
+    },
+    stepup: eq => {
+      const q = p => ({ p, t: 4, leg: { to: [29, 38], b: -1 }, leg2: { to: p[0] > 24 ? [26.5, 38] : [17, G], b: -1 }, arm: HANG, arm2: HANG });
+      return { keys: [q([20.5, 30.6]), q([27.6, 20.3])], key: 0, props: handProps(eq, true), scene: [SC.box(24, 38, 16, 6), SC.floor(4, 44)] };
+    },
+    pistol: () => ({ keys: [st({ leg2: [30, 26], ft2: 120, arm: [56, 60] }), st({ t: 40, leg: [96, -42], leg2: [90, 88], ft2: 160, arm: [92, 94] })], key: 1, props: [], scene: [SC.floor(8, 40)] }),
+    cossack: () => {
+      const q = (px, py, t) => ({ view: 'f', p: [px, py], t, leg: { to: [35, G], b: -1 }, leg2: { to: [13, G], b: 1 }, arm: { to: ['n', 2, 6.4, 'w'], b: 1 }, arm2: { to: ['n', -2, 6.4, 'w'], b: -1 }, as: [0.5, 0.5] });
+      return { keys: [q(24, 28.6, 0), q(30.6, 35.2, -6), q(17.4, 35.2, 6)], seq: [[0, 0.04, 0.2], [1, 0.14, 0.2], [0, 0.04, 0.2], [2, 0.14, 0.2]], dur: 4, key: 1, props: [], scene: [SC.floor(8, 40)] };
+    },
+    legext: () => ({ keys: [{ p: [15, 32.6], t: -8, leg: [90, -8], arm: { to: [17.5, 34.6], b: 1 } }, { p: [15, 32.6], t: -8, leg: [90, 82], arm: { to: [17.5, 34.6], b: 1 } }], key: 1, props: [['pad', 'a']], scene: [SC.line([9, 34.4], [25, 34.4]), SC.line([10.5, 34.4], [8, 20.5]), SC.line([17, 34.4], [17, G], 'prt')] }),
+    revnordic: () => {
+      const q = (th, t) => ({ anc: ['k', 24, 42.6], t, leg: [th, -90], arm: [70, 70] });
+      return { keys: [q(0, 0), q(38, -38)], key: 1, props: [], scene: [SC.floor(6, 40)] };
+    },
+    sissy: () => {
+      const q = (t, leg, arm) => ({ anc: ['toe', 25, G], ft: 36, t, leg, arm });
+      return { keys: [q(0, [0, -4], [56, 64]), q(-46, [48, -56], [96, 100])], key: 1, props: [], scene: [SC.floor(10, 38)] };
+    },
+    // ----- Hamstrings and hips
+    seatcurl: () => ({ keys: [{ p: [15, 32.6], t: -8, leg: [90, 82], arm: { to: [17.5, 34.6], b: 1 } }, { p: [15, 32.6], t: -8, leg: [90, -32], arm: { to: [17.5, 34.6], b: 1 } }], key: 1, props: [['pad', ['a', 0, -1.7, 'w']]], scene: [SC.line([9, 34.4], [25, 34.4]), SC.line([10.5, 34.4], [8, 20.5]), SC.line([17, 34.4], [17, G], 'prt')] }),
+    lyingcurl: () => ({ keys: [{ p: [20, 31.3], t: 90, leg: [-90, -90], arm: { to: [37, 33.5], b: -1 } }, { p: [20, 31.3], t: 90, leg: [-90, -205], arm: { to: [37, 33.5], b: -1 } }], key: 1, props: [['pad', ['a', 0, -1.6, 'w']]], scene: [SC.bench(6, 35, 33), SC.floor(4, 40)] }),
+    standcurl: () => {
+      const q = (sh, ft) => ({ anc: ['a2', 20.6, G], t: 12, leg: [6, sh], ft, leg2: [4, 2], arm: { to: [28.6, 21.4], b: 1 } });
+      return { keys: [q(2, 90), q(-104, -14)], key: 1, props: [['pad', ['a', -0.8, -0.4, 'w']]], scene: [SC.box(23.2, 24, 2.6, 9.6), SC.line([24.5, 33.6], [24.5, G], 'prt'), SC.line([27.4, 21.4], [31, 21.4], 'pr'), SC.floor(10, 34)] };
+    },
+    nordic: () => {
+      const q = (th, t, arm) => ({ anc: ['k', 22, 42.6], t, leg: [th, -90], arm });
+      return { keys: [q(0, 0, [40, 140]), q(-52, 52, [92, 92])], key: 1, props: [], scene: [SC.dot([12.4, 40.8], 1.4), SC.floor(6, 40)] };
+    },
+    ballcurl: () => {
+      const q = (t, a) => ({ anc: ['n', 8, 42.4], t, leg: { to: a, b: -1 }, ft: 170, arm: { to: [17, 43.4], b: 1 } });
+      return { keys: [q(-103, [36.4, 34.8]), q(-126, [27.6, 35.2])], key: 1, props: [['ballF']], scene: [SC.floor(2, 44)] };
     },
     deadlift: eq => {
       const bar = eq === 'kettlebell' ? 'kb' : eq === 'dumbbell' ? 'db' : 'plate';
       return { keys: [st({ t: 68, leg: [70, -25], arm: { to: [27.3, 40.6], b: -1 } }), st({ t: -2, arm: { to: ['n', 0.4, 11.3, 'w'], b: -1 } })], key: 0, props: [[bar, 'w']], scene: [SC.floor(8, 38)] };
     },
+    sumo: () => {
+      const q = (py, tf, w) => ({ view: 'f', p: [24, py], tf, hs: 0.5 + tf / 2, leg: { to: [33.4, G], b: -1 }, arm: { to: w, b: 1 } });
+      return { keys: [q(32, 0.42, [26.2, 39.4]), q(27.8, 1, [26.2, 28.4])], key: 0, props: [['fbar', 12.6]], scene: [SC.floor(6, 42)] };
+    },
+    trapdl: () => ({ keys: [st({ t: 42, leg: [82, -30], arm: { to: [24.2, 37.2], b: -1 } }), st({ t: -2, arm: { to: ['n', 0.2, 11.3, 'w'], b: -1 } })], key: 0, props: [['hex']], scene: [SC.floor(8, 38)] }),
+    rackpull: () => ({ keys: [st({ t: 62, leg: [44, -18], arm: { to: [26.8, 34.9], b: -1 } }), st({ t: -2, arm: { to: ['n', 0.4, 11.3, 'w'], b: -1 } })], key: 0, props: [['plate', 'w']], scene: [SC.floor(8, 40), SC.line([15, 38.1], [36, 38.1]), SC.line([34, G], [34, 12], 'prt')] }),
     rdl: eq => ({ keys: [st({ t: -2, arm: { to: ['n', 0.4, 11.3, 'w'], b: -1 } }), st({ t: 74, leg: [14, -8], arm: { to: ['n', 0.6, 11.3, 'w'], b: -1 } })], key: 1, props: handProps(eq === 'cable' ? 'barbell' : eq), scene: [SC.floor(8, 38)] }),
+    sldl: eq => ({ keys: [st({ t: -2, arm: { to: ['n', 0.4, 11.3, 'w'], b: -1 } }), st({ t: 88, leg: [16, 12], arm: { to: ['n', 0.4, 11.5, 'w'], b: -1 } })], key: 1, props: handProps(eq), scene: [SC.floor(8, 38)] }),
+    slrdl: eq => ({ keys: [st({ t: -2, leg2: [-8, -14], ft2: 70, arm: { to: ['n', 0.4, 11.3, 'w'], b: -1 } }), st({ t: 80, leg: [10, -6], leg2: [-82, -82], ft2: 8, arm: { to: ['n', 0.4, 11.4, 'w'], b: -1 } })], key: 1, props: handProps(eq), scene: [SC.floor(8, 38)] }),
     goodmorning: () => ({ keys: [st({ t: 2, arm: { to: ['n', -1.9, 1.3], b: -1 } }), st({ t: 72, leg: [14, -8], arm: { to: ['n', -1.9, 1.3], b: -1 } })], key: 1, props: [['plate', ['n', -1.9, 1.3]]], scene: [SC.floor(8, 38)] }),
+    pullthrough: () => ({ keys: [st({ t: 62, leg: [34, -16], arm: { to: [24, 33.6], b: -1 } }), st({ t: -2, arm: { to: ['n', 2.2, 11, 'w'], b: -1 } })], key: 0, props: [['grip', 'w'], ['cable', 'w', [3.2, 42.4]]], scene: [SC.floor(2, 38)] }),
     swing: () => ({ keys: [st({ t: 58, leg: [32, -16], arm: [-22, -22] }), st({ t: -4, arm: [96, 96] })], key: 1, props: [['kb', 'w']], scene: [SC.floor(8, 38)] }),
     thrust: () => {
       const q = (t, b) => ({ anc: ['n', 12.6, 30.2], t, leg: { to: [31, G], b: -1 }, arm: { to: b, b: 1 } });
       return { keys: [q(-50, [21, 33.5]), q(-90, [23, 26.5])], key: 1, props: [['plate', ['p', 0.6, -3.3, 'w']]], scene: [SC.bench(2, 13.5, 31.8), SC.floor(2, 38)] };
+    },
+    machthrust: () => {
+      const q = t => ({ anc: ['n', 12.6, 30.2], t, leg: { to: [31, G], b: -1 }, arm: { to: ['p', 1.4, 1.2, 'w'], b: 1 } });
+      return { keys: [q(-50), q(-90)], key: 1, seq: rep(0.1, 0.32, 0.24, 0.34), props: [['lever', ['p', 0.4, -2.2, 'w'], [36, 22]], ['pad', ['p', 0.4, -2.2, 'w']]], scene: [SC.box(2, 29.6, 11.4, 3.4), SC.line([7, 33], [7, G], 'prt'), SC.floor(2, 38)] };
     },
     bridge: () => {
       const q = t => ({ anc: ['n', 10, 42.4], t, leg: { to: [28, G], b: -1 }, arm: { to: [17, 43.4], b: 1 } });
       return { keys: [q(-90), q(-122)], key: 1, props: [], scene: [SC.floor(2, 40)] };
     },
     backext: () => ({ keys: [{ anc: ['a', 7, 41], t: 140, leg: [-50, -50], arm: { to: ['n', 2.2, 3], b: 1 } }, { anc: ['a', 7, 41], t: 50, leg: [-50, -50], arm: { to: ['n', 2.2, 3], b: 1 } }], key: 1, props: [], scene: [SC.line([17.5, 34.5], [23.5, 29.5]), SC.line([20, 33], [24, G], 'prt'), SC.dot([6, 39.5], 1.3), SC.floor(2, 38)] }),
-    lunge: eq => {
-      const q = p => ({ p, t: 0, leg: { to: [28.5, 43], b: -1 }, leg2: { to: [13, 42.4], b: -1 }, ft2: 58, arm: HANG, arm2: HANG });
-      return { keys: [q([20.6, 27.4]), q([20.2, 35.6])], key: 1, props: handProps(eq, true), scene: [SC.floor(6, 38)] };
-    },
-    stepup: eq => {
-      const q = p => ({ p, t: 4, leg: { to: [29, 38], b: -1 }, leg2: { to: p[0] > 24 ? [26.5, 38] : [17, G], b: -1 }, arm: HANG, arm2: HANG });
-      return { keys: [q([20.5, 30.6]), q([27.6, 20.3])], key: 0, props: handProps(eq, true), scene: [SC.box(24, 38, 16, 6), SC.floor(4, 44)] };
-    },
-    legext: () => ({ keys: [{ p: [15, 32.6], t: -8, leg: [90, -8], arm: { to: [17.5, 34.6], b: 1 } }, { p: [15, 32.6], t: -8, leg: [90, 82], arm: { to: [17.5, 34.6], b: 1 } }], key: 1, props: [['pad', 'a']], scene: [SC.line([9, 34.4], [25, 34.4]), SC.line([10.5, 34.4], [8, 20.5]), SC.line([17, 34.4], [17, G], 'prt')] }),
-    seatcurl: () => ({ keys: [{ p: [15, 32.6], t: -8, leg: [90, 82], arm: { to: [17.5, 34.6], b: 1 } }, { p: [15, 32.6], t: -8, leg: [90, -32], arm: { to: [17.5, 34.6], b: 1 } }], key: 1, props: [['pad', ['a', 0, -1.7, 'w']]], scene: [SC.line([9, 34.4], [25, 34.4]), SC.line([10.5, 34.4], [8, 20.5]), SC.line([17, 34.4], [17, G], 'prt')] }),
-    lyingcurl: () => ({ keys: [{ p: [20, 31.3], t: 90, leg: [-90, -90], arm: { to: [37, 33.5], b: -1 } }, { p: [20, 31.3], t: 90, leg: [-90, -205], arm: { to: [37, 33.5], b: -1 } }], key: 1, props: [['pad', ['a', 0, -1.6, 'w']]], scene: [SC.bench(6, 35, 33), SC.floor(4, 40)] }),
-    nordic: () => {
-      const q = (th, t, arm) => ({ anc: ['k', 22, 42.6], t, leg: [th, -90], arm });
-      return { keys: [q(0, 0, [40, 140]), q(-52, 52, [92, 92])], key: 1, props: [], scene: [SC.dot([12.4, 40.8], 1.4), SC.floor(6, 40)] };
-    },
-    revnordic: () => {
-      const q = (th, t) => ({ anc: ['k', 24, 42.6], t, leg: [th, -90], arm: [70, 70] });
-      return { keys: [q(0, 0), q(38, -38)], key: 1, props: [], scene: [SC.floor(6, 40)] };
-    },
+    // ----- Calves
     calf: eq => ({ keys: [st({ anc: ['toe', 25.2, G], ft: 90, arm: [6, 8] }), st({ anc: ['toe', 25.2, G], ft: 42, arm: [6, 8] })], key: 1, props: eq === 'machine' || eq === 'smith' ? [['pad', ['n', 0.4, -0.6]]] : handProps(eq), scene: [SC.floor(12, 34)] }),
+    smithcalf: () => {
+      const q = ft => st({ anc: ['toe', 25.2, 42.2], ft, arm: { to: ['n', -1.9, 1.3], b: -1 } });
+      return { keys: [q(104), q(44)], key: 1, props: [['plate', ['n', -1.9, 1.3]]], scene: [SC.box(22, 42.4, 7, 1.8), SC.floor(10, 34), ...SC.rail(20.1, 2)] };
+    },
+    dbcalf: () => {
+      const q = ft => st({ anc: ['toe', 25.6, 39.6], ft, leg2: [-6, -76], ft2: 20, arm: [6, 8], arm2: [30, 70] });
+      return { keys: [q(112), q(46)], key: 1, props: [['db', 'w']], scene: [SC.box(22.6, 39.8, 10, 4.2), SC.floor(10, 36)] };
+    },
     seatcalf: () => ({ keys: [{ anc: ['toe', 29.2, G], t: 0, leg: [90, 0], ft: 90, arm: { to: ['k', -1.5, -1.8, 'w'], b: 1 } }, { anc: ['toe', 29.2, G], t: 0, leg: [90, 0], ft: 44, arm: { to: ['k', -1.5, -1.8, 'w'], b: 1 } }], key: 1, props: [['pad', ['k', 0, -1.7, 'w']]], scene: [SC.floor(8, 38)] }),
-    hpress: eq => {
-      const q = w => ({ p: [17, 31.4], t: 90, leg: { to: [8, G], b: 1 }, leg2: { to: [8, G], b: 1 }, arm: { to: w, b: -1 } });
-      return { keys: [q([26.4, 27.2]), q([27.8, 20.1])], key: 1, props: handProps(eq), scene: SC.bench(10, 33, 33) };
+    // ----- Chest
+    hpress: (eq, o = {}) => ({ keys: [flatLie(o.lo || [26.4, 27.2]), flatLie(o.hi || [27.8, 20.1])], key: 1, seq: o.seq, props: handProps(eq), scene: fbench.concat(o.rail ? SC.rail(o.rail, 12) : []) }),
+    pausebench: () => POSE.hpress('barbell', { seq: [[0, 0.32, 0.28], [1, 0.08, 0.32]] }),
+    cgbench: () => POSE.hpress('barbell', { lo: [24.8, 27.6], hi: [26.6, 20.4] }),
+    dbbench: () => ({ ...POSE.hpress('dumbbell', { lo: [26.8, 29.4], hi: [27.6, 20.2] }), props: [['db', 'w']] }),
+    smithbench: () => POSE.hpress('smith', { lo: [27.6, 27.2], hi: [27.6, 20.1], rail: 27.6 }),
+    decline: eq => {
+      const q = w => ({ p: [14, 29], t: 104, leg: [-100, -12], leg2: [-100, -12], arm: { to: w, b: -1 } });
+      return { keys: [q([23.6, 27.4]), q([25.2, 20.8])], key: 1, props: handProps(eq), scene: declineSc };
     },
-    incline: eq => {
+    incline: (eq, o = {}) => {
       const q = w => ({ p: [16, 34], t: 58, leg: { to: [8, G], b: 1 }, arm: { to: w, b: -1 } });
-      return { keys: [q([24.2, 26.7]), q([26.4, 17.6])], key: 1, props: handProps(eq), scene: [SC.line([13, 35.6], [25, 27.5]), SC.line([10, 35.6], [20, 35.6]), SC.line([15, 35.6], [15, G], 'prt')] };
+      return { keys: [q(o.lo || [24.2, 26.7]), q(o.hi || [26.4, 17.6])], key: 1, props: handProps(eq), scene: [SC.line([13, 35.6], [25, 27.5]), SC.line([10, 35.6], [20, 35.6]), SC.line([15, 35.6], [15, G], 'prt')].concat(o.rail ? SC.rail(o.rail, 8) : []) };
     },
-    chestpress: () => ({ keys: [{ p: [15, 35], t: -5, leg: [90, 0], arm: { to: ['n', 5, 1.6, 'w'], b: 1 } }, { p: [15, 35], t: -5, leg: [90, 0], arm: { to: ['n', 11.3, 1, 'w'], b: 1 } }], key: 0, props: [['grip', 'w']], scene: [SC.line([10, 36.7], [24, 36.7]), SC.line([11, 36.7], [9, 21]), SC.line([17, 36.7], [17, G], 'prt')] }),
-    pushup: () => {
-      const q = (al, b) => ({ anc: ['a', 4, 43.4], t: 90 - al, leg: [-(90 - al), -(90 - al)], ft: 150, arm: { to: [31, 43.6], b } });
-      return { keys: [q(23, -1), q(9, -1)], key: 0, props: [], scene: [SC.floor(2, 40)] };
+    smithincline: () => POSE.incline('smith', { lo: [24.6, 26.6], hi: [24.6, 17.4], rail: 24.6 }),
+    chestpress: (eq, o = {}) => {
+      const q = (w, t) => ({ p: [15, 35], t, leg: [90, 0], arm: { to: ['n', w[0], w[1], 'w'], b: 1 } });
+      const lo = o.lo || [5, 1.6], hi = o.hi || [11.3, 1], t = o.t || -5;
+      return { keys: [q(lo, t), q(hi, t)], key: 0, props: [['grip', 'w']], scene: [SC.line([10, 36.7], [24, 36.7]), SC.line([11, 36.7], [9 + (t + 5) * 0.12, 21]), SC.line([17, 36.7], [17, G], 'prt')] };
     },
+    machincline: () => POSE.chestpress(null, { lo: [4.6, 0.8], hi: [9.6, -5.4], t: -14 }),
+    pushup: (eq, o = {}) => {
+      const q = al => ({ anc: ['toe', o.toe ? o.toe[0] : 3.6, o.toe ? o.toe[1] : G], t: 90 - al, leg: [-(90 - al), -(90 - al)], ft: al, arm: { to: o.hand || [31, 43.6], b: o.b || -1 } });
+      return { keys: [q(o.al ? o.al[0] : 23), q(o.al ? o.al[1] : 9)], key: 0, props: [], scene: [SC.floor(1, 40)].concat(o.scene || []) };
+    },
+    pushupinc: () => POSE.pushup(null, { al: [34, 22], hand: [29.6, 35.6], scene: [SC.box(26.6, 35.8, 10, 8.2)] }),
+    pushupdec: () => POSE.pushup(null, { toe: [5, 35.4], al: [-3, -12], hand: [33.4, 43.6], scene: [SC.box(0, 35.6, 9.4, 8.4)] }),
+    pushupdef: () => POSE.pushup(null, { al: [22, 3], hand: [31, 40.8], scene: [SC.box(28.2, 41, 5.6, 3)] }),
+    diamond: () => POSE.pushup(null, { al: [18, 7], hand: [27.8, 43.6], b: 1 }),
     dip: () => ({ keys: [{ p: [24, 27.4], t: 4, leg: [12, -60], arm: { to: [24.6, 27.8], b: 1 } }, { p: [22.6, 32.6], t: 22, leg: [20, -50], arm: { to: [24.6, 27.8], b: 1 } }], key: 1, props: [], scene: [SC.line([15, 28.8], [34, 28.8]), SC.line([17, 28.8], [17, G], 'prt'), SC.line([32, 28.8], [32, G], 'prt')] }),
-    fly: eq => {
-      const q = w => ({ view: 'f', p: [24, 26], leg: [4, 4], arm: { to: w, b: -1 } });
-      const cab = eq === 'cable';
-      return { keys: [q([35.5, 12.5]), q([25.4, 22.4])], key: 0, props: cab ? [['cable', 'w', [46, 3]], ['cable', 'w2', [2, 3]]] : [['grip', 'w'], ['grip', 'w2']], scene: [SC.floor(14, 34)] };
+    benchdip: () => {
+      const q = sy => ({ anc: ['s', 15.4, sy], t: 6, leg: { to: [31, G], b: -1 }, ft: 160, arm: { to: [14.4, 33.8], b: 1 } });
+      return { keys: [q(22.8), q(28.4)], key: 1, props: [], scene: [SC.box(2, 34, 13.6, 10), SC.floor(2, 36)] };
     },
+    machdip: () => {
+      const q = w => ({ p: [15, 35], t: 0, leg: [90, 0], arm: { to: ['n', w[0], w[1], 'w'], b: 1 } });
+      return { keys: [q([1.6, 6]), q([0.8, 11.3])], key: 1, props: [['grip', 'w']], scene: seatSide.concat([SC.box(9.6, 20, 2.6, 15.6)]) };
+    },
+    // Lying fly, seen from the feet: the arms sweep in the picture's plane
+    dbfly: (eq, o = {}) => {
+      const py = o.py || 30.8, q = w => ({ view: 'f', p: [24, py], tf: o.tf || 0.12, hs: o.tf ? 1 : 0.8, leg: { to: [34, G], b: -1 }, arm: { to: w, b: 1 } });
+      return { keys: [q(o.hi || [25.3, 19.4]), q(o.lo || [35.6, 31.4])], key: 1, props: [['db', 'w'], ['db', 'w2']], scene: o.scene || [SC.box(20.4, 31.6, 7.2, 2.6), SC.line([24, 34.2], [24, G], 'prt'), SC.line([18.6, G], [29.4, G], 'prt')] };
+    },
+    incfly: () => POSE.dbfly(null, { py: 33.6, tf: 0.55, hi: [25.3, 16.6], lo: [36.4, 29], scene: [SC.box(20, 17.4, 8, 16.4), SC.box(19.4, 33.6, 9.2, 2.4), SC.line([24, 36], [24, G], 'prt'), SC.line([18.6, G], [29.4, G], 'prt')] }),
+    // Cable flys, standing, seen from the front: the arms shorten as the hands come toward the viewer
+    fly: (eq, lvl = 'mid') => {
+      const P = { mid: [[37, 16.4], [25.6, 19.8], [45, 15]], low: [[35, 30.4], [25.4, 17.6], [45, 42.6]], high: [[35.8, 6.8], [25.4, 27.4], [45, 3]] }[lvl];
+      const q = (w, as) => ({ view: 'f', p: [24, 26], leg: [4, 4], arm: { to: w, b: -1 }, as: [as, as] });
+      const cab = eq === 'cable';
+      return { keys: [q(P[0], 1), q(P[1], 0.55)], key: 0, props: cab ? [['cable', 'w', P[2]], ['cable', 'w2', [48 - P[2][0], P[2][1]]], ['grip', 'w'], ['grip', 'w2']] : [['grip', 'w'], ['grip', 'w2']], scene: [SC.floor(14, 34)] };
+    },
+    lowhigh: () => POSE.fly('cable', 'low'),
+    highlow: () => POSE.fly('cable', 'high'),
+    pecdeck: (eq, rev) => {
+      const open = seatF({ arm: { to: rev ? [37, 16.6] : [35.4, 19.4], b: -1 }, as: [1, 1] }), shut = seatF({ arm: { to: rev ? [25.6, 21.6] : [25.2, 23.4], b: -1 }, as: rev ? [0.34, 0.34] : [0.5, 0.5] });
+      return { keys: rev ? [shut, open] : [open, shut], key: 1, props: [['grip', 'w'], ['grip', 'w2']], scene: [SC.box(20, 13, 8, 19), SC.box(18, 33, 12, 2.4), SC.line([24, 35.4], [24, G], 'prt'), SC.floor(14, 34)] };
+    },
+    revpecdeck: () => POSE.pecdeck(null, true),
+    // ----- Shoulders
     ohp: eq => {
       const q = w => st({ arm: { to: w, b: 1 } });
       return { keys: [q(['n', 2.4, 0.6, 'w']), q(['n', 0.6, -11.2, 'w'])], key: 1, props: handProps(eq), scene: [SC.floor(10, 34)] };
+    },
+    dbohp: (eq = 'dumbbell', o = {}) => {
+      const q = w => ({ p: [16, 35], t: -6, leg: [90, 0], arm: { to: ['n', w[0], w[1], 'w'], b: 1 } });
+      return { keys: [q(o.lo || [2.6, 0.6]), q(o.hi || [0.4, -11.2])], key: 1, props: o.props || handProps(eq), scene: (o.scene || [SC.line([14.2, 36.4], [12.6, 19.4])]).concat([SC.line([10, 36.7], [23, 36.7]), SC.line([16.5, 36.7], [16.5, G], 'prt')]) };
+    },
+    machohp: () => POSE.dbohp('machine', { lo: [3, 1], hi: [1.4, -10.8], scene: [SC.box(11, 18, 2.8, 17.6), SC.line([22, G], [22, 10], 'prt'), SC.line([22, 10], [17.6, 10], 'prt')] }),
+    smithohp: () => POSE.dbohp('smith', { lo: [2.8, 0.8], hi: [2.8, -10.4], props: [['plate', 'w']], scene: [SC.line([14.2, 36.4], [12.6, 19.4]), ...SC.rail(17.6, 4)] }),
+    arnold: () => {
+      const q = arm => fr({ arm });
+      return { keys: [q([-12, 178]), q([84, 178]), q([164, 176])], seq: [[0, 0.1, 0.2], [1, 0, 0.2], [2, 0.12, 0.2], [1, 0, 0.18]], dur: 3.2, key: 2, props: [['db', 'w'], ['db', 'w2']], scene: [SC.floor(14, 34)] };
+    },
+    landmine: () => {
+      const q = w => ({ p: [19.6, 26.4], t: 12, leg: { to: [25.5, G], b: -1 }, leg2: { to: [13.5, G], b: -1 }, ft2: 60, arm: { to: w, b: 1 }, arm2: [10, 12] });
+      return { keys: [q([24.6, 16.6]), q([32.2, 9.8])], key: 1, props: [['lbar', [46, 43.4]]], scene: [SC.floor(8, 46)] };
     },
     pike: () => {
       const q = (t, b) => ({ anc: ['a', 11, 43.2], t, leg: [-24, -24], ft: 90, arm: { to: [31.5, 43.6], b } });
       return { keys: [q(140, -1), q(158, -1)], key: 0, props: [], scene: [SC.floor(4, 42)] };
     },
-    lateral: eq => ({ keys: [{ view: 'f', p: [24, 26], leg: [4, 4], arm: [14, 10] }, { view: 'f', p: [24, 26], leg: [4, 4], arm: [86, 92] }], key: 1, props: eq === 'cable' ? [['cable', 'w', [10, G]]] : [['db', 'w'], ['db', 'w2']], scene: [SC.floor(14, 34)] }),
-    uprow: () => ({ keys: [{ view: 'f', p: [24, 26], leg: [4, 4], arm: { to: [25.6, 26.4], b: -1 } }, { view: 'f', p: [24, 26], leg: [4, 4], arm: { to: [25.6, 15.6], b: -1 } }], key: 1, props: [['fbar']], scene: [SC.floor(14, 34)] }),
+    hspu: () => {
+      const q = ny => ({ anc: ['n', 22, ny], t: 184, leg: [198, 198], ft: 200, arm: { to: [24.8, 43.6], b: -1 } });
+      return { keys: [q(32.4), q(37.4)], key: 0, props: [], scene: [SC.floor(12, 34), SC.line([15.4, G], [15.4, 1], 'pr')] };
+    },
+    pushpress: () => {
+      const rack = { to: ['n', 2.6, 0.4, 'w'], b: 1 };
+      return { keys: [st({ arm: rack }), st({ t: 4, leg: [26, -14], arm: rack }), st({ anc: ['a', 22.4, 42.6], ft: 56, arm: { to: ['n', 0.6, -11.2, 'w'], b: 1 } })], seq: [[0, 0.1, 0.12], [1, 0, 0.12], [2, 0.16, 0.3]], dur: 2.8, key: 2, props: [['plate', 'w']], scene: [SC.floor(10, 34)] };
+    },
+    lateral: eq => ({ keys: [fr({ arm: [14, 10] }), fr({ arm: [86, 92] })], key: 1, props: eq === 'cable' ? [['cable', 'w', [10, G]]] : [['db', 'w'], ['db', 'w2']], scene: [SC.floor(14, 34)] }),
+    cablelat: () => ({ keys: [fr({ arm: [12, 8], arm2: [8, 6] }), fr({ arm: [88, 92], arm2: [8, 6] })], key: 1, props: [['grip', 'w'], ['cable', 'w', [11, 42.4]]], scene: [SC.floor(9, 34)] }),
+    machlat: () => {
+      const q = a => seatF({ arm: [a, a + 24], as: [1, 0.3] });
+      return { keys: [q(14), q(86)], key: 1, props: [['pad', 'e'], ['pad', 'e2']], scene: [SC.box(20, 13, 8, 19), SC.box(18, 33, 12, 2.4), SC.line([24, 35.4], [24, G], 'prt'), SC.floor(14, 34)] };
+    },
+    leanlat: () => {
+      const q = a => ({ view: 'f', anc: ['a', 27.4, G], t: 12, leg: [-12, -12], leg2: [12, 12], arm: [a, a + 4], arm2: { to: [19.6, 18.8], b: -1 } });
+      return { keys: [q(8), q(96)], key: 1, props: [['db', 'w']], scene: [SC.floor(12, 36), SC.line([19, G], [19, 6], 'pr')] };
+    },
+    uprow: () => ({ keys: [fr({ arm: { to: [25.6, 26.4], b: -1 } }), fr({ arm: { to: [25.6, 15.6], b: -1 } })], key: 1, props: [['fbar']], scene: [SC.floor(14, 34)] }),
     frontraise: eq => ({ keys: [st({ arm: [10, 12] }), st({ arm: [90, 90] })], key: 1, props: handProps(eq), scene: [SC.floor(10, 34)] }),
     facepull: eq => ({ keys: [st({ arm: { to: ['n', 10.8, -1.4, 'w'], b: 1 } }), st({ arm: { to: ['n', 3.4, -3.4, 'w'], b: -1 } })], key: 1, props: eq === 'cable' || eq === 'band' ? [['cable', 'w', [44, 12]]] : [['grip', 'w']], scene: [SC.floor(10, 34)] }),
+    // Bent-over reverse fly, seen from the front: torso and head drop toward the viewer
+    revfly: () => {
+      const q = a => fr({ p: [24, 27.6], tf: 0.2, hd: 180, hs: 0.85, arm: [a, a + 6] });
+      return { keys: [q(4), q(92)], key: 1, props: [['db', 'w'], ['db', 'w2']], scene: [SC.floor(14, 34)] };
+    },
+    cablerevfly: () => {
+      const q = (w, w2, as) => fr({ arm: { to: w, b: -1 }, arm2: { to: w2, b: 1 }, as: [as, as] });
+      return { keys: [q([21.8, 17.4], [26.2, 17.4], 0.6), q([37.4, 15.8], [10.6, 15.8], 1)], key: 1, props: [['cable', 'w', [4, 15]], ['cable', 'w2', [44, 15]], ['grip', 'w'], ['grip', 'w2']], scene: [SC.floor(14, 34)] };
+    },
+    pullapart: () => {
+      const q = (dx, as) => fr({ arm: { to: [24 + dx, 16.6], b: -1 }, as: [as, as] });
+      return { keys: [q(2.4, 0.34), q(12.2, 1)], key: 1, props: [['band']], scene: [SC.floor(14, 34)] };
+    },
+    // ----- Back
     pullup: () => ({ keys: [{ view: 'f', p: [24, 26.6], leg: [3, 3], arm: { to: [32.5, 6], b: -1 } }, { view: 'f', p: [24, 18.6], leg: [3, 3], arm: { to: [32.5, 6], b: -1 } }], key: 1, props: [], scene: [SC.line([8, 6], [40, 6])] }),
-    pulldown: () => ({ keys: [{ p: [19, 34], t: -10, leg: [90, 0], arm: { to: ['n', 1.6, -11.2, 'w'], b: 1 } }, { p: [19, 34], t: -10, leg: [90, 0], arm: { to: ['n', 3.4, 1.4, 'w'], b: 1 } }], key: 1, props: [['plate', 'w'], ['cable', 'w', [18.5, 2]]], scene: [SC.line([13, 35.8], [25, 35.8]), SC.line([18, 35.8], [18, G], 'prt'), SC.dot([28.4, 31.6], 1.4)] }),
+    chinup: () => {
+      const q = p => ({ p, t: -4, leg: [10, -18], arm: { to: [27.4, 6.4], b: 1 } });
+      return { keys: [q([26.6, 29]), q([25.2, 19.6])], key: 1, props: [], scene: [SC.dot([27.4, 6.4], 1.3), SC.line([16, 3.4], [36, 3.4], 'prt'), SC.line([27.4, 3.4], [27.4, 5.2], 'prt')] };
+    },
+    neutralpu: () => {
+      const q = y => ({ view: 'f', p: [24, y], leg: [3, 3], arm: { to: [28.2, 7.4], b: 1 } });
+      return { keys: [q(29.2), q(20.2)], key: 1, props: [], scene: [SC.line([10, 4], [38, 4]), SC.line([19.8, 4], [19.8, 7.8]), SC.line([28.2, 4], [28.2, 7.8])] };
+    },
+    assistpu: () => {
+      const q = p => ({ p, t: -4, leg: [2, -88], ft: -90, arm: { to: [27.4, 6.4], b: 1 } });
+      return { keys: [q([26.6, 29]), q([25.2, 19.6])], key: 1, props: [['kpad']], scene: [SC.dot([27.4, 6.4], 1.3), SC.line([16, 3.4], [36, 3.4], 'prt'), SC.line([27.4, 3.4], [27.4, 5.2], 'prt')] };
+    },
+    pulldown: (eq, o = {}) => {
+      const q = (w, t) => ({ p: [19, 34], t, leg: [90, 0], arm: { to: ['n', w[0], w[1], 'w'], b: 1 } });
+      return { keys: [q([1.6, -11.2], o.t ? o.t[0] : -10), q(o.lo || [3.4, 1.4], o.t ? o.t[1] : -10)], key: 1, props: [[o.grip ? 'grip' : 'plate', 'w'], ['cable', 'w', [18.5, 2]]], scene: [SC.line([13, 35.8], [25, 35.8]), SC.line([18, 35.8], [18, G], 'prt'), SC.dot([28.4, 31.6], 1.4)] };
+    },
+    pdcg: () => POSE.pulldown(null, { lo: [4.2, 3.6], t: [-6, -18], grip: true }),
+    pd1arm: () => {
+      const q = w => seatF({ arm: { to: w, b: 1 }, arm2: [22, 44] });
+      return { keys: [q([28.4, 9.8]), q([30.4, 21.8])], key: 1, props: [['grip', 'w'], ['cable', 'w', [28.4, 1.6]]], scene: [SC.box(18, 33, 12, 2.4), SC.line([24, 35.4], [24, G], 'prt'), SC.floor(14, 34)] };
+    },
     pullover: () => ({ keys: [st({ t: 22, leg: [10, -6], arm: [142, 142] }), st({ t: 22, leg: [10, -6], arm: [-4, -4] })], key: 1, props: [['grip', 'w'], ['cable', 'w', [42, 3]]], scene: [SC.floor(10, 34)] }),
-    row: eq => ({ keys: [st({ t: 70, leg: [18, -8], arm: { to: ['n', 0, 11.3, 'w'], b: -1 } }), st({ t: 70, leg: [18, -8], arm: { to: ['n', 3, 6], b: -1 } })], key: 1, props: handProps(eq), scene: [SC.floor(8, 38)] }),
+    dbpullover: () => {
+      const q = a => ({ p: [17, 31.4], t: 90, leg: { to: [8, G], b: 1 }, leg2: { to: [8, G], b: 1 }, arm: [a, a - 6] });
+      return { keys: [q(176), q(84)], key: 1, props: [['db', 'w']], scene: fbench };
+    },
+    row: eq => ({ keys: [st({ t: 62, leg: [24, -10], arm: { to: ['n', 0, 11.3, 'w'], b: -1 } }), st({ t: 62, leg: [24, -10], arm: { to: ['n', 3, 6], b: -1 } })], key: 1, props: handProps(eq), scene: [SC.floor(8, 38)] }),
+    pendlay: () => {
+      const q = w => st({ t: 84, leg: [60, -30], arm: { to: w, b: 1 } });
+      return { keys: [q([29.4, 40.9]), q([25.6, 34.2])], key: 1, seq: [[0, 0.24, 0.14], [1, 0.06, 0.28]], props: [['plate', 'w']], scene: [SC.floor(8, 40)] };
+    },
+    dbrow: () => {
+      const q = w => ({ p: [11.2, 26.2], t: 86, leg: { to: [13.6, G], b: -1 }, leg2: [0, -90], ft2: -90, arm: { to: w, b: 1 }, arm2: { to: [26.4, 35.3], b: 1 } });
+      return { keys: [q([23.2, 37.4]), q([18.6, 28.6])], key: 1, props: [['db', 'w']], scene: [SC.bench(1, 30, 35.6), SC.floor(1, 36)] };
+    },
+    csrow: () => {
+      const q = w => ({ p: [17.4, 31.4], t: 46, leg: { to: [11, G], b: -1 }, leg2: { to: [11, G], b: -1 }, arm: { to: w, b: 1 } });
+      return { keys: [q([25.6, 35.6]), q([21.4, 28.4])], key: 1, props: [['db', 'w']], scene: csBench };
+    },
+    tbarrow: () => {
+      const q = w => st({ t: 56, leg: [64, -26], arm: { to: w, b: 1 } });
+      return { keys: [q([27.6, 37]), q([25.4, 31.2])], key: 1, props: [['lbar', [3, 43.4]]], scene: [SC.floor(2, 38)] };
+    },
     cablerow: () => ({ keys: [{ p: [13, 37.4], t: 4, leg: { to: [30, 41], b: -1 }, arm: { to: ['n', 11.2, 1.6, 'w'], b: 1 } }, { p: [13, 37.4], t: -6, leg: { to: [30, 41], b: -1 }, arm: { to: ['n', 2.8, 7.2, 'w'], b: -1 } }], key: 1, props: [['grip', 'w'], ['cable', 'w', [44, 38.5]]], scene: [SC.line([7, 39.2], [20, 39.2]), SC.line([31.5, 38], [31.5, G], 'prt')] }),
+    machrow: () => {
+      const q = w => ({ p: [14, 35], t: 8, leg: [90, 0], arm: { to: w, b: 1 } });
+      return { keys: [q([27, 24.6]), q([19.4, 26.4])], key: 1, props: [['grip', 'w']], scene: seatSide.concat([SC.box(17.8, 17.6, 2.4, 11), SC.line([29.4, 23], [29.4, G], 'prt')]) };
+    },
+    sealrow: () => {
+      const q = w => ({ p: [19, 20.2], t: 90, leg: [-90, -90], ft: 0, arm: { to: w, b: 1 } });
+      return { keys: [q([30.2, 31.6]), q([27.8, 25.6])], key: 1, props: [['plate', 'w']], scene: [SC.line([1, 22.2], [33, 22.2]), SC.line([4, 22.2], [4, G], 'prt'), SC.line([30, 22.2], [30, G], 'prt')] };
+    },
     invrow: () => {
       const q = al => ({ anc: ['a', 6, 43], t: 90 - al, leg: [-(90 - al), -(90 - al)], ft: 170, arm: { to: [28.4, 23], b: 1 } });
       return { keys: [q(17), q(33)], key: 1, props: [], scene: [SC.line([28.4, 23], [40, 23]), SC.line([40, 21], [40, G], 'prt'), SC.dot([28.4, 23], 1.5), SC.floor(2, 42)] };
     },
-    shrug: eq => ({ keys: [st({ arm: [4, 6] }), st({ sy: 1.9, arm: [4, 6] })], key: 1, props: handProps(eq), scene: [SC.floor(10, 34)] }),
+    shrug: eq => ({ keys: [st({ arm: [4, 6] }), st({ sy: 2.8, arm: [4, 6] })], key: 1, props: handProps(eq), scene: [SC.floor(10, 34)] }),
+    dbshrug: () => ({ keys: [fr({ arm: [3, 3] }), fr({ sy: 2.8, arm: [3, 3] })], key: 1, seq: rep(0.12, 0.3, 0.2, 0.38), props: [['db', 'w'], ['db', 'w2']], scene: [SC.floor(14, 34)] }),
+    // ----- Arms
     curl: eq => ({ keys: [st({ arm: [6, 10] }), st({ arm: [6, 152] })], key: 1, props: eq === 'cable' ? [['grip', 'w'], ['cable', 'w', [33, G]]] : handProps(eq), scene: [SC.floor(10, 36)] }),
-    pushdown: () => ({ keys: [st({ t: 8, arm: [4, 132] }), st({ t: 8, arm: [4, 4] })], key: 1, props: [['grip', 'w'], ['cable', 'w', [33, 3]]], scene: [SC.floor(10, 34)] }),
-    ohext: eq => ({ keys: [st({ arm: [176, -14] }), st({ arm: [176, 178] })], key: 0, props: eq === 'cable' ? [['grip', 'w'], ['cable', 'w', [10, 34]]] : handProps(eq === 'barbell' ? 'ezbar' : eq), scene: [SC.floor(10, 34)] }),
-    skull: eq => {
-      const q = fa => ({ p: [17, 31.4], t: 90, leg: { to: [8, G], b: 1 }, arm: [166, fa] });
-      return { keys: [q(62), q(170)], key: 0, props: handProps(eq === 'barbell' ? 'ezbar' : eq), scene: SC.bench(10, 33, 33) };
+    cablecurl: () => POSE.curl('cable'),
+    // Front-view curl: the forearm swings toward the viewer, so it shortens to a point and comes back pointing up
+    ezcurl: (eq, bar = 'ez') => {
+      const q = (fa, as) => fr({ arm: [4, fa], as: [1, as] });
+      return { keys: [q(2, 1), q(2, 0.06), q(178, 0.06), q(178, 0.92)], seq: [[0, 0.1, 0.18], [1, 0, 0.02], [2, 0, 0.18], [3, 0.12, 0.2], [2, 0, 0.02], [1, 0, 0.2]], key: 3, props: [[bar]], scene: [SC.floor(14, 34)] };
     },
+    revcurl: () => ({ ...POSE.ezcurl(null, 'fbar'), keys: [fr({ arm: [4, 2], as: [1, 1] }), fr({ arm: [4, 2], as: [1, 0.06] }), fr({ arm: [4, 178], as: [1, 0.06] }), fr({ arm: [8, 172], as: [1, 0.74] })] }),
+    altcurl: () => {
+      const dn = [6, 10], up = [6, 152], q = (a, b) => st({ arm: a, arm2: b });
+      return { keys: [q(dn, dn), q(up, dn), q(dn, up)], seq: [[0, 0.04, 0.2], [1, 0.08, 0.2], [0, 0.04, 0.2], [2, 0.08, 0.2]], dur: 3.6, key: 1, props: [['db', 'w'], ['db', 'w2']], scene: [SC.floor(10, 36)] };
+    },
+    hammer: () => ({ keys: [st({ arm: [6, 8] }), st({ arm: [6, 150] })], key: 1, props: [['dbs']], scene: [SC.floor(10, 36)] }),
+    inccurl: () => {
+      const q = fa => ({ p: [17.4, 35], t: -34, leg: [90, 0], arm: [-2, fa] });
+      return { keys: [q(-2), q(150)], key: 1, props: [['db', 'w']], scene: [SC.line([16, 36.2], [8.8, 25.4]), SC.line([10, 36.8], [24, 36.8]), SC.line([15.5, 36.8], [15.5, G], 'prt')] };
+    },
+    preacher: (eq, mach) => {
+      const q = fa => ({ p: [14.6, 35], t: 4, leg: [90, 0], arm: [52, fa] });
+      return { keys: [q(70), q(170)], key: 1, props: [[mach ? 'grip' : 'plate', 'w']], scene: [SC.line([15.4, 26.4], [23.2, 32.4]), SC.line([20.4, 30.2], [20.4, G], 'prt'), SC.line([9, 36.7], [19, 36.7])].concat(mach ? [SC.wheel([20.1, 27.6], 2.2), SC.line([20.1, 25.4], [20.1, 12], 'prt')] : []) };
+    },
+    machpreacher: () => POSE.preacher(null, true),
+    bayescurl: () => {
+      const q = fa => ({ p: [21, 26.2], t: 8, leg: { to: [27.4, G], b: -1 }, leg2: { to: [14.6, G], b: -1 }, ft2: 60, arm: [-26, fa], arm2: [8, 12] });
+      return { keys: [q(-26), q(146)], key: 1, props: [['grip', 'w'], ['cable', 'w', [3, 30]]], scene: [SC.floor(8, 38)] };
+    },
+    conccurl: () => {
+      const q = fa => ({ p: [15, 35], t: 38, leg: [90, 0], leg2: [86, 4], arm: [6, fa], arm2: [44, 78] });
+      return { keys: [q(2), q(160)], key: 1, props: [['db', 'w']], scene: [SC.line([8, 36.7], [20, 36.7]), SC.line([14, 36.7], [14, G], 'prt')] };
+    },
+    spider: () => {
+      const q = fa => ({ p: [17.4, 31.4], t: 46, leg: { to: [11, G], b: -1 }, leg2: { to: [11, G], b: -1 }, arm: [2, fa] });
+      return { keys: [q(2), q(150)], key: 1, props: [['db', 'w']], scene: csBench };
+    },
+    pushdown: () => ({ keys: [st({ t: 8, arm: [4, 132] }), st({ t: 8, arm: [4, 4] })], key: 1, props: [['grip', 'w'], ['cable', 'w', [33, 3]]], scene: [SC.floor(10, 34)] }),
+    // Overhead extensions: the forearm turns back and up over the head, never through it
+    ohext: eq => ({ keys: [st({ arm: [176, -14] }), st({ arm: [176, -182] })], key: 0, props: eq === 'cable' ? [['grip', 'w'], ['cable', 'w', [10, 34]]] : handProps(eq === 'barbell' ? 'ezbar' : eq), scene: [SC.floor(10, 34)] }),
+    ohcable: () => {
+      const q = fa => ({ p: [20, 26.6], t: 26, leg: { to: [27.6, G], b: -1 }, leg2: { to: [13.2, G], b: -1 }, ft2: 60, arm: [154, fa] });
+      return { keys: [q(-34), q(-206)], key: 1, props: [['grip', 'w'], ['cable', 'w', [3, 30]]], scene: [SC.floor(8, 40)] };
+    },
+    skull: (eq, fa0 = 62) => {
+      const q = fa => ({ p: [17, 31.4], t: 90, leg: { to: [8, G], b: 1 }, arm: [166, fa] });
+      return { keys: [q(fa0), q(170)], key: 0, props: eq === 'dumbbell' ? [['db', 'w']] : handProps(eq === 'barbell' ? 'ezbar' : eq), scene: fbench };
+    },
+    dbskull: () => POSE.skull('dumbbell', 76),
     kickback: () => ({ keys: [st({ t: 72, leg: [16, -8], arm: [-74, 0] }), st({ t: 72, leg: [16, -8], arm: [-74, -82] })], key: 1, props: [['db', 'w']], scene: [SC.floor(8, 38)] }),
-    wrist: () => ({ keys: [{ p: [15, 33], t: 0, leg: [90, 0], arm: [38, 92] }, { p: [15, 33], t: 0, leg: [90, 0], arm: [38, 120] }], key: 1, props: [['db', 'w']], scene: [SC.line([9, 34.8], [19, 34.8]), SC.line([14, 34.8], [14, G], 'prt')] }),
+    wrist: () => {
+      const q = hw => ({ p: [15, 35], t: 36, leg: [90, 0], arm: [4, 90], hw });
+      return { keys: [q(26), q(150)], key: 1, props: [['db', 'hn']], scene: [SC.line([9, 36.7], [20, 36.7]), SC.line([14, 36.7], [14, G], 'prt')] };
+    },
+    revwrist: () => {
+      const q = hw => ({ anc: ['k', 12.4, 42.6], t: 50, leg: [0, -90], ft: -90, arm: [8, 90], hw });
+      return { keys: [q(18), q(118)], key: 1, props: [['db', 'hn']], scene: [SC.line([18, 32.8], [27.6, 32.8]), SC.line([22.8, 32.8], [22.8, G], 'prt'), SC.floor(2, 32)] };
+    },
     hang: () => ({ keys: [{ view: 'f', p: [24, 26.6], leg: [3, 3], arm: { to: [32.5, 6], b: -1 } }, { view: 'f', p: [24.6, 26.6], leg: [6, 1], arm: { to: [32.5, 6], b: -1 } }], key: 0, props: [], scene: [SC.line([8, 6], [40, 6])] }),
     carry: eq => {
       const q = (a, b) => st({ anc: null, p: [22, 26.4], leg: a, leg2: b, arm: [0, 0], arm2: [0, 0] });
       return { keys: [q([24, -4], [-20, -32]), q([-20, -32], [24, -4])], loop: true, key: 0, props: handProps(eq === 'other' ? 'kettlebell' : eq, true), scene: [SC.floor(8, 38)] };
     },
+    suitcase: () => {
+      const q = (l1, l2) => fr({ p: [24, 26.2], leg: [2, 2], ls: l1, ls2: l2, arm: [3, 3], arm2: [24, 30] });
+      return { keys: [q([1, 1], [0.7, 1]), q([0.7, 1], [1, 1])], loop: true, dur: 1.5, key: 0, props: [['db', 'w']], scene: [SC.floor(14, 34)] };
+    },
+    // ----- Core
     plank: () => {
       const q = al => ({ anc: ['a', 5, 42.8], t: 90 - al, leg: [-(90 - al), -(90 - al)], ft: 160, arm: { to: [39, 43.4], b: -1 } });
       return { keys: [q(10.5), q(9)], key: 0, props: [], scene: [SC.floor(2, 44)] };
     },
-    hlr: knees => ({ keys: [{ p: [24, 28.2], t: 0, leg: [4, 4], arm: { to: [24.6, 5.5], b: 1 } }, { p: [24, 28.2], t: -6, leg: knees ? [96, 4] : [88, 88], arm: { to: [24.6, 5.5], b: 1 } }], key: 1, props: [], scene: [SC.line([14, 5.5], [36, 5.5])] }),
+    // Side planks, seen facing the chest: the body is a diagonal, the lower forearm points at the viewer
+    sideplank: () => {
+      const q = t => ({ view: 'f', anc: ['a', 6, 43.2], t, leg: [-t, -t], leg2: [t, t], arm: { to: [34, 43.4], b: 1 }, as: [1, 0.25], arm2: [174, 176] });
+      return { keys: [q(86), q(73)], key: 1, seq: rep(0.1, 0.34, 0.2, 0.36), props: [], scene: [SC.floor(2, 44)] };
+    },
+    copenhagen: () => {
+      const q = t => ({ view: 'f', anc: ['a2', 7.6, 34.4], t, leg: [-60, -24], leg2: [t, t], arm: { to: [35, 43.4], b: 1 }, as: [1, 0.25], arm2: [174, 176] });
+      return { keys: [q(96), q(78)], key: 1, seq: rep(0.1, 0.34, 0.2, 0.36), props: [], scene: [SC.box(0, 34.8, 10.6, 9.2), SC.floor(0, 44)] };
+    },
+    hlr: (eq, knees) => ({ keys: [{ p: [24, 28.2], t: 0, leg: [4, 4], arm: { to: [24.6, 5.5], b: 1 } }, { p: [24, 28.2], t: -6, leg: knees ? [96, 4] : [88, 88], arm: { to: [24.6, 5.5], b: 1 } }], key: 1, props: [], scene: [SC.line([14, 5.5], [36, 5.5])] }),
+    hlrk: () => POSE.hlr(null, true),
     crunch: () => {
       const q = t => ({ p: [25, 42.2], t, leg: { to: [33.5, 43.4], b: -1 }, arm: { to: ['n', 2.3, 3], b: 1 } });
       return { keys: [q(-90), q(-60)], key: 1, props: [], scene: [SC.floor(4, 42)] };
     },
+    cablecrunch: () => {
+      const q = (t, hd) => ({ anc: ['k', 15, 42.8], t, hd, leg: [0, -90], ft: -90, arm: { to: ['n', 2.6, 1.6], b: 1 } });
+      return { keys: [q(22, 0), q(76, 26)], key: 1, props: [['grip', 'w'], ['cable', 'w', [34, 3]]], scene: [SC.floor(4, 40)] };
+    },
+    machcrunch: () => {
+      const q = (t, hd) => ({ p: [15, 35], t, hd, leg: [90, 0], arm: { to: ['n', 2.4, 1.8], b: 1 } });
+      return { keys: [q(-6, 0), q(34, 20)], key: 1, props: [['grip', 'w']], scene: seatSide.concat([SC.line([12.8, 36.4], [11, 20])]) };
+    },
+    declinesitup: () => {
+      const q = t => ({ p: [14, 29], t, leg: [-100, -12], leg2: [-100, -12], arm: { to: ['n', 2.4, 3.2], b: 1 } });
+      return { keys: [q(104), q(14)], key: 1, seq: rep(0.08, 0.36, 0.08, 0.48), props: [], scene: declineSc };
+    },
+    russiantwist: () => {
+      const q = (dx, t) => ({ view: 'f', p: [24, 37.6], t, tf: 0.86, leg: [128, 40], ls: [0.45, 0.9], arm: { to: [24 + dx, 29], b: 1 }, arm2: { to: [24 + dx, 29], b: -1 } });
+      return { keys: [q(7, 8), q(-7, -8)], key: 0, dur: 2.2, props: [['ball', 'w']], scene: [SC.floor(12, 36)] };
+    },
     abwheel: () => ({ keys: [{ anc: ['k', 13, 43], t: 58, leg: [8, -90], arm: { to: [23.5, 41.6], b: -1 } }, { anc: ['k', 13, 43], t: 82, leg: [-62, -90], arm: { to: [42, 41.6], b: -1 } }], key: 1, props: [['wheel', 'w']], scene: [SC.floor(2, 46)] }),
-    deadbug: () => ({ keys: [{ p: [26, 42.2], t: -90, leg: [180, 90], arm: [180, 180] }, { p: [26, 42.2], t: -90, leg: [180, 90], leg2: [98, 98], arm: [-96, -96], arm2: [180, 180] }], key: 1, props: [], scene: [SC.floor(2, 46)] }),
-    birddog: () => ({ keys: [{ anc: ['k', 21, 43], t: 77, leg: [0, -90], arm: [0, 0] }, { anc: ['k', 21, 43], t: 77, leg: [0, -90], leg2: [-92, -92], ft2: -88, arm: [93, 93], arm2: [0, 0] }], key: 1, props: [], scene: [SC.floor(2, 46)] }),
+    deadbug: () => ({ keys: [{ p: [26, 42.2], t: -90, leg: [180, 90], arm: [180, 180] }, { p: [26, 42.2], t: -90, leg: [180, 90], leg2: [98, 98], arm: [264, 264], arm2: [180, 180] }], key: 1, props: [], scene: [SC.floor(2, 46)] }),
+    birddog: () => ({ keys: [{ anc: ['k', 21, 43], t: 77, leg: [0, -90], ft: -88, arm: [0, 0] }, { anc: ['k', 21, 43], t: 77, leg: [0, -90], leg2: [-92, -92], ft: -88, arm: [93, 93], arm2: [0, 0] }], key: 1, props: [], scene: [SC.floor(2, 46)] }),
     pallof: () => ({ keys: [st({ arm: { to: ['n', 3, 2.6, 'w'], b: 1 } }), st({ arm: { to: ['n', 11.2, 1.8, 'w'], b: 1 } })], key: 1, props: [['grip', 'w'], ['cable', 'w', [4, 16]]], scene: [SC.floor(10, 36)] }),
-    getup: () => ({ keys: [{ p: [24, 42.2], t: -90, leg: [94, 94], arm: [180, 180], arm2: { to: [8, 43.6], b: 1 } }, { p: [24, 42.2], t: -42, leg: [94, 94], arm: [178, 178], arm2: { to: [8, 43.6], b: 1 } }], key: 1, props: [['kb', ['w', 0, -4.2, 'w']]], scene: [SC.floor(2, 46)] }),
-    clean: () => ({ keys: [st({ t: 68, leg: [70, -25], arm: { to: [27.3, 40.6], b: -1 } }), st({ t: 0, arm: { to: ['n', 2.6, 0.4], b: 1 } })], key: 1, props: [['plate', 'w']], scene: [SC.floor(8, 38)] }),
-    thruster: eq => ({ keys: [st({ t: 26, leg: [86, -36], arm: { to: ['n', 2.6, 0.4], b: 1 } }), st({ arm: { to: ['n', 0.6, -11.2, 'w'], b: 1 } })], key: 1, props: handProps(eq === 'barbell' ? 'barbell' : 'dumbbell'), scene: [SC.floor(10, 36)] }),
-    boxjump: () => ({ keys: [{ anc: ['a', 10, G], t: 40, leg: [62, -30], arm: [-62, -62] }, { anc: ['a', 31, 31.6], t: 30, leg: [56, -26], arm: [76, 76] }], key: 0, props: [], scene: [SC.box(26, 32, 15, 12), SC.floor(2, 44)] }),
+    woodchop: () => {
+      const q = (w, t) => ({ view: 'f', p: [24, 26.8], t, leg: { to: [30.5, G], b: -1 }, arm: { to: w, b: -1 }, arm2: { to: w, b: 1 } });
+      return { keys: [q([16.4, 9.8], -8), q([28.6, 25.4], 10)], key: 1, props: [['grip', 'w'], ['cable', 'w', [4.4, 4]]], scene: [SC.floor(10, 38)] };
+    },
+    // Turkish get-up: lie, sit up on the hand, kneel, stand, and back down the same way
+    getup: () => {
+      const q = (p, t, leg, leg2, hand) => ({ p, t, leg, leg2, arm: [180, 180], arm2: { to: hand, b: 1 } });
+      const keys = [q([24, 42.2], -90, [94, 94], [94, 94], [8, 43.6]), q([22.6, 41.6], -42, [124, 8], [94, 94], [10.4, 43.6]), q([21, 34], 0, [90, 0], [0, -90], [19.6, 34.6]), q([22, 26], 0, [0, 0], [0, 0], [21.4, 37.4])];
+      return { keys, seq: [[0, 0.08, 0.16], [1, 0.04, 0.16], [2, 0.04, 0.16], [3, 0.1, 0.16], [2, 0.04, 0.16], [1, 0.04, 0.16]], dur: 6, key: 1, props: [['kb', ['w', 0, -4.2, 'w']]], scene: [SC.floor(2, 46)] };
+    },
+    // ----- Power
+    clean: () => ({ keys: [st({ t: 68, leg: [70, -25], arm: { to: [27.3, 40.6], b: -1 } }), st({ anc: ['a', 22.6, 42.2], t: -6, leg: [-4, 4], ft: 50, sy: 1.6, arm: { to: ['n', 1.2, 11.2, 'w'], b: -1 } }), st({ t: 6, leg: [36, -16], arm: { to: ['n', 2.6, 0.4, 'w'], b: 1 } })], seq: [[0, 0.12, 0.16], [1, 0, 0.08], [2, 0.22, 0.3]], dur: 2.8, key: 2, props: [['plate', 'w']], scene: [SC.floor(8, 38)] }),
+    thruster: eq => {
+      const rack = { to: ['n', 2.6, 0.4], b: 1 };
+      return { keys: [st({ t: 2, arm: rack }), st({ t: 26, leg: [86, -36], arm: rack }), st({ arm: { to: ['n', 0.6, -11.2], b: 1 } })], seq: [[0, 0.06, 0.22], [1, 0.02, 0.22], [2, 0.12, 0.22]], dur: 3, key: 2, props: handProps(eq === 'barbell' ? 'barbell' : 'dumbbell'), scene: [SC.floor(10, 36)] };
+    },
+    boxjump: () => {
+      const keys = [{ anc: ['a', 10, G], t: 40, leg: [62, -30], arm: [-62, -62] }, { anc: ['a', 19, 28.4], t: 22, leg: [100, -28], arm: [126, 126] }, { anc: ['a', 30, 31.6], t: 34, leg: [70, -28], arm: [84, 84] }, { anc: ['a', 30, 31.6], t: 2, leg: [0, 0], arm: [8, 12] }];
+      return { keys, seq: [[0, 0.12, 0.1], [1, 0, 0.1], [2, 0.08, 0.14], [3, 0.14, 0.3]], dur: 3.4, key: 2, props: [], scene: [SC.box(26, 32, 15, 12), SC.floor(2, 44)] };
+    },
+    burpee: () => {
+      const A = { anc: ['a', 22, G], t: 0, leg: [0, 0], ft: 90, arm: { to: [22.8, 26.6], b: 1 } };
+      const B = { anc: ['a', 18, G], t: 62, leg: [100, -42], ft: 90, arm: { to: [30, 43.6], b: -1 } };
+      const C = { anc: ['a', 5, 42.2], t: 72, leg: [-72, -72], ft: 22, arm: { to: [30, 43.6], b: -1 } };
+      const D = { anc: ['a', 5, 42.2], t: 84, leg: [-84, -84], ft: 8, arm: { to: [30, 43.6], b: -1 } };
+      const E = { anc: ['a', 22, 38.4], t: 0, leg: [2, -6], ft: 30, arm: { to: [23.6, 4.2], b: 1 } };
+      return { keys: [A, B, C, D, E], seq: [[0, 0.04, 0.1], [1, 0, 0.08], [2, 0, 0.1], [3, 0.04, 0.1], [2, 0, 0.08], [1, 0, 0.1], [4, 0.02, 0.12]], dur: 4, key: 2, props: [], scene: [SC.floor(2, 42)] };
+    },
     jump: () => ({ keys: [{ anc: ['a', 22, G], t: 44, leg: [72, -32], arm: [-34, -34] }, { anc: ['a', 22, 38.5], t: 0, leg: [6, -6], ft: 40, arm: [156, 170] }], key: 0, props: [], scene: [SC.floor(10, 36)] }),
     slam: () => ({ keys: [st({ arm: [158, 172] }), st({ t: 52, leg: [52, -22], arm: [14, 14] })], key: 0, props: [['ball', 'w']], scene: [SC.floor(8, 38)] }),
     sled: () => {
       const q = (a, b) => ({ p: [16, 30.5], t: 52, leg: a, leg2: b, arm: { to: [32.6, 25.6], b: -1 } });
       return { keys: [q([42, -26], [-26, -46]), q([-26, -46], [42, -26])], loop: true, key: 0, props: [], scene: [SC.line([33, 24], [33, 37]), SC.box(31, 37, 13, 7), SC.floor(2, 46)] };
     },
-    run: tread => {
+    // ----- Cardio
+    run: (eq, tread) => {
       const q = (a, b, c, d) => ({ p: [22, 26.6], t: 12, leg: a, leg2: b, arm: c, arm2: d });
       return { keys: [q([46, -16], [-34, -96], [-46, 26], [46, 120]), q([-34, -96], [46, -16], [46, 120], [-46, 26])], loop: true, key: 0, props: [], dur: 1.1, scene: tread ? [SC.line([6, 45.4], [40, 45.4]), SC.line([38, 45.4], [41, 30])] : [SC.floor(6, 40)] };
     },
+    tread: () => POSE.run(null, true),
     walk: () => {
       const q = (a, b, c, d) => ({ p: [22, 26.2], t: 3, leg: a, leg2: b, arm: c, arm2: d });
       return { keys: [q([24, -6], [-20, -34], [-24, -10], [24, 40]), q([-20, -34], [24, -6], [24, 40], [-24, -10])], loop: true, key: 0, props: [], dur: 1.6, scene: [SC.floor(6, 40)] };
     },
-    bike: () => {
-      const c = [24, 37.4], r = 4.4, ped = a => [c[0] + r * Math.sin(a * R), c[1] - r * Math.cos(a * R)];
-      const q = a => ({ p: [16.6, 24.2], t: 30, leg: { to: ped(a), b: -1 }, leg2: { to: ped(a + 180), b: -1 }, ft: 100, arm: { to: [31.4, 21], b: -1 } });
-      return { keys: [q(0), q(90), q(180), q(270)], loop: true, ease: false, key: 0, props: [], dur: 1.3, scene: [SC.wheel([10, 38], 5.6), SC.wheel([38, 38], 5.6), SC.line([10, 38], [24, 37.4]), SC.line([24, 37.4], [17, 25.6]), SC.line([17, 25.6], [31, 22.6]), SC.line([31, 22.6], [38, 38]), SC.line([14.5, 25.4], [19.5, 25.4])] };
+    // Walking up a tilted treadmill: the planted foot slides back with the belt
+    inclinewalk: () => {
+      const y = x => 44.6 - (x - 4) * 0.13;
+      const q = (py, a, b, fa, fb, c, d) => ({ p: [21.6, py], t: 6, leg: { to: a, b: -1 }, leg2: { to: b, b: -1 }, ft: fa, ft2: fb, arm: c, arm2: d });
+      const keys = [q(25.4, [27.4, y(27.4) - 1.2], [15.2, y(15.2) - 2.2], 104, 54, [-26, -6], [24, 50]), q(24.6, [21.4, y(21.4) - 1.2], [23, y(23) - 4.6], 98, 96, [0, 10], [0, 10]),
+        q(25.4, [15.2, y(15.2) - 2.2], [27.4, y(27.4) - 1.2], 54, 104, [24, 50], [-26, -6]), q(24.6, [23, y(23) - 4.6], [21.4, y(21.4) - 1.2], 96, 98, [0, 10], [0, 10])];
+      return { keys, loop: true, ease: false, dur: 1.8, key: 0, props: [], scene: [SC.line([4, y(4)], [42, y(42)], 'pr'), SC.line([39.4, y(39.4)], [37.6, 25.6], 'prt'), SC.line([37.6, 25.6], [32, 25.6], 'pr')] };
     },
+    // Stair climber with pedals that take turns
+    stairs: () => {
+      const q = hi => ({ p: [21, 24.4], t: 6, leg: { to: hi ? [24.4, 37.4] : [23.2, 42.2], b: -1 }, leg2: { to: hi ? [23.2, 42.2] : [24.4, 37.4], b: -1 }, arm: { to: [30.4, 24.4], b: 1 } });
+      return { keys: [q(true), q(false)], seq: [[0, 0.1, 0.4], [1, 0.1, 0.4]], dur: 1.6, key: 0, props: [['pedal', 'a'], ['pedal', 'a2']], scene: [SC.line([31.4, 24.4], [33.6, G], 'prt'), SC.line([30.2, 24.4], [33.2, 24.4]), SC.line([14, G + 0.4], [36, G + 0.4], 'pr')] };
+    },
+    elliptical: () => {
+      const E = th => [22.6 + 5.4 * Math.cos(th * R), 38.8 + 2.2 * Math.sin(th * R)], H = th => [30.4 + 3.2 * Math.cos(th * R), 22];
+      const q = th => ({ p: [21, 22.8], t: 6, leg: { to: E(th), b: -1 }, leg2: { to: E(th + 180), b: -1 }, ft: 96, ft2: 96, arm: { to: H(th + 180), b: 1 }, arm2: { to: H(th), b: 1 } });
+      return { keys: [q(0), q(90), q(180), q(270)], loop: true, ease: false, dur: 1.6, key: 0, props: [['pedal', 'a'], ['pedal', 'a2']], scene: [SC.wheel([38.4, 36.6], 4), SC.line([38.4, 36.6], [10, 42.4], 'prt'), SC.line([36.4, 33.4], [34.6, 22], 'prt'), SC.line([8, G + 0.4], [42, G + 0.4], 'pr')] };
+    },
+    bike: (eq, air) => {
+      const c = [24, 37.4], r = 4.4, ped = a => [c[0] + r * Math.sin(a * R), c[1] - r * Math.cos(a * R)];
+      const hand = a => [31.2 + 2.2 * Math.sin(a * R), 21.2 - 0.6 * Math.cos(a * R)];
+      const q = a => ({ p: [16.6, 24.2], t: 30, leg: { to: ped(a), b: -1 }, leg2: { to: ped(a + 180), b: -1 }, ft: 100, arm: { to: air ? hand(a + 180) : [31.4, 21], b: -1 }, arm2: { to: air ? hand(a) : [31.4, 21], b: -1 } });
+      const sc = [SC.wheel([10, 38], 5.6), SC.wheel([38, 38], 5.6), SC.line([10, 38], [24, 37.4]), SC.line([24, 37.4], [17, 25.6]), SC.line([17, 25.6], [31, 22.6]), SC.line([31, 22.6], [38, 38]), SC.line([14.5, 25.4], [19.5, 25.4])];
+      return { keys: [q(0), q(90), q(180), q(270)], loop: true, ease: false, key: 0, props: air ? [['lever', 'w', [33.6, 33.4]], ['lever', 'w2', [33.6, 33.4]]] : [], dur: 1.3, scene: air ? sc.slice(0, 1).concat([SC.wheel([38, 38], 5.6), SC.line([32.6, 38], [43.4, 38], 'prt'), SC.line([38, 32.6], [38, 43.4], 'prt')], sc.slice(2)) : sc };
+    },
+    airbike: () => POSE.bike(null, true),
     rower: () => ({ keys: [{ p: [21, 38.4], t: 24, leg: { to: [32, 40.6], b: -1 }, arm: { to: [33, 34], b: 1 } }, { p: [13.8, 38.4], t: -22, leg: { to: [32, 40.6], b: -1 }, arm: { to: ['n', 3.6, 7.6, 'w'], b: -1 } }], key: 1, props: [['grip', 'w'], ['cable', 'w', [41, 35.5]]], scene: [SC.line([4, 40.4], [36, 40.4]), SC.wheel([41.5, 37], 4), SC.line([4, 40.4], [4, G], 'prt'), SC.line([40, 40.4], [40, G], 'prt')] }),
     jumprope: () => ({ keys: [{ view: 'f', anc: ['a', 25.8, G], leg: [3, 3], arm: [26, 64], rq: 51 }, { view: 'f', anc: ['a', 25.8, 40.6], leg: [3, 3], ft: 40, arm: [26, 64], rq: -6 }], key: 0, props: [['rope']], dur: 0.9, scene: [SC.floor(12, 36)] }),
     swim: () => {
@@ -1133,52 +1522,101 @@ const FIG = (() => {
       return { keys: [q([92, 92], [-96, -96], [-84, -84], [-96, -96]), q([-96, -96], [92, 92], [-96, -96], [-84, -84])], loop: true, key: 0, props: [], dur: 1.8, scene: [SC.wave(23.4)] };
     },
     stretch: () => ({ keys: [{ p: [13, 42.2], t: 0, leg: [90, 90], ft: 180, arm: [150, 164] }, { p: [13, 42.2], t: 68, leg: [90, 90], ft: 180, arm: [96, 96] }], key: 1, props: [], dur: 4, scene: [SC.floor(4, 40)] }),
-    abduct: () => ({ keys: [{ view: 'f', p: [24, 26], leg: [3, 3], leg2: [3, 3], arm: [10, 10] }, { view: 'f', p: [24, 26], leg: [36, 36], leg2: [3, 3], arm: [10, 10] }], key: 1, props: [], scene: [SC.floor(14, 36)] }),
-    adduct: () => ({ keys: [{ view: 'f', p: [24, 26], leg: [34, 34], leg2: [3, 3], arm: [10, 10] }, { view: 'f', p: [24, 26], leg: [-6, -6], leg2: [3, 3], arm: [10, 10] }], key: 0, props: [], scene: [SC.floor(14, 36)] }),
+    abduct: (eq, cab) => ({ keys: [fr({ leg: [3, 3], leg2: [3, 3], arm: [10, 10], arm2: cab ? { to: [13.6, 21], b: 1 } : [10, 10] }), fr({ leg: [36, 36], leg2: [3, 3], arm: [10, 10], arm2: cab ? { to: [13.6, 21], b: 1 } : [10, 10] })], key: 1, props: cab ? [['cable', 'a', [10, 43.4]]] : [], scene: [SC.floor(10, 36)].concat(cab ? [SC.line([12.6, G], [12.6, 16], 'pr')] : []) }),
+    cableabd: () => POSE.abduct('cable', true),
+    adduct: () => ({ keys: [fr({ leg: [34, 34], leg2: [3, 3] }), fr({ leg: [-6, -6], leg2: [3, 3] })], key: 0, props: [], scene: [SC.floor(14, 36)] }),
+    // Seated hip machines, seen from the front: the thighs point at the viewer when closed and to the sides when open
+    hipM: (eq, out) => {
+      const q = (a, l) => ({ view: 'f', p: [24, 30.4], leg: [a, 0], ls: [l, 1], arm: { to: [30.4, 31.2], b: 1 } });
+      const shut = q(10, 0.3), open = q(80, 0.86), side = out ? 1.7 : -1.7;
+      return { keys: out ? [shut, open] : [open, shut], key: 1, props: [['pad', ['k', side, 0.6, 'w']], ['pad', ['k2', -side, 0.6, 'w']]], scene: [SC.box(19.6, 12, 8.8, 18.4), SC.box(16.6, 31.4, 14.8, 2.4), SC.line([24, 33.8], [24, G], 'prt'), SC.floor(12, 36)] };
+    },
+    adductM: () => POSE.hipM(null, false),
+    abductM: () => POSE.hipM(null, true),
     stand: () => ({ keys: [st({ arm: [10, 20] }), st({ arm: [40, 80] })], key: 0, props: [], scene: [SC.floor(10, 34)] })
   };
-  // ---------- Which figure an exercise gets
+  // ---------- Which figure an exercise gets: its own where the library has one, else by its name and family
   const BYID = {
-    front_squat: 'frontsquat', leg_press: 'legpress', lp_calf: 'calf', good_morning: 'goodmorning', kb_swing: 'swing', pull_through: 'rdl',
-    hip_thrust: 'thrust', mach_thrust: 'thrust', glute_bridge: 'bridge', ball_curl: 'bridge', back_ext: 'backext', step_up: 'stepup',
-    seated_curl: 'seatcurl', lying_curl: 'lyingcurl', standing_curl: 'lyingcurl', nordic: 'nordic', rev_nordic: 'revnordic', sissy_squat: 'revnordic',
-    seated_calf: 'seatcalf', pushup: 'pushup', pushup_incline: 'pushup', pushup_deficit: 'pushup', pushup_decline: 'pushup', diamond_pu: 'pushup',
-    dip: 'dip', bench_dip: 'dip', mach_dip: 'dip', mach_chest: 'chestpress', mach_incline: 'chestpress', pike_pu: 'pike', hspu: 'pike',
-    upright_row: 'uprow', lat_pd: 'pulldown', lat_pd_cg: 'pulldown', lat_pd_1arm: 'pulldown', assist_pullup: 'pullup', straight_pd: 'pullover', db_pullover: 'pullover',
-    cable_row: 'cablerow', mach_row: 'cablerow', inv_row: 'invrow', pushdown: 'pushdown', oh_cable_ext: 'ohext', oh_db_ext: 'ohext', skull: 'skull', db_skull: 'skull',
-    kickback: 'kickback', wrist_curl: 'wrist', rev_wrist: 'wrist', dead_hang: 'hang', copenhagen: 'plank', side_plank: 'plank', plank: 'plank',
-    hlr: 'hlr', hkr: 'hlrk', crunch: 'crunch', decline_situp: 'crunch', mach_crunch: 'crunch', cable_crunch: 'crunch', russian_twist: 'crunch', ab_wheel: 'abwheel',
-    dead_bug: 'deadbug', bird_dog: 'birddog', pallof: 'pallof', woodchop: 'pallof', tgu: 'getup', power_clean: 'clean', thruster: 'thruster', box_jump: 'boxjump',
-    burpee: 'jump', ball_slam: 'slam', sled_push: 'sled', run: 'run', treadmill: 'tread', incline_walk: 'walk', elliptical: 'walk', stairs: 'walk',
-    bike: 'bike', air_bike: 'bike', rower: 'rower', jump_rope: 'jumprope', swim: 'swim', hip_abd: 'abduct', cable_abd: 'abduct', hip_add: 'adduct',
-    bb_incline: 'incline', db_incline: 'incline', smith_incline: 'incline', db_incfly: 'fly', face_pull: 'facepull', band_pullapart: 'facepull',
-    deadlift: 'deadlift', sumo_dl: 'deadlift', trapbar_dl: 'deadlift', rack_pull: 'deadlift', farmer: 'carry', suitcase: 'carry'
+    bb_decline: 'decline', bb_cgbench: 'cgbench', bb_pausebench: 'pausebench', db_bench: 'dbbench', smith_bench: 'smithbench', bb_incline: 'incline', db_incline: 'incline',
+    smith_incline: 'smithincline', mach_chest: 'chestpress', mach_incline: 'machincline', pushup: 'pushup', pushup_incline: 'pushupinc', pushup_deficit: 'pushupdef',
+    pushup_decline: 'pushupdec', diamond_pu: 'diamond', dip: 'dip', bench_dip: 'benchdip', mach_dip: 'machdip', db_fly: 'dbfly', db_incfly: 'incfly', cable_fly: 'fly',
+    cable_lowhigh: 'lowhigh', cable_highlow: 'highlow', pec_deck: 'pecdeck', rev_pecdeck: 'revpecdeck', db_ohp: 'dbohp', arnold: 'arnold', mach_ohp: 'machohp',
+    smith_ohp: 'smithohp', landmine: 'landmine', pike_pu: 'pike', hspu: 'hspu', push_press: 'pushpress', cable_lat: 'cablelat', mach_lat: 'machlat', db_leanlat: 'leanlat',
+    upright_row: 'uprow', db_front: 'frontraise', db_revfly: 'revfly', cable_revfly: 'cablerevfly', face_pull: 'facepull', band_pullapart: 'pullapart',
+    chinup: 'chinup', neutral_pullup: 'neutralpu', assist_pullup: 'assistpu', lat_pd: 'pulldown', lat_pd_cg: 'pdcg', lat_pd_1arm: 'pd1arm', straight_pd: 'pullover',
+    db_pullover: 'dbpullover', pendlay: 'pendlay', db_row: 'dbrow', cs_db_row: 'csrow', cable_row: 'cablerow', tbar_row: 'tbarrow', mach_row: 'machrow', seal_row: 'sealrow',
+    inv_row: 'invrow', db_shrug: 'dbshrug', deadlift: 'deadlift', sumo_dl: 'sumo', trapbar_dl: 'trapdl', rack_pull: 'rackpull', sldl: 'sldl', sl_rdl: 'slrdl',
+    good_morning: 'goodmorning', kb_swing: 'swing', pull_through: 'pullthrough', hip_thrust: 'thrust', mach_thrust: 'machthrust', glute_bridge: 'bridge', back_ext: 'backext',
+    lowbar_squat: 'lowbar', front_squat: 'frontsquat', pause_squat: 'pausesquat', goblet_squat: 'goblet', hack_squat: 'hack', smith_squat: 'smithsquat', leg_press: 'legpress',
+    pendulum: 'pendulum', belt_squat: 'beltsquat', bw_squat: 'bwsquat', bss: 'bss', walk_lunge: 'walklunge', rev_lunge: 'revlunge', step_up: 'stepup', split_squat: 'lunge',
+    pistol: 'pistol', cossack: 'cossack', leg_ext: 'legext', rev_nordic: 'revnordic', sissy_squat: 'sissy', seated_curl: 'seatcurl', lying_curl: 'lyingcurl', nordic: 'nordic',
+    ball_curl: 'ballcurl', standing_curl: 'standcurl', hip_add: 'adductM', hip_abd: 'abductM', cable_abd: 'cableabd', copenhagen: 'copenhagen',
+    lp_calf: 'lpcalf', smith_calf: 'smithcalf', db_calf: 'dbcalf', seated_calf: 'seatcalf', ez_curl: 'ezcurl', db_curl: 'altcurl', inc_curl: 'inccurl', hammer: 'hammer',
+    preacher: 'preacher', mach_preacher: 'machpreacher', cable_curl: 'cablecurl', bayes_curl: 'bayescurl', conc_curl: 'conccurl', spider: 'spider', rev_curl: 'revcurl',
+    pushdown: 'pushdown', oh_cable_ext: 'ohcable', oh_db_ext: 'ohext', skull: 'skull', db_skull: 'dbskull', kickback: 'kickback', wrist_curl: 'wrist', rev_wrist: 'revwrist',
+    dead_hang: 'hang', farmer: 'carry', suitcase: 'suitcase', plank: 'plank', side_plank: 'sideplank', hlr: 'hlr', hkr: 'hlrk', cable_crunch: 'cablecrunch', crunch: 'crunch',
+    decline_situp: 'declinesitup', ab_wheel: 'abwheel', dead_bug: 'deadbug', pallof: 'pallof', woodchop: 'woodchop', russian_twist: 'russiantwist', mach_crunch: 'machcrunch',
+    bird_dog: 'birddog', tgu: 'getup', power_clean: 'clean', thruster: 'thruster', box_jump: 'boxjump', burpee: 'burpee', ball_slam: 'slam', sled_push: 'sled',
+    run: 'run', treadmill: 'tread', incline_walk: 'inclinewalk', elliptical: 'elliptical', stairs: 'stairs', bike: 'bike', air_bike: 'airbike', rower: 'rower',
+    jump_rope: 'jumprope', swim: 'swim'
   };
-  const BYFAM = { hpress: 'hpress', fly: 'fly', vpress: 'ohp', lateral: 'lateral', frontraise: 'frontraise', reardelt: 'facepull', vpull: 'pullup', pullover: 'pullover',
-    row: 'row', shrug: 'shrug', hinge: 'rdl', hipext: 'thrust', squat: 'squat', lunge: 'lunge', legext: 'legext', legcurl: 'seatcurl', adduct: 'adduct', abduct: 'abduct',
+  const BYFAM = { hpress: 'hpress', fly: 'fly', vpress: 'ohp', lateral: 'lateral', frontraise: 'frontraise', reardelt: 'revfly', vpull: 'pullup', pullover: 'pullover',
+    row: 'row', shrug: 'shrug', hinge: 'rdl', hipext: 'thrust', squat: 'squat', lunge: 'lunge', legext: 'legext', legcurl: 'seatcurl', adduct: 'adductM', abduct: 'abductM',
     calf: 'calf', curl: 'curl', triext: 'pushdown', forearm: 'wrist', carry: 'carry', core: 'crunch', power: 'jump', cardio: 'run', stretch: 'stretch' };
+  // Name rules for exercises without their own figure (the open database, your own): first match wins
+  const NAMES = [
+    [/hammer|neutral.grip curl|cross.?body curl/, 'hammer'], [/machine preacher|preacher.*machine/, 'machpreacher'], [/preacher|scott curl/, 'preacher'], [/concentration/, 'conccurl'],
+    [/spider curl/, 'spider'], [/bayesian|behind.the.back curl/, 'bayescurl'], [/incline.*curl|curl.*incline/, 'inccurl'], [/reverse (barbell |ez.bar |e-z bar )?curl|reverse.grip curl/, 'revcurl'],
+    [/zottman|alternat.*curl|dumbbell (bicep )?curl/, 'altcurl'], [/(ez|e-z).?bar curl/, 'ezcurl'], [/cable.*curl|curl.*cable/, 'cablecurl'],
+    [/reverse wrist|wrist extension/, 'revwrist'], [/wrist curl|wrist roller/, 'wrist'], [/dead hang|bar hang/, 'hang'], [/suitcase/, 'suitcase'], [/farmer|carry|yoke/, 'carry'],
+    [/close.grip (barbell )?bench|jm press/, 'cgbench'], [/decline.*(press|bench)/, 'decline'], [/smith.*incline|incline.*smith/, 'smithincline'], [/smith.*bench|bench.*smith/, 'smithbench'],
+    [/(dumbbell|db).*(bench|floor) press/, 'dbbench'], [/incline.*(press|bench)/, 'incline'], [/(machine|lever|hammer strength).*chest press|chest press/, 'chestpress'],
+    [/incline push-?up/, 'pushupinc'], [/decline push-?up|feet.elevated push/, 'pushupdec'], [/diamond|close.grip push-?up|triangle push/, 'diamond'], [/deficit push-?up/, 'pushupdef'],
+    [/pike/, 'pike'], [/handstand/, 'hspu'], [/push-?up|press-?up/, 'pushup'], [/bench dip|dips? - triceps|tricep dip/, 'benchdip'], [/machine dip|dip machine/, 'machdip'], [/\bdips?\b/, 'dip'],
+    [/pec deck|butterfly|machine fly/, 'pecdeck'], [/reverse (pec|machine fly|flye?s? machine)|rear delt (machine|fly machine)/, 'revpecdeck'], [/low.*(cable )?(cross|fly)|low.to.high/, 'lowhigh'],
+    [/high.to.low|high.*cable.*(cross|fly)/, 'highlow'], [/cable cross|cable fly|crossover/, 'fly'], [/incline.*fl(y|ye)/, 'incfly'], [/fl(y|yes|ies)\b/, 'dbfly'],
+    [/arnold/, 'arnold'], [/push press|jerk/, 'pushpress'], [/landmine/, 'landmine'], [/smith.*(shoulder|overhead|military) press/, 'smithohp'], [/machine.*(shoulder|overhead) press/, 'machohp'],
+    [/seated.*(dumbbell|db).*press|dumbbell shoulder press/, 'dbohp'], [/upright row/, 'uprow'], [/front raise/, 'frontraise'], [/face pull/, 'facepull'], [/pull-?apart/, 'pullapart'],
+    [/cable.*(rear|reverse) (delt )?fl/, 'cablerevfly'], [/(rear|reverse) (delt )?(fly|flye|raise)|bent.over.*(lateral|raise)/, 'revfly'], [/cable.*lateral|lateral.*cable/, 'cablelat'],
+    [/machine lateral|lateral.*machine/, 'machlat'], [/lean.?away|leaning.*lateral/, 'leanlat'], [/lateral raise|side raise|side lateral/, 'lateral'],
+    [/chin-?up/, 'chinup'], [/assisted (pull|chin)/, 'assistpu'], [/neutral.grip pull|parallel.grip pull/, 'neutralpu'], [/one.arm.*pulldown|single.arm.*pulldown/, 'pd1arm'],
+    [/close.grip.*pulldown|v.bar pulldown|underhand.*pulldown/, 'pdcg'], [/pulldown|pull-down/, 'pulldown'], [/straight.arm|pullover/, 'pullover'], [/pull-?up/, 'pullup'],
+    [/pendlay/, 'pendlay'], [/seal row/, 'sealrow'], [/t-bar|t bar/, 'tbarrow'], [/chest.supported|incline.*row/, 'csrow'], [/one.arm.*row|single.arm.*row|dumbbell row/, 'dbrow'],
+    [/inverted row|body row|bodyweight row/, 'invrow'], [/(machine|lever).*row/, 'machrow'], [/seated.*row|cable row/, 'cablerow'], [/\brow\b/, 'row'],
+    [/dumbbell shrug/, 'dbshrug'], [/shrug/, 'shrug'], [/sumo/, 'sumo'], [/trap.?bar|hex bar/, 'trapdl'], [/rack pull|deadlift.*(blocks|rack)|partial deadlift/, 'rackpull'],
+    [/single.leg.*(deadlift|rdl)|one.leg.*deadlift/, 'slrdl'], [/stiff.leg|straight.leg deadlift/, 'sldl'], [/romanian|rdl/, 'rdl'], [/good morning/, 'goodmorning'],
+    [/pull.?through/, 'pullthrough'], [/swing/, 'swing'], [/deadlift/, 'deadlift'], [/machine.*(glute|hip) thrust/, 'machthrust'], [/thrust/, 'thrust'],
+    [/(ball|swiss).*leg curl|leg curl.*ball/, 'ballcurl'], [/bridge/, 'bridge'], [/hyperextension|back extension/, 'backext'],
+    [/leg press.*calf|calf.*leg press|sled calf/, 'lpcalf'], [/seated calf/, 'seatcalf'], [/smith.*calf/, 'smithcalf'], [/(single|one).leg.*calf|dumbbell.*calf/, 'dbcalf'], [/calf/, 'calf'],
+    [/leg press/, 'legpress'], [/hack squat/, 'hack'], [/pendulum/, 'pendulum'], [/belt squat/, 'beltsquat'], [/smith.*squat/, 'smithsquat'], [/front squat|zercher/, 'frontsquat'],
+    [/goblet/, 'goblet'], [/pistol|single.leg squat/, 'pistol'], [/bulgarian|rear.foot elevated/, 'bss'], [/walking lunge/, 'walklunge'], [/reverse lunge|rear lunge/, 'revlunge'],
+    [/cossack|side lunge|lateral lunge/, 'cossack'], [/step.?up/, 'stepup'], [/split squat|lunge/, 'lunge'], [/sissy/, 'sissy'], [/reverse nordic/, 'revnordic'], [/nordic|glute.ham/, 'nordic'],
+    [/standing.*leg curl/, 'standcurl'], [/lying.*leg curl|prone.*leg curl/, 'lyingcurl'], [/leg curl/, 'seatcurl'], [/leg extension/, 'legext'],
+    [/low.bar/, 'lowbar'], [/pause.*squat/, 'pausesquat'], [/(bodyweight|air|prisoner) squat/, 'bwsquat'],
+    [/adduct/, 'adductM'], [/abduct/, 'abductM'], [/copenhagen/, 'copenhagen'], [/side plank|side bridge/, 'sideplank'], [/plank/, 'plank'],
+    [/hanging knee|knee raise/, 'hlrk'], [/hanging leg|leg raise.*hang|toes.to.bar/, 'hlr'], [/kneeling cable crunch|cable crunch/, 'cablecrunch'], [/machine crunch|crunch machine|ab crunch machine/, 'machcrunch'],
+    [/decline (sit|crunch)|sit-?up/, 'declinesitup'], [/russian twist|twist/, 'russiantwist'], [/chop/, 'woodchop'], [/pallof/, 'pallof'], [/dead ?bug/, 'deadbug'], [/bird ?dog/, 'birddog'],
+    [/wheel|rollout|roll-out/, 'abwheel'], [/get-?up/, 'getup'], [/clean/, 'clean'], [/thruster|snatch/, 'thruster'], [/slam|throw/, 'slam'], [/sled|prowler/, 'sled'],
+    [/box jump/, 'boxjump'], [/burpee/, 'burpee'], [/air bike|assault|fan bike/, 'airbike'], [/bike|cycl/, 'bike'], [/rowing|rower/, 'rower'], [/rope jump|jump rope|skip/, 'jumprope'],
+    [/elliptical/, 'elliptical'], [/stair|step ?mill|stepper/, 'stairs'], [/incline walk|walking/, 'inclinewalk'], [/treadmill/, 'tread'], [/swim/, 'swim'], [/jogging|running|\brun\b/, 'run'],
+    [/overhead.*(triceps|extension).*cable|cable.*overhead/, 'ohcable'], [/overhead.*(triceps|extension)|french press|tricep.*overhead/, 'ohext'], [/kickback/, 'kickback'],
+    [/skull|lying.*triceps|triceps.*lying/, 'skull'], [/push-?down|press-?down/, 'pushdown']
+  ];
+  // Families where a name rule doesn't fit the movement (a row name in the hinge family) fall back to the family
   function keyOf(ex) {
     if (!ex) return 'stand';
     if (BYID[ex.id]) return BYID[ex.id];
     const n = String(ex.n || '').toLowerCase(), fam = ex.fam;
-    if (fam === 'power') return /clean/.test(n) ? 'clean' : /snatch|jerk|thruster|press/.test(n) ? 'thruster' : /slam|throw|toss/.test(n) ? 'slam' : /sled|push/.test(n) ? 'sled' : /box/.test(n) ? 'boxjump' : 'jump';
-    if (fam === 'cardio') return /bike|cycl/.test(n) ? 'bike' : /row/.test(n) ? 'rower' : /rope|skip/.test(n) ? 'jumprope' : /walk|step|stair|ellip/.test(n) ? 'walk' : /swim/.test(n) ? 'swim' : 'run';
-    if (fam === 'core') return /plank/.test(n) ? 'plank' : /hanging|leg raise|knee raise/.test(n) ? 'hlr' : /wheel|rollout|roll-out/.test(n) ? 'abwheel' : /bird/.test(n) ? 'birddog' : /dead bug/.test(n) ? 'deadbug' : /pallof|chop|rotation/.test(n) ? 'pallof' : /bridge/.test(n) ? 'bridge' : 'crunch';
-    if (fam === 'hpress') return /push-?up/.test(n) ? 'pushup' : /dip/.test(n) ? 'dip' : /incline/.test(n) ? 'incline' : /bench|floor/.test(n) ? 'hpress' : /machine|seated/.test(n) ? 'chestpress' : 'hpress';
-    if (fam === 'triext') return /pushdown|press-?down/.test(n) ? 'pushdown' : /overhead/.test(n) ? 'ohext' : /lying|skull|french/.test(n) ? 'skull' : /kickback/.test(n) ? 'kickback' : /dip/.test(n) ? 'dip' : /push-?up/.test(n) ? 'pushup' : 'pushdown';
-    if (fam === 'squat') return /leg press/.test(n) ? 'legpress' : /front/.test(n) ? 'frontsquat' : /lunge|split|step/.test(n) ? 'lunge' : 'squat';
-    if (fam === 'hipext') return /thrust/.test(n) ? 'thrust' : /bridge/.test(n) ? 'bridge' : /extension|hyper/.test(n) ? 'backext' : /deadlift|good morning|swing/.test(n) ? 'rdl' : 'thrust';
-    if (fam === 'row') return /seated|cable|machine/.test(n) ? 'cablerow' : /inverted/.test(n) ? 'invrow' : 'row';
-    if (fam === 'vpull') return /pulldown/.test(n) ? 'pulldown' : 'pullup';
-    if (fam === 'legcurl') return /lying|prone/.test(n) ? 'lyingcurl' : /nordic/.test(n) ? 'nordic' : /seated/.test(n) ? 'seatcurl' : /deadlift|good morning/.test(n) ? 'rdl' : 'lyingcurl';
-    if (fam === 'calf') return /seated/.test(n) ? 'seatcalf' : 'calf';
     if (fam === 'stretch') return /quad|hip flexor|lunge/.test(n) ? 'lunge' : 'stretch';
+    for (const [re, k] of NAMES) if (re.test(n)) return k;
+    if (fam === 'hpress') return /machine|seated/.test(n) ? 'chestpress' : 'hpress';
+    if (fam === 'power') return /box/.test(n) ? 'boxjump' : 'jump';
+    if (fam === 'core') return /bridge/.test(n) ? 'bridge' : 'crunch';
     return BYFAM[fam] || 'stand';
   }
   function defOf(ex) {
     const k = keyOf(ex), eq = ex ? ex.eq : 'other';
-    const fn = k === 'hlrk' ? () => POSE.hlr(true) : k === 'tread' ? () => POSE.run(true) : POSE[k] || POSE.stand;
-    return { k, d: fn(eq) };
+    return { k, d: (POSE[k] || POSE.stand)(eq) };
   }
   // ---------- Frames and SVG
   const lerp = (a, b, u) => {
@@ -1188,50 +1626,87 @@ const FIG = (() => {
     return a;
   };
   const ease = u => u * u * (3 - 2 * u);
+  // Two keys can only blend when they name the same settings in the same form, so fill in what one leaves out
+  // and turn limb targets of different kinds (a point, a joint, an offset) into the points the hand or foot reaches
+  const FILL = { t: 0, tf: 1, hs: 1, hd: 0, sy: 0, ft: 90, rq: 0 };
+  const END = { arm: 'w', arm2: 'w2', leg: 'a', leg2: 'a2' };
+  const kind = to => typeof to === 'string' ? 'j' + to : typeof to[0] === 'number' ? 'xy' : to[0] + (to[3] || '');
+  function pairUp(A, B) {
+    A = { ...A }; B = { ...B };
+    const jA = solve(A), jB = solve(B), js = new Map([[A, jA], [B, jB]]);
+    for (const [x, y] of [[A, B], [B, A]]) for (const k in y) {
+      if (k in x) continue;
+      if (k in FILL) x[k] = FILL[k];
+      else if (k === 'ft2') x[k] = x.ft == null ? 90 : x.ft;
+      else if (k === 'as' || k === 'ls') x[k] = [1, 1];
+      else if (k === 'as2' || k === 'ls2') x[k] = x[k.slice(0, 2)] || [1, 1];
+      else if (k === 'arm2' || k === 'leg2') {
+        const one = x[k.slice(0, 3)] || [0, 0];
+        x[k] = one.to ? { to: js.get(x)[END[k]], b: x.view === 'f' ? -(one.b || 1) : one.b || 1 } : one;
+      }
+    }
+    for (const k in END) {
+      const a = A[k], b = B[k];
+      if (a && b && a.to && b.to && kind(a.to) !== kind(b.to)) { A[k] = { ...a, to: jA[END[k]] }; B[k] = { ...b, to: jB[END[k]] }; }
+      else if (a && b && !a.to !== !b.to) {
+        // One key bends the limb by angles and the other reaches for a point: reach in both
+        const fk = a.to ? B : A, jf = a.to ? jB : jA;
+        fk[k] = { to: jf[END[k]], b: (a.to || b.to).b || 1 };
+      }
+    }
+    return [A, B];
+  }
+  // The pose at time u (0 to 1) of one cycle
+  function timeline(d) {
+    const seq = d.seq || (d.loop ? d.keys.map((_, i) => [i, 0, 1]) : rep());
+    const tot = seq.reduce((s, x) => s + x[1] + x[2], 0) || 1, pairs = new Map();
+    const pair = (k, nk) => { const id = k + '>' + nk; if (!pairs.has(id)) pairs.set(id, pairUp(d.keys[k], d.keys[nk])); return pairs.get(id); };
+    return u => {
+      let x = (((u % 1) + 1) % 1) * tot;
+      for (let i = 0; i < seq.length; i++) {
+        const [k, h, m] = seq[i], nk = seq[(i + 1) % seq.length][0];
+        if (x <= h) return d.keys[k];
+        x -= h;
+        if (x <= m) { const v = m ? x / m : 1, [A, B] = pair(k, nk); return lerp(A, B, d.ease === false ? v : ease(v)); }
+        x -= m;
+      }
+      return d.keys[seq[0][0]];
+    };
+  }
   function shapes(d, j) {
-    const S = [];
-    const limb = (cls, a, b, c) => { if (a && b) S.push(ln(cls, a, b)); if (b && c) S.push(ln(cls, b, c)); };
-    limb('lim far', j.s2, j.e2, j.w2);
-    limb('lim far', j.hp2, j.k2, j.a2); if (j.toe2 && !j.front) S.push(ln('lim far', j.a2, j.toe2));
-    if (j.front) S.push(ln('tor', [j.s2[0], j.s2[1]], [j.s[0], j.s[1]]), ln('tor', j.hp2, j.hp));
-    S.push(ln('tor', j.p, j.n));
-    limb('lim', j.hp, j.k, j.a); if (j.toe && !j.front) S.push(ln('lim', j.a, j.toe));
+    const S = [], fv = j.front, far = fv ? 'lim' : 'lim far';
+    const chain = (cls, ...p) => { p = p.filter(Boolean); if (p.length > 1) S.push(pth(cls, p)); };
+    chain(far, j.s2, j.e2, j.w2, j.hn2);
+    chain(far, j.hp2, j.k2, j.a2, fv ? null : j.toe2);
+    S.push(fv ? ['path', 'tor', { d: `M${pt(j.s2)}L${pt(j.s)}M${pt(j.hp2)}L${pt(j.hp)}M${pt(j.p)}L${pt(j.n)}` }] : pth('tor', [j.p, j.n]));
+    chain('lim', j.hp, j.k, j.a, fv ? null : j.toe);
     S.push(ci('head', j.h, L.hr));
-    limb('lim', j.s, j.e, j.w);
+    chain('lim', j.s, j.e, j.w, j.hn);
     for (const [name, ...args] of d.props || []) S.push(...PROP[name](j, ...args));
     return S;
   }
   const fmt = x => String(Math.round(x * 10) / 10);
-  function frameJ(d, i) { const q = d.keys[i]; const j = solve(q); if (q.rq != null) j.rq = q.rq; return j; }
-  function svg(ex, o = {}) { const { k, d } = defOf(ex); return svgOf(d, k, !!o.anim, o); }
-  function svgOf(d, k, anim, o = {}) {
-    const scene = [].concat(d.scene || []).map(s => Array.isArray(s[0]) ? s : [s]).flat();
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // Animated drawings sample the cycle evenly, so each animate needs only values (no keyTimes: WebKit is strict about them)
+  function svgOf(d, k, o = {}) {
+    const anim = !!o.anim, scene = [].concat(d.scene || []).map(s => Array.isArray(s[0]) ? s : [s]).flat();
     const draw = (tag, cls, a, kids = '') => `<${tag} class="${cls}" ${Object.entries(a).map(([n, v]) => `${n}="${typeof v === 'number' ? fmt(v) : v}"`).join(' ')}>${kids}</${tag}>`;
+    const tl = timeline(d);
     let body, all;
     if (!anim) {
-      const j = frameJ(d, d.key || 0), sh = shapes(d, j);
+      const sh = shapes(d, solve(o.at != null ? tl(o.at) : d.keys[d.key || 0]));
       all = [sh];
       body = sh.map(([t, c, a]) => draw(t, c, a)).join('');
     } else {
-      const N = 24, frames = [], loop = d.loop, K = d.keys.length;
-      for (let f = 0; f <= N; f++) {
-        const tt = f / N; let q;
-        if (loop) { const x = tt * K, i = Math.floor(x) % K, u = x - Math.floor(x); q = lerp(d.keys[i], d.keys[(i + 1) % K], d.ease === false ? u : ease(u)); }
-        else {
-          const u = tt < 0.08 ? 0 : tt < 0.46 ? ease((tt - 0.08) / 0.38) : tt < 0.58 ? 1 : tt < 0.96 ? 1 - ease((tt - 0.58) / 0.38) : 0;
-          q = lerp(d.keys[0], d.keys[1], u);
-        }
-        const j = solve(q); if (q.rq != null) j.rq = q.rq;
-        frames.push(shapes(d, j));
-      }
+      const dur = d.dur || 2.6, N = Math.round(lim(dur * 10, 24, 60)), frames = [];
+      for (let f = 0; f <= N; f++) frames.push(shapes(d, solve(tl(f / N))));
       all = frames;
-      const dur = (d.dur || 2.6) + 's', kt = frames.map((_, i) => fmt(i / N)).join(';');
       body = frames[0].map(([t, c, a], si) => {
         const kids = Object.keys(a).map(n => {
           const vals = frames.map(fr => fr[si][2][n]);
           if (typeof vals[0] !== 'number' && n !== 'd') return '';
           const str = vals.map(v => typeof v === 'number' ? fmt(v) : v);
-          return str.every(v => v === str[0]) ? '' : `<animate attributeName="${n}" values="${str.join(';')}" keyTimes="${kt}" dur="${dur}" repeatCount="indefinite"/>`;
+          return str.every(v => v === str[0]) ? '' : `<animate attributeName="${n}" values="${str.join(';')}" dur="${fmt(dur)}s" repeatCount="indefinite"/>`;
         }).join('');
         return draw(t, c, a, kids);
       }).join('');
@@ -1244,19 +1719,40 @@ const FIG = (() => {
       if (t === 'line') { grow(a.x1, a.y1); grow(a.x2, a.y2); }
       else if (t === 'circle') { grow(a.cx - a.r, a.cy - a.r); grow(a.cx + a.r, a.cy + a.r); }
       else if (t === 'rect') { grow(a.x, a.y); grow(a.x + a.width, a.y + a.height); }
+      else if (t === 'path') { const v = (a.d.match(/-?\d+(\.\d+)?/g) || []).map(Number); for (let i = 0; i + 1 < v.length; i += 2) if (!/[qt]/.test(a.d)) grow(v[i], v[i + 1]); }
     }
     const side = Math.min(48, Math.max(x1 - x0, y1 - y0, 30) + 5), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const vb = x1 > x0 ? `${fmt(cx - side / 2)} ${fmt(cy - side / 2)} ${fmt(side)} ${fmt(side)}` : '0 0 48 48';
-    const label = o.label ? ` role="img" aria-label="${String(o.label).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])}"` : ' aria-hidden="true"';
-    return `<svg class="fig ${o.cls || ''}" viewBox="${vb}" data-fig="${k}"${label}>${sc}${body}</svg>`;
+    const vb = o.vb || (x1 > x0 ? `${fmt(cx - side / 2)} ${fmt(cy - side / 2)} ${fmt(side)} ${fmt(side)}` : '0 0 48 48');
+    if (o.inner) return { vb, html: sc + body, t0: keyTime(d) };
+    const label = o.label ? ` role="img" aria-label="${esc(o.label)}"` : ' aria-hidden="true"';
+    return `<svg class="fig ${o.cls || ''}" viewBox="${vb}" data-fig="${k}" data-eq="${esc(o.eq || 'other')}"${anim ? ' data-on="1"' : ''}${label}>${sc}${body}</svg>`;
   }
-  // Debug helper for the figure sheet: pose k, equipment eq, keyframe i (or the animation when i is null)
-  function dbg(k, eq, i) {
-    const fn = k === 'hlrk' ? () => POSE.hlr(true) : k === 'tread' ? () => POSE.run(true) : POSE[k];
-    const d = fn(eq), dd = { ...d, key: i == null ? d.key : i };
-    return svgOf(dd, k, i == null);
+  // Seconds into the cycle where the drawing's main pose shows: an icon that starts moving starts from the still picture
+  function keyTime(d) {
+    const seq = d.seq || (d.loop ? d.keys.map((_, i) => [i, 0, 1]) : rep());
+    const tot = seq.reduce((s, x) => s + x[1] + x[2], 0) || 1;
+    let acc = 0;
+    for (const [k, h, m] of seq) { if (k === (d.key || 0)) return Math.round((acc + h / 2) / tot * (d.dur || 2.6) * 100) / 100; acc += h + m; }
+    return 0;
   }
-  return { svg, keyOf, POSE, BYID, dbg };
+  // Still icons use the same frame as their animation, so nothing jumps when one starts to move
+  function svg(ex, o = {}) {
+    const { k, d } = defOf(ex), eq = ex ? ex.eq : 'other';
+    return svgOf(d, k, { ...o, eq, vb: o.anim || o.at != null ? null : animInner(k, eq).vb });
+  }
+  // The animated insides of an icon already on the page, by figure and equipment (cached: lists reuse them)
+  const cache = new Map();
+  function animInner(k, eq) {
+    const id = k + '|' + eq;
+    if (!cache.has(id)) cache.set(id, svgOf((POSE[k] || POSE.stand)(eq), k, { anim: true, inner: true }));
+    return cache.get(id);
+  }
+  // Debug helper for the figure sheet: pose k, equipment eq, keyframe i, time u, or the animation when both are null
+  function dbg(k, eq, i, u) {
+    const d = (POSE[k] || POSE.stand)(eq), dd = { ...d, key: i == null ? d.key : i };
+    return svgOf(dd, k, { anim: i == null && u == null, at: u });
+  }
+  return { svg, keyOf, animInner, POSE, BYID, dbg };
 })();
 const figIcon = (ex, cls) => FIG.svg(ex, { cls: 'fig-i ' + (cls || '') });
 
@@ -2140,6 +2636,17 @@ const fmtVol = (kg, u, withUnit = true) => fmtN(toU(kg, u)) + (withUnit ? ' ' + 
 const fmtRate = (kg, u) => fmtN(toU(kg, u), 2) + ' ' + u;
 const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Exercise drawings move unless the person turned that off in the app; until they choose, the system's reduce-motion setting decides
+const figMotion = () => { const p = LS.get('wc-motion'); return p === 'on' ? true : p === 'off' ? false : !reducedMotion(); };
+// Swap a still exercise drawing for its animation, starting from the pose the still one showed
+function figPlay(s) {
+  if (!s.dataset.on) {
+    const a = FIG.animInner(s.dataset.fig, s.dataset.eq || 'other');
+    s.setAttribute('viewBox', a.vb); s.innerHTML = a.html; s.dataset.on = '1'; s.dataset.t0 = a.t0;
+    try { s.setCurrentTime(a.t0); } catch {}
+  }
+  try { s.unpauseAnimations(); } catch {}
+}
 
 const ic = p => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const ICON = {
@@ -2961,7 +3468,7 @@ function vLibrary() {
       <select data-k="libm" aria-label="Muscle">${opt(MUSCLES, S.libM, 'All muscles')}</select>
       <select data-k="libe" aria-label="Equipment">${opt(EQUIP, S.libE, 'All equipment')}</select>
       <select data-k="libf" aria-label="Movement">${opt(FAMILY, S.libF, 'All movements')}</select></div>
-    <div class="libbar"><span class="small" id="libcount">${L.n} exercises</span><span class="chips"><label><input type="checkbox" data-k="libext"${S.libExt ? ' checked' : ''}>Include the open database</label></span><button type="button" class="btn soft sm" data-act="newex">${ICON.plus}Create exercise</button></div>
+    <div class="libbar"><span class="small" id="libcount">${L.n} exercises</span><span class="chips"><label><input type="checkbox" data-k="libext"${S.libExt ? ' checked' : ''}>Include the open database</label><label><input type="checkbox" data-k="motion"${figMotion() ? ' checked' : ''}>Moving drawings</label></span><button type="button" class="btn soft sm" data-act="newex">${ICON.plus}Create exercise</button></div>
     <p class="small" id="libload" hidden></p>
     <div class="lib" id="libgrid">${L.html}</div>
     <div class="actions" style="margin-top:20px"><button type="button" class="btn soft" data-act="libmore" id="libmore"${L.more ? '' : ' hidden'}>Show more</button></div>`);
@@ -3216,8 +3723,8 @@ function showEx(id) {
       <p class="small" style="margin-top:12px">Last time, ${esc(fmtD(last.date))}: ${esc(last.sets.map(s => setTxt(s, k, u)).join(' · '))}</p>
       <p class="note" style="margin-top:12px"><b>Next:</b> ${esc(rxText(t, u))}. ${esc(t.why)}</p>${e1s.length > 1 ? '<div class="chart" id="exChart" style="margin-top:12px"></div>' : ''}`;
   }
-  const moving = !reducedMotion();
-  openSheet(`<h2 id="sheet-h">${esc(ex.n)}</h2><div class="exhero"><figure class="figbox">${FIG.svg(ex, { anim: moving, label: (moving ? 'Animation of ' : 'Drawing of ') + ex.n })}${moving ? `<button type="button" class="iconbtn figpp" data-act="figpp" aria-label="Pause the animation" aria-pressed="false">${ICON.pause}</button>` : ''}</figure>
+  const moving = figMotion();
+  openSheet(`<h2 id="sheet-h">${esc(ex.n)}</h2><div class="exhero"><figure class="figbox">${FIG.svg(ex, { anim: moving, label: 'Drawing of ' + ex.n })}<button type="button" class="iconbtn figpp" data-act="figpp" data-state="${moving ? 'on' : 'off'}" aria-label="${moving ? 'Pause' : 'Play'} the movement">${moving ? ICON.pause : ICON.play}</button></figure>
     <div><div class="chips">${tags.filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
     <p style="margin-top:14px">Works <b>${esc(andList(mNames(ex.p)) || FAMILY[ex.fam] || '–')}</b>${ex.s.length ? `, with help from ${esc(lc(andList(mNames(ex.s))))}` : ''}.${ex.em ? ` Emphasis: ${esc(lc(ex.em))}.` : ''}</p></div></div>
     ${ex.cue ? `<p class="note" style="margin-top:14px">${esc(ex.cue)}</p>` : ''}
@@ -3352,10 +3859,9 @@ const ACT = {
   guide: b => showGuide(b.dataset.g),
   ex: b => showEx(b.dataset.id),
   figpp(b) {
-    const svg = b.parentNode.querySelector('svg.fig'); if (!svg || !svg.pauseAnimations) return;
-    const paused = b.getAttribute('aria-pressed') === 'true';
-    if (paused) svg.unpauseAnimations(); else svg.pauseAnimations();
-    b.setAttribute('aria-pressed', String(!paused)); b.setAttribute('aria-label', paused ? 'Pause the animation' : 'Play the animation'); b.innerHTML = paused ? ICON.pause : ICON.play;
+    const svg = b.parentNode.querySelector('svg.fig'), on = b.dataset.state === 'on'; if (!svg) return;
+    if (on) { try { svg.pauseAnimations(); } catch {} } else figPlay(svg);
+    b.dataset.state = on ? 'off' : 'on'; b.setAttribute('aria-label', (on ? 'Play' : 'Pause') + ' the movement'); b.innerHTML = on ? ICON.play : ICON.pause;
   },
   muscle(b) { Object.assign(S, { libM: b.dataset.m, libQ: '', libE: '', libF: '', libN: 48 }); go('library'); },
   mine() { exitDemo(); LS.set('wc-nodemo', 1); S.draft = null; S.loading = false; go('plan'); render(); },
@@ -3683,6 +4189,7 @@ const CHG = {
     loadExt(got => { l.textContent = `Loading the open database… ${Math.round(got / 1024)} KB`; }).then(() => { l.hidden = true; updLib(); })
       .catch(() => { l.textContent = 'The open database couldn’t be loaded. Try again later.'; S.libExt = false; t.checked = false; });
   },
+  motion(t) { LS.set('wc-motion', t.checked ? 'on' : 'off'); FIGRUN.apply(); },
   lift: t => { S.lift = t.value; render(true); },
   pkm: t => { S.pickM = t.value; renderPick(); },
   plb: () => updPlates(),
@@ -3767,6 +4274,29 @@ document.addEventListener('change', e => { const k = e.target.dataset && e.targe
 document.addEventListener('focusout', () => setTimeout(() => { if (S.dirty) render(); }, 80));
 window.addEventListener('hashchange', route);
 setInterval(() => { const c = $('#clock'); if (c && S.active && !S.active.edit) c.textContent = mmss((Date.now() - S.active.t) / 1000); }, 1000);
+
+// ---------- Moving drawings: each exercise icon plays while it is on screen and rests once scrolled away,
+// so a long list costs no more than the few icons in view. The drawing on an exercise's sheet has its own button.
+const FIGRUN = (() => {
+  if (!('IntersectionObserver' in window) || !('MutationObserver' in window)) return { apply() {} };
+  const SEL = 'svg.fig[data-fig]';
+  const rest = (s, still) => {
+    if (!s.dataset.on) return;
+    try { s.pauseAnimations(); if (still) s.setCurrentTime(+s.dataset.t0 || 0); } catch {}
+  };
+  const io = new IntersectionObserver(list => {
+    const on = figMotion();
+    for (const e of list) if (e.isIntersecting && on) figPlay(e.target); else rest(e.target, !on);
+  }, { rootMargin: '60px' });
+  const each = (n, f) => { if (n.nodeType !== 1) return; if (n.matches(SEL)) f(n); else n.querySelectorAll(SEL).forEach(f); };
+  const watch = s => { if (!s.closest('.figbox')) io.observe(s); };
+  new MutationObserver(ms => {
+    for (const m of ms) { m.addedNodes.forEach(n => each(n, watch)); m.removedNodes.forEach(n => each(n, s => io.unobserve(s))); }
+  }).observe(document.body, { childList: true, subtree: true });
+  each(document.body, watch);
+  // After the setting changes, look at every icon again
+  return { apply() { document.querySelectorAll(SEL).forEach(s => { io.unobserve(s); watch(s); }); } };
+})();
 
 // ---------- Start-up: find where the person's data lives
 async function boot() {
