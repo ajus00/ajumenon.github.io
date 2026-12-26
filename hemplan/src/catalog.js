@@ -1,5 +1,5 @@
 // Built-in catalogue. Prices in SEK incl. VAT as shown on the store's Swedish site, checked 8–9 Dec 2026
-// (MALM 140, BILLY with doors and the JYSK sofa beds: 26 Dec 2026).
+// (MALM 140 and chest, BILLY with doors, IVAR, NISSAFORS and the JYSK sofa beds: 26 Dec 2026; LACK side table: 26 Nov 2026).
 // Sizes in metres: w = width (x), d = depth (y), h = height. price: null = not checked.
 export const CHECKED = '2026-12-09';
 
@@ -28,6 +28,8 @@ export const CATALOG = [
     url: 'https://jysk.se/sovrum/sangar/kontinentalsangar/kontinentalsang-160x200-cm-gaula-resa-sand-91-medium', note: 'A 160 cm continental bed needs 2 sets' }),
   I({ id: 'ikea-kullen-2', cat: 'storage', store: 'IKEA', name: 'KULLEN chest of 2 drawers', price: 399, w: 0.35, d: 0.40, h: 0.49, model: 'drawers', color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/en/p/kullen-chest-of-2-drawers-white-80309241/', note: 'Works as a bedside table' }),
+  I({ id: 'ikea-malm-2', cat: 'storage', store: 'IKEA', name: 'MALM chest of 2 drawers 40×48×55', price: 499, w: 0.4, d: 0.48, h: 0.55, model: 'drawers', plain: true, color: 0xf4f3ef,
+    url: 'https://www.ikea.com/se/en/p/malm-chest-of-2-drawers-white-90625319/', note: 'Works as a bedside table' }),
   // ---- seating
   I({ id: 'ikea-klippan-2', cat: 'seating', store: 'IKEA', name: 'KLIPPAN 2-seat sofa, Vissle grey', price: 2995, w: 1.8, d: 0.88, h: 0.66, model: 'sofa', color: 0x8d9296,
     url: 'https://www.ikea.com/se/en/p/klippan-2-seat-sofa-vissle-grey-s79010614/' }),
@@ -35,15 +37,21 @@ export const CATALOG = [
     url: 'https://jysk.se/vardagsrum/baddsoffor/baddsoffa-holsted-gratt-tyg-natur', note: 'Folds out to 108×180 cm. Clearance price while stock lasts (was 2 199 kr)' }),
   I({ id: 'jysk-paradis', cat: 'seating', store: 'JYSK', name: 'PARADIS 3-seat sofa bed, light grey', price: 2999, w: 2.09, d: 0.83, h: 0.82, model: 'sofaBed', color: 0xc2c4c2,
     url: 'https://jysk.se/vardagsrum/baddsoffor/baddsoffa-paradis-ljusgratt-tyg-ekfargad', note: 'Folds out to 106×190 cm' }),
+  I({ id: 'any-chair', cat: 'seating', store: 'OWN', name: 'Spindle-back chair with sheepskin', price: null, w: 0.46, d: 0.46, h: 0.86, model: 'spindleChair', color: 0x2a1d18, pad: 0xb3a899, note: 'Any brand' }),
+  I({ id: 'any-bench', cat: 'seating', store: 'OWN', name: 'Upholstered bench 110×40', price: null, w: 1.1, d: 0.4, h: 0.45, model: 'bench', color: 0x1c3a38, note: 'Any brand' }),
   I({ id: 'ikea-flintan', cat: 'work', store: 'IKEA', name: 'FLINTAN office chair', price: 799, w: 0.68, d: 0.68, h: 1.0, model: 'officeChair', color: 0x232323,
     url: 'https://www.ikea.com/se/en/p/flintan-office-chair-black-10489028/' }),
   // ---- tables
   I({ id: 'ikea-skalsta-4', cat: 'tables', store: 'IKEA', name: 'SKÅLSTA table + 4 chairs, 140×80', price: 2875, w: 1.44, d: 1.7, h: 0.75, model: 'diningSet', color: 0x6b4a33, chairColor: 0xb5412f,
     url: 'https://www.ikea.com/se/en/p/skalsta-table-and-4-chairs-walnut-effect-straight-black-grey-plastic-red-tubular-metal-black-grey-s19609366', note: 'Footprint includes the chairs' }),
   I({ id: 'any-dining-4', cat: 'tables', store: 'OWN', name: 'Dining table + 4 chairs, 120×75', price: null, w: 1.24, d: 1.65, h: 0.75, model: 'diningSet', color: 0xc9a77c, chairColor: 0xf4f3ef, note: 'Any brand. Footprint includes the chairs' }),
+  I({ id: 'any-oval', cat: 'tables', store: 'OWN', name: 'Oval dining table 150×100', price: null, w: 1.5, d: 1.0, h: 0.75, model: 'ovalTable', color: 0x54291d, note: 'Any brand' }),
+  I({ id: 'any-tv-55', cat: 'tables', store: 'OWN', name: '55-inch TV on a low bench', price: null, w: 1.2, d: 0.42, h: 0.42, model: 'tvBench', tv: 1.23, color: 0x1b1c1e, note: 'Any brand' }),
   I({ id: 'any-tv', cat: 'tables', store: 'OWN', name: 'TV on a low bench', price: null, w: 1.2, d: 0.4, h: 0.45, model: 'tvBench', color: 0xf4f3ef, note: 'Any brand' }),
   I({ id: 'ikea-lack-coffee', cat: 'tables', store: 'IKEA', name: 'LACK coffee table', price: 249, w: 0.9, d: 0.55, h: 0.45, model: 'lackTable', color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/en/p/lack-coffee-table-white-90449905/' }),
+  I({ id: 'ikea-lack-side', cat: 'tables', store: 'IKEA', name: 'LACK side table 55×55', price: 129, w: 0.55, d: 0.55, h: 0.45, model: 'lackTable', bare: true, color: 0xf4f3ef,
+    url: 'https://www.ikea.com/se/en/p/lack-side-table-white-30449908/', note: '119 kr in the store' }),
   I({ id: 'ikea-lack-tv', cat: 'tables', store: 'IKEA', name: 'LACK TV bench', price: 199, w: 0.9, d: 0.26, h: 0.45, model: 'tvBench', color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/en/p/lack-tv-bench-white-00450088/', note: 'Marked "last chance to buy". TV shown for scale' }),
   // ---- storage
@@ -59,6 +67,10 @@ export const CATALOG = [
     url: 'https://www.ikea.com/se/en/p/kallax-shelving-unit-white-80275887/', note: 'Also works as a room divider' }),
   I({ id: 'ikea-kallax-2x2', cat: 'storage', store: 'IKEA', name: 'KALLAX shelving unit 77×77', price: 299, w: 0.77, d: 0.39, h: 0.77, model: 'cubeShelf', cols: 2, rows: 2, color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/sv/cat/kallax-hyllor-58285/' }),
+  I({ id: 'ikea-ivar-cabinet', cat: 'storage', store: 'IKEA', name: 'IVAR cabinet, pine 80×30×83', price: 995, w: 0.8, d: 0.3, h: 0.83, model: 'sideboard', color: 0xd6b07e,
+    url: 'https://www.ikea.com/se/en/p/ivar-cabinet-pine-40033763/' }),
+  I({ id: 'ikea-nissafors', cat: 'storage', store: 'IKEA', name: 'NISSAFORS trolley 50×30×83', price: 279, w: 0.505, d: 0.3, h: 0.83, model: 'trolley', things: true, color: 0x232426,
+    url: 'https://www.ikea.com/se/en/p/nissafors-trolley-black-20399777/', note: '199 kr in the store' }),
   I({ id: 'ikea-boaxel-125', cat: 'storage', store: 'IKEA', name: 'BOAXEL wardrobe combination 125×40×201', price: 1715, w: 1.25, d: 0.4, h: 2.01, model: 'wallShelving', color: 0xffffff,
     url: 'https://www.ikea.com/se/en/p/boaxel-wardrobe-combination-white-s49332376/', note: 'Wall-mounted, good for a walk-in closet' }),
   // ---- work
@@ -90,6 +102,16 @@ export const CATALOG = [
     light: { sockets: 0, socket: 'integrated', lumen: 1900, kelvin: 2700, beam: 'down' }, url: 'https://www.ikea.com/se/en/p/nymane-led-ceiling-lamp-white-60526047', note: 'Built-in LED, 2700 K. Price not checked' }),
   I({ id: 'ikea-tagarp', cat: 'lighting', store: 'IKEA', name: 'TÅGARP floor uplighter', price: 149, w: 0.24, d: 0.24, h: 1.8, model: 'uplighter', color: 0x222222,
     light: { sockets: 1, socket: 'E27', beam: 'up' }, url: 'https://www.ikea.com/se/en/p/tagarp-floor-uplighter-black-white-20404095/', note: 'Bulb sold separately' }),
+  I({ id: 'any-floor-lamp', cat: 'lighting', store: 'OWN', name: 'Floor lamp with a fabric shade', price: null, w: 0.31, d: 0.31, h: 1.57, model: 'floorLamp', color: 0x232323,
+    light: { sockets: 1, socket: 'E27', beam: 'down' }, note: 'Any brand' }),
+  I({ id: 'any-branch-lamp', cat: 'lighting', store: 'OWN', name: 'Potted plant with a branch lamp', price: null, w: 0.3, d: 0.2, h: 0.92, model: 'branchLamp', color: 0xd9a35c,
+    light: { sockets: 1, socket: 'E27', beam: 'down' }, note: 'Stands on a cabinet or table' }),
+  I({ id: 'any-twig', cat: 'lighting', store: 'OWN', name: 'Twig with string lights', price: null, w: 0.35, d: 0.06, h: 0.6, model: 'twigLight', mount: 'wall', elev: 1.44, color: 0x6b4a33,
+    light: { sockets: 0, socket: 'integrated', lumen: 40, kelvin: 2200, beam: 'down' }, note: 'On the wall' }),
+  I({ id: 'fix-spot', cat: 'lighting', store: 'FIX', name: 'Ceiling light, round', price: 0, w: 0.1, d: 0.1, h: 0.11, model: 'ceilingSpot', mount: 'ceiling', color: 0xffffff,
+    light: { sockets: 0, socket: 'integrated', lumen: 500, kelvin: 3000, beam: 'down' }, note: 'Built in. 500 lm is assumed' }),
+  I({ id: 'fix-worklight', cat: 'lighting', store: 'FIX', name: 'Light under the wall cabinets', price: 0, w: 1.4, d: 0.1, h: 0.02, model: 'workLight', mount: 'wall', elev: 1.4, color: 0xffffff,
+    light: { sockets: 0, socket: 'integrated', lumen: 500, kelvin: 3000, beam: 'down' }, note: 'Built in. 500 lm is assumed' }),
   // ---- bulbs (chosen per lamp, not placed)
   I({ id: 'ikea-solhetta-806', cat: 'bulb', store: 'IKEA', name: 'SOLHETTA LED E27 806 lm, warm white', price: 24.5, socket: 'E27', bulb: { lumen: 806, kelvin: [2700, 2700], smart: 'none' },
     url: 'https://www.ikea.com/se/en/p/hektar-pendant-lamp-dark-grey-80390359/', note: 'Sold as 2-pack for 49 kr' }),
@@ -110,7 +132,9 @@ export const CATALOG = [
   // ---- fixtures that come with the flat (not priced)
   I({ id: 'fix-kitchen', cat: 'fixtures', store: 'FIX', name: 'Kitchen run (base + wall cabinets)', price: 0, w: 2.4, d: 0.62, h: 2.2, model: 'kitchenRun', resizable: true, color: 0xf2f0ea }),
   I({ id: 'fix-sink', cat: 'fixtures', store: 'FIX', name: 'Kitchen run with sink and hob', price: 0, w: 2.4, d: 0.62, h: 2.2, model: 'kitchenRun', sink: true, hob: true, resizable: true, color: 0xf2f0ea }),
-  I({ id: 'fix-fridge', cat: 'fixtures', store: 'FIX', name: 'Fridge/freezer', price: 0, w: 0.6, d: 0.62, h: 1.86, model: 'fridge', color: 0xf7f7f5 }),
+  I({ id: 'fix-kitchen-wall', cat: 'fixtures', store: 'FIX', name: 'Kitchen with cooker, dishwasher and microwave', price: 0, w: 2.59, d: 0.6, h: 2.4, model: 'kitchenWall', sink: true, resizable: true, color: 0xefebe2, end: 1, note: 'Wall cabinets reach up to the height you set',
+    mods: [{ w: 0.3, b: 'cab', u: 'door' }, { w: 0.6, b: 'cooker', u: 'hood' }, { w: 0.6, b: 'dw', u: 'door' }, { w: 0.6, b: 'sink', u: 'micro', hinge: 'r' }, { w: 0.5, b: 'cab', u: 'door', hinge: 'r' }] }),
+  I({ id: 'fix-fridge', cat: 'fixtures', store: 'FIX', name: 'Fridge/freezer', price: 0, w: 0.6, d: 0.62, h: 1.86, model: 'fridge', split: 0.82, color: 0xf7f7f5 }),
   I({ id: 'fix-tall', cat: 'fixtures', store: 'FIX', name: 'Tall cabinet', price: 0, w: 0.6, d: 0.6, h: 2.1, model: 'tallCabinet', color: 0xf2f0ea }),
   I({ id: 'fix-wc', cat: 'fixtures', store: 'FIX', name: 'WC', price: 0, w: 0.38, d: 0.65, h: 0.8, model: 'toilet', color: 0xffffff }),
   I({ id: 'fix-basin', cat: 'fixtures', store: 'FIX', name: 'Wash basin with cabinet', price: 0, w: 0.6, d: 0.45, h: 0.88, model: 'basin', color: 0xffffff }),
@@ -125,6 +149,7 @@ export const CATALOG = [
   I({ id: 'fix-radiator', cat: 'fixtures', store: 'FIX', name: 'Radiator', price: 0, w: 1.0, d: 0.1, h: 0.6, model: 'radiator', color: 0xf4f4f2 }),
   // ---- decor (not priced)
   I({ id: 'deco-rug', cat: 'decor', store: 'OWN', name: 'Rug 200×140', price: null, w: 2.0, d: 1.4, h: 0.01, model: 'rug', resizable: true, color: 0xd9cbb8 }),
+  I({ id: 'deco-vase', cat: 'decor', store: 'OWN', name: 'Vase and small plant', price: null, w: 0.36, d: 0.2, h: 0.4, model: 'vase', color: 0x3f6b3c }),
   I({ id: 'deco-plant', cat: 'decor', store: 'OWN', name: 'Large plant', price: null, w: 0.36, d: 0.36, h: 1.3, model: 'plant', color: 0x4f7a4a }),
 ];
 

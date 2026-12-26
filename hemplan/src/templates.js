@@ -5,19 +5,20 @@ import { newFloor, newLoft, mkWall, mkItem } from './model.js';
 // ---------------------------------------------------------------- 1 rok with a loft: a raised floor by the windows
 // Traced from a landlord's plan, straightened from a photo, 70.7 px = 1 m. The scale agrees with the 60 cm kitchen and
 // wardrobe units, the 90 cm door openings and the printed areas: 41.2 m² plus 11.4 m² loft.
-// The loft is a platform about 1 m up, which fits the five treads drawn for its stair: six steps of 17 cm. The plan gives no other heights and no north arrow: ceiling, windows, railing and north are assumptions.
+// The loft is a platform about 1 m up, which fits the five treads drawn for its stair: six steps of 17 cm. Ceiling, kitchen,
+// railing and furniture come from photo measurements, good to about 5 cm. Assumed: the height of the outer windows, the bed, the bathroom, and north.
 // Origin: inner corner by the windows. x right, y towards the front door, metres.
 function loftFlat() {
-  const UP = 1.0, f = newFloor('', 3.4);
+  const UP = 1.0, f = newFloor('', 2.63);
   const W = (a, b, t, ops = []) => f.walls.push(mkWall(a, b, t, false, ops));
   const XL = -0.113, XR = 4.048, XR2 = 4.377, Y0 = -0.279, YP = 8.363, YB = 10.736, Y1 = 13.295;
-  const win = (x0, x1) => ({ type: 'window', pos: (x0 + x1) / 2 - XL, w: x1 - x0, sill: UP + 0.8, h: 1.3 });
+  const win = (x0, x1) => ({ type: 'window', pos: (x0 + x1) / 2 - XL, w: x1 - x0, sill: UP + 0.25, h: 1.2 });
   W([XL, Y0], [XR, Y0], 0.558, [win(0.069, 0.867), win(1.277, 2.074)]);
   W([XL, Y0], [XL, YB], 0.226); W([XL, YB], [XL, Y1], 0.494);                          // wall lining is thicker along the bathroom
   W([XR, Y0], [XR, 2.95], 0.355); W([XR, 2.95], [XR, YP], 0.47);
   W([XL, YP], [XR2, YP], 0.129, [
-    { type: 'window', pos: 1.214 - XL, w: 1.1, sill: 0.95, h: 1.05 },                    // inner window to the hall
-    { type: 'passage', pos: 2.622 - XL, w: 0.9 },
+    { type: 'window', pos: 1.186 - XL, w: 1.12, sill: 1.18, h: 0.5 },                    // inner window to the hall
+    { type: 'passage', pos: 2.622 - XL, w: 0.9, h: 2.1 },
   ]);
   W([XR2, YP], [XR2, Y1], 0.226);
   W([XL, YB], [2.41, YB], 0.29);
@@ -25,29 +26,40 @@ function loftFlat() {
   W([XL, Y1], [2.41, Y1], 0.466);
   W([2.41, Y1], [XR2, Y1], 0.228, [{ type: 'entrance', pos: 3.316 - 2.41, w: 0.95, hinge: 1, side: 1 }]);
   W([4.1155, 13.047], [4.1155, 13.147], 0.297);                                         // pillar beside the front door
-  const R = (x, y, type) => f.rooms.push({ id: uid(), x, y, name: '', type });
+  const R = (x, y, type) => f.rooms.push({ id: uid(), x, y, name: '', type, ...(type === 'bath' ? {} : { floor: 'lino' }) });
   R(1.9, 5.2, 'living'); R(3.2, 9.6, 'hall'); R(1.2, 11.7, 'bath');
   // fittings that are drawn on the plan
   const put = (fl, cat, x, y, rot = 0, extra = {}) => fl.items.push(mkItem(cat, x, y, rot, extra)), I = (...a) => put(f, ...a);
-  I('fix-loftstair', 0.43, 3.028, 0, { w: 0.86, d: 1.24 });
+  I('fix-loftstair', 0.43, 3.153, 0, { w: 0.86, d: 1.49 });                             // 25 cm longer than drawn: the handrail slopes 30°, so treads of 30 cm
   I('fix-fridge', 3.503, 5.398, 90, { w: 0.6, d: 0.6 });
-  I('fix-sink', 3.503, 6.999, 90, { w: 2.59, d: 0.6, flip: true });
+  I('fix-kitchen-wall', 3.503, 6.999, 90, { h: 2.63 });
+  I('fix-worklight', 3.68, 7.45, 90); I('fix-spot', 3.46, 10.6); I('fix-spot', 3.48, 11.9); I('clas-smoke', 3.29, 9.82, 0, { own: true });
   [['Cleaning cupboard (ST)', 8.724], ['Linen cupboard (L)', 9.315], ['Wardrobe (G)', 9.906], ['Wardrobe (G)', 10.497]].forEach(([name, y]) => I('fix-tall', 3.962, y, 90, { w: 0.59, d: 0.6, name }));
-  I('fix-hatrack', 4.1, 11.12, 90, { w: 0.55 });
+  I('fix-hatrack', 4.1, 11.12, 90, { w: 0.55, color: 0x232323 });
   I('fix-wallcab', 0.3, 11.07, -90, { w: 0.35, d: 0.33 });
   I('fix-basin', 0.345, 11.83, -90, { w: 0.54, d: 0.42 });
   I('fix-cornershower', 0.594, 12.673, 0, { w: 0.92, d: 0.77 });
   I('fix-wc', 1.443, 12.735, 180, { w: 0.36, d: 0.64 });
   I('fix-washtower', 2.017, 11.2, 0, { w: 0.6, d: 0.6 });
   I('fix-radiator', 2.02, 13.02, 180, { w: 0.55, d: 0.06, h: 0.5 });
-  const loft = newLoft([[0, 0], [3.871, 0], [3.871, 2.935], [0, 2.935]], UP);
-  // furniture that is already there, so it is not priced. Exact models are not known: common sizes stand in for them
-  const own = (name) => ({ own: true, name });
-  put(loft, 'ikea-malm-160', 2.82, 1.3, 90, own('MALM bed 160×200'));
-  I('jysk-holsted', 0.465, 5.25, -90, own('Sofa bed (JYSK)'));                         // leaves 70 cm to get to the stairs
-  I('any-tv', 3.608, 4.46, 90, own('TV'));
-  I('ikea-billy-doors', 3.658, 3.4, 90, own('BILLY cupboard'));
-  I('any-dining-4', 0.68, 7.2, 0, own('Dining table'));
+  const loft = newLoft([[0, 0], [3.871, 0], [3.871, 2.935], [0, 2.935]], UP); Object.assign(loft.loft, { rail: 0.94, style: 'wood' });
+  // furniture that is already there, so it is not priced. Where the exact model is not known, a common one stands in for it
+  const own = (name, extra = {}) => ({ own: true, name, ...extra }), warm = { light: { on: true, bulb: 'ikea-solhetta-806', dim: 1, kelvin: 2700 } };
+  put(loft, 'ikea-malm-160', 2.82, 1.42, 90, own('MALM bed 160×200'));
+  put(loft, 'ikea-malm-2', 3.63, 2.54, 90, own('MALM chest of drawers'));
+  // living area: the sofa bed has its back to the stair, the bookcase its back to the loft
+  I('jysk-paradis', 1.315, 4.005, -90, own('Sofa bed (JYSK)', { color: 0x857b70, flip: true, pad: 0xdad7d0 }));
+  I('ikea-billy-doors', 3.41, 3.1, 0, own('BILLY bookcase with doors'));
+  I('any-tv-55', 3.6, 4.19, 90, own('55-inch TV'));
+  I('ikea-lack-side', 3.03, 3.95, 0, own('LACK side table')); I('ikea-lack-side', 2.78, 4.53, 0, own('LACK side table, oak', { color: 0xbf9b68 }));
+  I('ikea-lack-side', 2.47, 3.28, 0, own('LACK side table')); I('deco-vase', 2.64, 3.41, 90, own('Vase and small plant', { elev: 0.45 }));
+  I('any-twig', 0.03, 4.35, -90, own('Twig with string lights'));
+  // dining area
+  I('any-oval', 0.89, 6.74, 90, own('Dining table', { d: 1.03 }));
+  for (const [x, y, rot, pad] of [[0.85, 6.17, 0, 0x7a716a], [1.19, 6.5, 90, 0xa39682], [1.13, 7.42, 160, 0xcfc2a8], [0.63, 7.49, 180, 0xcfc2a8]]) I('any-chair', x, y, rot, own('Dining chair', { pad }));
+  I('any-bench', 0.22, 7.05, -90, own('Green bench')); I('any-floor-lamp', 0.21, 8.05, 0, own('Floor lamp', warm));
+  I('ikea-ivar-cabinet', 2.005, 7.89, 90, own('Pine cabinet')); I('any-branch-lamp', 1.93, 7.64, 180, own('Plant with branch lamp', { elev: 0.83, ...warm }));
+  I('ikea-nissafors', 2.07, 7.2, 90, own('Black trolley'));
   return { v: 1, name: '1 rok with loft', site: { place: 'Jönköping', lat: 57.783, lon: 14.161, north: 0 }, floors: [f, loft], custom: [], updated: Date.now() };
 }
 
@@ -150,8 +162,8 @@ function lundFlat() {
 
 export const TEMPLATES = [
   // v goes up when a template is corrected; news says what changed
-  { id: 'loft', v: 2, make: loftFlat, title: { en: '1 room with loft', sv: '1 rok med loft' }, sub: { en: '41.2 m² + 11.4 m² raised loft, furnished', sv: '41,2 m² + 11,4 m² upphöjt loft, möblerad' },
-    news: { en: 'The loft is now a raised floor about 1 m up, and the flat is furnished.', sv: 'Loftet är nu ett upphöjt golv cirka 1 m upp, och lägenheten är möblerad.' } },
+  { id: 'loft', v: 3, make: loftFlat, title: { en: '1 room with loft', sv: '1 rok med loft' }, sub: { en: '41.2 m² + 11.4 m² raised loft, furnished', sv: '41,2 m² + 11,4 m² upphöjt loft, möblerad' },
+    news: { en: 'Corrected: 2.63 m ceiling, the kitchen unit by unit, a timber loft railing and new furniture positions.', sv: 'Rättat: 2,63 m i tak, köket skåp för skåp, lofträcke i trä och nya möbelplaceringar.' } },
   { id: 'lund', make: lundFlat, title: { en: '2 rooms, furnished', sv: '2 rok, möblerad' }, sub: { en: '66.6 m², walk-in closet and bay window', sv: '66,6 m², klädkammare och burspråk' } },
 ];
 export const templateById = (id) => TEMPLATES.find((q) => q.id === id);

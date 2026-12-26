@@ -20,7 +20,7 @@ export function newProject() {
     floors: [newFloor()], custom: [], updated: Date.now(),
   };
 }
-// A loft is a floor entry with `loft: { z, pts, rail, open }`. It belongs to the nearest full floor before it,
+// A loft is a floor entry with `loft: { z, pts, rail, open, style }`. It belongs to the nearest full floor before it,
 // sits z metres above that floor and shares its walls and ceiling.
 export const LOFT_SLAB = 0.2;
 export function newLoft(pts, z = 2.1) { return { ...newFloor('', 0), loft: { z, pts, rail: 0.9 } }; }
@@ -34,10 +34,15 @@ export function floorElev(project, idx) {
   return b === idx ? e : e + project.floors[idx].loft.z;
 }
 // A loft this low is a raised floor: nobody walks under it, so it is shown and edited together with the room.
-// `loft.open` leaves the space underneath open instead of closing the front.
+// `loft.open` leaves the space underneath open instead of closing the front. `loft.style: 'wood'` gives the loft and its
+// stair white posts under a timber handrail, and a panelled front; without it the railing is black metal.
 export const RAISED_MAX = 1.5;
 export const isRaised = (f) => !!f?.loft && f.loft.z <= RAISED_MAX;
 export function raisedOf(project, idx) { return loftsOf(project, baseOf(project, idx)).filter((i) => isRaised(project.floors[i])); }
+// floor finish of a room: the one chosen on its label, else the usual one for the type of room
+export const FINISHES = ['wood', 'lino', 'tile', 'tileS'];
+const ROOM_FLOOR = { kitchen: 'tile', bath: 'tileS' };
+export const finishOf = (r) => (FINISHES.includes(r.label?.floor) ? r.label.floor : ROOM_FLOOR[r.type] || 'wood');
 // the floor entries that are edited together when idx is open: a room with its raised floors, or a loft on its own
 export function layersOf(project, idx) { return project.floors[idx].loft ? [idx] : [idx, ...raisedOf(project, idx)]; }
 export function findItem(project, idx, id) {

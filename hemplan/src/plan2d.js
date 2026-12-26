@@ -100,6 +100,7 @@ export function createPlan(canvas, app) {
       ctx.beginPath(); ctx.moveTo(it.x - r * 0.7, it.y - r * 0.7); ctx.lineTo(it.x + r * 0.7, it.y + r * 0.7); ctx.moveTo(it.x + r * 0.7, it.y - r * 0.7); ctx.lineTo(it.x - r * 0.7, it.y + r * 0.7); ctx.stroke();
       return;
     }
+    if (spec.model === 'smokeAlarm') { for (const [r, f] of [[0.09, '#ffffff'], [0.025, '#59605f']]) { ctx.beginPath(); ctx.arc(it.x, it.y, r, 0, 7); ctx.fillStyle = f; ctx.fill(); if (r > 0.05) { ctx.lineWidth = px * (sel ? 2.5 : 1.1); ctx.strokeStyle = sel ? '#e0703c' : '#59605f'; ctx.stroke(); } } return; }
     if (spec.model === 'rug') { poly(pts); ctx.fillStyle = hex(spec.color, 0.45); ctx.fill(); if (sel) { ctx.lineWidth = 2.5 * px; ctx.strokeStyle = '#e0703c'; ctx.stroke(); } return; }
     if (spec.model === 'diningSet') {
       const c = Math.cos(it.rot * deg), s = Math.sin(it.rot * deg), q = (u0, v0, u1, v1) => poly([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [it.x + u * c - v * s, it.y + u * s + v * c]));
@@ -107,6 +108,12 @@ export function createPlan(canvas, app) {
       for (let i = 0; i < n; i++) for (const sg of [-1, 1]) { const u = -tw / 2 + (tw * (i + 0.5)) / n, v = sg * (td / 2 + 0.18); q(u - 0.22, v - 0.22, u + 0.22, v + 0.22); ctx.fill(); ctx.stroke(); }
       q(-tw / 2, -td / 2, tw / 2, td / 2); ctx.fill(); ctx.stroke();
       if (sel) { poly(pts); ctx.lineWidth = 2.5 * px; ctx.strokeStyle = '#e0703c'; ctx.stroke(); }
+      nameTag(it, spec); return;
+    }
+    if (spec.model === 'ovalTable') {
+      const a = it.rot * deg, c = Math.cos(a), s = Math.sin(a), long = spec.w >= spec.d, r = Math.min(spec.w, spec.d) / 2, l = Math.abs(spec.w - spec.d) / 2, b = a + (long ? 0 : Math.PI / 2), at = (k) => [it.x + (long ? k * c : -k * s), it.y + (long ? k * s : k * c)];
+      ctx.beginPath(); ctx.arc(...at(l), r, b - Math.PI / 2, b + Math.PI / 2); ctx.arc(...at(-l), r, b + Math.PI / 2, b + 1.5 * Math.PI); ctx.closePath();
+      ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = px * (sel ? 2.5 : 1.1); ctx.strokeStyle = sel ? '#e0703c' : '#59605f'; ctx.stroke();
       nameTag(it, spec); return;
     }
     if (spec.model === 'curtain') {
@@ -138,10 +145,25 @@ export function createPlan(canvas, app) {
       }
       case 'sofa': rect(-w / 2, -d / 2, w / 2, -d / 2 + 0.2); rect(-w / 2, -d / 2 + 0.2, -w / 2 + 0.16, d / 2); rect(w / 2 - 0.16, -d / 2 + 0.2, w / 2, d / 2); break;
       case 'sofaBed': rect(-w / 2, -d / 2, w / 2, -d / 2 + 0.22); break;
-      case 'tvBench': { const tw = Math.min(1.1, w) / 2; ctx.lineWidth = 0.05; ctx.strokeStyle = '#2b2e31'; line(-tw, -d / 2 + 0.07, tw, -d / 2 + 0.07); break; }
+      case 'spindleChair': ctx.lineWidth = 0.035; ctx.strokeStyle = '#59605f'; line(-w / 2 + 0.03, -d / 2 + 0.03, w / 2 - 0.03, -d / 2 + 0.03); break;
+      case 'bench': case 'vase': break;
+      case 'sideboard': line(-w / 2, d / 2 - 0.04, w / 2, d / 2 - 0.04); line(0, d / 2 - 0.04, 0, d / 2); break;
+      case 'trolley': rect(-w / 2 + 0.03, -d / 2 + 0.03, w / 2 - 0.03, d / 2 - 0.03); break;
+      case 'tvBench': { const tw = (spec.tv || Math.min(1.1, w)) / 2; ctx.lineWidth = 0.05; ctx.strokeStyle = '#2b2e31'; line(-tw, -d / 2 + 0.07, tw, -d / 2 + 0.07); break; }
       case 'bookcase': line(-w / 2, d / 2 - 0.05, w / 2, d / 2 - 0.05); if (spec.doors) line(0, d / 2 - 0.05, 0, d / 2); break;
       case 'wardrobe': case 'tallCabinet': case 'fridge': line(-w / 2, -d / 2, w / 2, d / 2); line(w / 2, -d / 2, -w / 2, d / 2); break;
       case 'kitchenRun': line(-w / 2, d / 2 - 0.05, w / 2, d / 2 - 0.05); { const m = spec.flip ? -1 : 1; if (spec.sink) rect(-m * w * 0.25 - 0.25, -0.2, -m * w * 0.25 + 0.25, 0.2); if (spec.hob) for (const du of [-0.13, 0.13]) for (const dv of [-0.11, 0.11]) { ctx.beginPath(); ctx.arc(...L(m * w * 0.22 + du, dv), 0.08, 0, 7); ctx.stroke(); } } break;
+      case 'kitchenWall': {
+        const f = spec.flip ? -1 : 1, k = w / spec.mods.reduce((q, m) => q + m.w, 0); let u = -w / 2;
+        ctx.save(); ctx.setLineDash([3 * px, 3 * px]); line(-w / 2, -d / 2 + 0.33, w / 2, -d / 2 + 0.33); ctx.restore();                     // wall cabinets
+        for (const m of spec.mods) {
+          const mw = m.w * k, x = f * (u + mw / 2); u += mw; if (u < w / 2 - 0.01) line(f * u, -d / 2, f * u, d / 2);
+          if (m.b === 'cooker') for (const du of [-0.13, 0.13]) for (const dv of [-0.11, 0.13]) { ctx.beginPath(); ctx.arc(...L(x + du, dv), 0.08, 0, 7); ctx.stroke(); }
+          if (m.b === 'sink') rect(x - mw * 0.33, -0.15, x + mw * 0.33, 0.21);
+          if (m.b === 'dw') { line(x - mw / 2, d / 2 - 0.05, x + mw / 2, d / 2 - 0.05); line(x - 0.07, d / 2 - 0.025, x + 0.07, d / 2 - 0.025); }
+        }
+        break;
+      }
       case 'toilet': ctx.beginPath(); ctx.ellipse(...L(0, 0.08), w * 0.42, d * 0.32, it.rot * deg, 0, 7); ctx.stroke(); break;
       case 'basin': ctx.beginPath(); ctx.ellipse(...L(0, 0.03), w * 0.35, d * 0.3, it.rot * deg, 0, 7); ctx.stroke(); break;
       case 'shower': line(-w / 2, -d / 2, w / 2, d / 2); line(w / 2, -d / 2, -w / 2, d / 2); break;
@@ -156,7 +178,7 @@ export function createPlan(canvas, app) {
   // the item's name, along its long side when it does not fit across; small furniture stays unnamed until you zoom in
   function nameTag(it, spec) {
     const w = spec.w, d = spec.model === 'diningSet' ? Math.max(0.6, spec.d - 0.9) : spec.d, fix = spec.store === 'FIX', z = view.z;       // a dining set is named on the table, not across the chairs
-    if (['plant', 'officeChair', 'hub', 'smokeAlarm', 'loftStair', 'stairs'].includes(spec.model) || (fix ? z <= 45 || Math.min(w, d) * z <= 26 : Math.min(w, d) * z < 11)) return;
+    if (['plant', 'officeChair', 'spindleChair', 'vase', 'hub', 'smokeAlarm', 'loftStair', 'stairs', 'kitchenWall'].includes(spec.model) || (fix ? z <= 45 || Math.min(w, d) * z <= 26 : Math.min(w, d) * z < 11)) return;
     const full = spec.name.replace(/\s*[\d,.]+\s*(×|x)\s*[\d,.]+.*$/, '').split(/[,(+/]/)[0].trim(), kind = app.t('short.' + spec.model);
     const c = Math.cos(it.rot * deg), s = Math.sin(it.rot * deg), across = (w * Math.abs(c) + d * Math.abs(s)) * z - 8, tall = (w * Math.abs(s) + d * Math.abs(c)) * z;
     // clear of the pillows, the sofa back and the screen
@@ -295,7 +317,7 @@ export function createPlan(canvas, app) {
     ctx.fillStyle = '#1f2a2c'; ctx.fillRect(bx, by, m * view.z, 3); ctx.fillRect(bx, by - 5, 2, 8); ctx.fillRect(bx + m * view.z - 2, by - 5, 2, 8);
     ctx.font = '500 11px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(`${m} m`, bx, by - 6);
   }
-  const zOrder = (it) => { const s = itemSpec(it, app.project().custom); return s.model === 'rug' ? 0 : s.mount === 'ceiling' ? 3 : s.mount === 'wall' ? 2 : lampOutput(it, app.project().custom) ? 2.5 : 1; };
+  const zOrder = (it) => { const s = itemSpec(it, app.project().custom); return s.model === 'rug' ? 0 : s.model === 'spindleChair' ? 0.5 : s.mount === 'ceiling' ? 3 : s.mount === 'wall' ? 2 : lampOutput(it, app.project().custom) ? 2.5 : (it.elev || 0) > 0.3 ? 1.5 : 1; };
 
   // ------------------------------------------------------------------ hit testing & snapping
   function hit(p) {

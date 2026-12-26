@@ -2,7 +2,7 @@
 import { t, setLang, getLang } from './i18n.js';
 import { CATALOG, STORES, CATS, CHECKED, byId, defaultBulb } from './catalog.js';
 import { analyzeFloor, homeArea, itemCorners, wallLen, wallDir, dist, uid, polyArea, pointInPoly, projT } from './geom.js';
-import { newProject, newFloor, newLoft, mkItem, mkWall, History, kvGet, kvSet, baseOf, loftsOf, isRaised, raisedOf, layersOf, findItem, roomHeight, rescaleFloor, LOFT_SLAB, OPENING_DEFAULTS } from './model.js';
+import { newProject, newFloor, newLoft, mkItem, mkWall, History, kvGet, kvSet, baseOf, loftsOf, isRaised, raisedOf, layersOf, findItem, roomHeight, rescaleFloor, finishOf, FINISHES, LOFT_SLAB, OPENING_DEFAULTS } from './model.js';
 import { TEMPLATES, templateById } from './templates.js';
 import { createPlan } from './plan2d.js';
 import { readPhoto, readPlan } from './detect.js';
@@ -210,12 +210,14 @@ function renderProps(live) {
   } else if (sel.kind === 'loft') {
     const l = obj.loft, li = project.floors.indexOf(obj), low = isRaised(obj), over = roomHeight(project, li), a = analyses[li].rooms.reduce((q, r) => q + r.area, 0); title = obj.name || t('loft'); sub = `${dec(a, 1)} m²`;
     h += `<div class="row">${field(t('loftLevel') + ' cm', num('pLz', Math.round(l.z * 100), 1, 20, 500))}${field(t('railing') + ' cm', num('pLr', Math.round((l.rail ?? 0.9) * 100), 1, 0, 150))}${field(two('Ceiling cm', 'Takhöjd cm'), num('pLh', Math.round(project.floors[baseOf(project, li)].height * 100), 1, 200, 600))}</div>`;
+    h += `<div class="row">${field(two('Railing style', 'Räckets stil'), `<select id="pLs"><option value="">${two('Black metal', 'Svart metall')}</option><option value="wood" ${l.style === 'wood' ? 'selected' : ''}>${two('White posts, timber handrail', 'Vita stolpar, handledare i trä')}</option></select>`)}</div>`;
     if (low) h += `<label class="switch"><input type="checkbox" id="pLo" ${l.open ? 'checked' : ''}><span>${two('Open underneath', 'Öppet under')}</span></label>`;
     h += `<p class="muted">${low ? two(`Raised floor with ${dec(over)} m headroom on top.`, `Upphöjt golv med ${dec(over)} m fri höjd ovanpå.`) : two(`Headroom: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m on top.`, `Fri höjd: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m ovanpå.`)}</p><div class="row btns"><button class="danger" id="pDel">${t('del')}</button></div>`;
   } else if (sel.kind === 'room') {
     const r = obj, up = r.under > 0.05 ? r.under : 0; title = roomName(r); sub = `${(r.area - up).toFixed(1)} m²${up ? two(` + ${up.toFixed(1)} m² raised`, ` + ${up.toFixed(1)} m² upphöjt`) : ''}`;
     const lab = r.label;
     h += `<div class="row">${field(t('name'), `<input id="pName" value="${esc(lab?.name || '')}" placeholder="${esc(t('roomTypes.' + (r.type || 'other')))}">`)}${field(t('type'), `<select id="pRType">${Object.keys(t('roomTypes')).map((k) => `<option value="${k}" ${k === r.type ? 'selected' : ''}>${t('roomTypes.' + k)}</option>`).join('')}</select>`)}</div>`;
+    if (r.type !== 'shaft') h += `<div class="row">${field(two('Floor finish in 3D', 'Golvmaterial i 3D'), `<select id="pRF">${FINISHES.map((k) => `<option value="${k}" ${k === finishOf(r) ? 'selected' : ''}>${t('finish.' + k)}</option>`).join('')}</select>`)}</div>`;
     const lx = roomLuxOf(floorIdx, r); if (lx != null) h += `<p class="muted">${t('lux')}: ~${Math.round(lx)} lx</p>`;
   }
   box.innerHTML = `<button class="x" aria-label="${t('close')}">×</button><h3>${esc(title)}</h3><p class="sub">${sub}</p>${h}`;
@@ -305,6 +307,7 @@ function wireProps(obj) {
     on('pLz', 'change', (e) => commit(() => setLevel(obj, base, (+e.target.value || 210) / 100)));
     on('pLh', 'change', (e) => commit(() => { base.height = Math.max(2, obj.loft.z + 0.4, Math.min(6, (+e.target.value || 250) / 100)); }));
     on('pLo', 'change', (e) => commit(() => { obj.loft.open = e.target.checked; }));
+    on('pLs', 'change', (e) => commit(() => { if (e.target.value) obj.loft.style = e.target.value; else delete obj.loft.style; }));
     on('pLr', 'change', (e) => commit(() => { obj.loft.rail = Math.max(0, Math.min(1.5, (+e.target.value || 0) / 100)); }));
   }
   if (sel.kind === 'balcony') on('pRail', 'change', (e) => commit(() => { obj.railing = Math.max(0.5, (+e.target.value || 110) / 100); }));
@@ -313,6 +316,7 @@ function wireProps(obj) {
     const ensure = () => { let lab = r.label; if (!lab) { lab = { id: uid(), x: sel.p[0], y: sel.p[1], name: '', type: r.type === 'shaft' ? 'other' : r.type }; curFloor().rooms.push(lab); } return lab; };
     on('pName', 'change', (e) => commit(() => { ensure().name = e.target.value.trim(); }));
     on('pRType', 'change', (e) => commit(() => { ensure().type = e.target.value; }));
+    on('pRF', 'change', (e) => commit(() => { ensure().floor = e.target.value; }));
   }
 }
 // a loft that becomes low enough to be a raised floor takes the furniture under it up on top
