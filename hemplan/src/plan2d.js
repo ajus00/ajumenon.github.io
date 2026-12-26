@@ -557,7 +557,11 @@ export function createPlan(canvas, app) {
     if (W < 40 || H < 40) { fitLater = true; return; }
     const fl = floor(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
-    for (const w of allWalls()) { add(...w.a); add(...w.b); }
+    for (const w of allWalls()) {
+      add(...w.a); add(...w.b); if (fl.loft) continue;
+      const [dx, dy] = wallDir(w);                                         // doors that open outwards need room too
+      for (const o of w.openings || []) if (['door', 'entrance', 'balconyDoor'].includes(o.type)) { const sd = (o.side || 1) * (w.t / 2 + o.w); add(w.a[0] + dx * o.pos - dy * sd, w.a[1] + dy * o.pos + dx * sd); }
+    }
     for (const b of fl.balconies || []) for (const q of b.pts) add(...q);
     const img = fl.image && app.image(fl);
     if (!isFinite(x0) && img) { add(fl.image.x, fl.image.y); add(fl.image.x + img.naturalWidth * fl.image.s, fl.image.y + img.naturalHeight * fl.image.s); }

@@ -131,7 +131,7 @@ const plan = createPlan($('#plan'), {
   begin, changed, hint, settle, wallT: () => ui.wallT,
   select: (s) => { sel = s; renderProps(); if (viewer) viewer.select(s?.kind === 'item' ? s.id : null); updateDraftBar(); },
   calibrate, addLoft, sunAz: () => { const s = currentSun(); return { az: s.az, el: s.el }; },
-  planInsets: () => ({ top: isWide() ? 70 : 78, bottom: isWide() ? 20 : $('#size').classList.contains('show') ? $('#size').offsetHeight + 100 : 150 }),
+  planInsets: () => ({ top: isWide() ? 70 : 78, bottom: isWide() ? 84 : $('#size').classList.contains('show') ? $('#size').offsetHeight + 100 : 150 }),
 });
 
 // ------------------------------------------------------------------ views
