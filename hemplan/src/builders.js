@@ -273,16 +273,16 @@ const B = {
     return soft(g);
   },
   // ---- fixtures
-  kitchenRun({ w, d, color, sink, hob }) {
-    const g = new THREE.Group(), cab = mat(color, { roughness: 0.5 }), top = mat(0x8f8a83, { roughness: 0.4 });
+  kitchenRun({ w, d, color, sink, hob, flip }) {
+    const g = new THREE.Group(), sx = flip ? -1 : 1, cab = mat(color, { roughness: 0.5 }), top = mat(0x8f8a83, { roughness: 0.4 });
     box(g, w, 0.86, d - 0.02, cab, 0, 0, -0.01); box(g, w + 0.02, 0.04, d, top, 0, 0.86, 0);
     box(g, w, 0.7, 0.35, cab, 0, 1.45, -d / 2 + 0.175);
     for (let x = -w / 2 + 0.6; x < w / 2 - 0.01; x += 0.6) { box(g, 0.003, 0.8, 0.002, mat(0xd9d5cc), x, 0.03, d / 2 - 0.02 + 0.001, false); box(g, 0.003, 0.66, 0.002, mat(0xd9d5cc), x, 1.47, -d / 2 + 0.351, false); }
-    if (sink) { box(g, 0.5, 0.012, 0.4, mat(0xc0c4c8, { metalness: 0.7, roughness: 0.25 }), -w * 0.25, 0.9, 0.02, false); cyl(g, 0.012, 0.012, 0.28, mat(0xc0c4c8, { metalness: 0.8, roughness: 0.2 }), -w * 0.25, 0.9, -d / 2 + 0.1); }
+    if (sink) { box(g, 0.5, 0.012, 0.4, mat(0xc0c4c8, { metalness: 0.7, roughness: 0.25 }), -sx * w * 0.25, 0.9, 0.02, false); cyl(g, 0.012, 0.012, 0.28, mat(0xc0c4c8, { metalness: 0.8, roughness: 0.2 }), -sx * w * 0.25, 0.9, -d / 2 + 0.1); }
     if (hob) {
-      box(g, 0.58, 0.01, 0.52, mat(0x141414, { roughness: 0.2 }), w * 0.22, 0.9, 0, false);
-      for (const dx of [-0.13, 0.13]) for (const dz of [-0.11, 0.11]) cyl(g, 0.08, 0.08, 0.004, mat(0x333333), w * 0.22 + dx, 0.91, dz, 16);
-      box(g, 0.56, 0.5, 0.003, mat(0x4a4d50, { roughness: 0.15, metalness: 0.3 }), w * 0.22, 0.25, d / 2 - 0.018, false);
+      box(g, 0.58, 0.01, 0.52, mat(0x141414, { roughness: 0.2 }), sx * w * 0.22, 0.9, 0, false);
+      for (const dx of [-0.13, 0.13]) for (const dz of [-0.11, 0.11]) cyl(g, 0.08, 0.08, 0.004, mat(0x333333), sx * w * 0.22 + dx, 0.91, dz, 16);
+      box(g, 0.56, 0.5, 0.003, mat(0x4a4d50, { roughness: 0.15, metalness: 0.3 }), sx * w * 0.22, 0.25, d / 2 - 0.018, false);
     }
     return solid(g, w, d);
   },
@@ -314,6 +314,32 @@ const B = {
   washer({ w, d, h }) {
     const g = new THREE.Group(); box(g, w, h, d, mat(0xf3f3f3, { roughness: 0.3 }));
     cyl(g, 0.17, 0.17, 0.02, mat(0x9aa6ad, { metalness: 0.3, roughness: 0.2 }), 0, h * 0.42, d / 2, 20).rotation.x = Math.PI / 2;
+    return solid(g, w, d);
+  },
+  washerTower({ w, d, h }) {
+    const g = new THREE.Group(), e = h / 2;
+    for (const y of [0, e + 0.01]) { box(g, w, e - 0.01, d, mat(0xf3f3f3, { roughness: 0.3 }), 0, y, 0); cyl(g, 0.17, 0.17, 0.02, mat(0x9aa6ad, { metalness: 0.3, roughness: 0.2 }), 0, y + e * 0.45, d / 2, 20).rotation.x = Math.PI / 2; }
+    return solid(g, w, d);
+  },
+  // the two straight sides stand against walls at -x and +z, the rounded glass front faces the room
+  cornerShower({ w, d }) {
+    const g = new THREE.Group(), r = Math.min(w, d) * 0.62, pts = [[-w / 2, d / 2], [w / 2, d / 2]], n = 10;
+    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI / 2; pts.push([w / 2 - r + r * Math.cos(a), -d / 2 + r - r * Math.sin(a)]); }
+    pts.push([-w / 2, -d / 2]);
+    const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const tray = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }), mat(0xf1f1ee, { roughness: 0.35 })); tray.rotation.x = -Math.PI / 2; tray.receiveShadow = true; g.add(tray);
+    const glass = new THREE.MeshStandardMaterial({ color: 0xdfeef5, transparent: true, opacity: 0.22, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
+    for (let i = 1; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01) continue; const p = new THREE.Mesh(new THREE.PlaneGeometry(L, 1.9), glass); p.position.set((x0 + x1) / 2, 1.0, (z0 + z1) / 2); p.rotation.y = -Math.atan2(z1 - z0, x1 - x0); g.add(p); }
+    cyl(g, 0.012, 0.012, 1.1, metal(), -w / 2 + 0.05, 1.0, d / 2 - 0.05); cyl(g, 0.09, 0.09, 0.015, metal(), -w / 2 + 0.2, 2.05, d / 2 - 0.2);
+    return solid(g, w, d);
+  },
+  // steep open stair to a loft: starts at +z, arrives at -z
+  loftStair({ w, d, h, color }) {
+    const g = new THREE.Group(), n = Math.max(4, Math.round(h / 0.235)), wm = mat(color, { roughness: 0.6 }), len = Math.hypot(d, h), ang = Math.atan2(h, d);
+    for (let i = 1; i < n; i++) box(g, w - 0.06, 0.03, 0.2, wm, 0, (h * i) / n - 0.03, d / 2 - (d * i) / n + 0.03);
+    for (const s of [-1, 1]) { const r = box(g, 0.035, 0.16, len, wm, s * (w / 2 - 0.018), 0, 0); r.position.y = h / 2 - 0.05; r.rotation.x = ang; }
+    const rail = mat(0x33373a, { metalness: 0.5, roughness: 0.4 }), r = box(g, 0.035, 0.035, len * 0.92, rail, w / 2 - 0.018, 0, 0); r.position.y = h / 2 + 0.72; r.rotation.x = ang;
+    for (const f of [0.12, 0.5, 0.88]) box(g, 0.025, 0.74, 0.025, rail, w / 2 - 0.018, h * f, d / 2 - d * f);
     return solid(g, w, d);
   },
   stairs({ w, d, h, color }) {

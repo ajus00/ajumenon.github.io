@@ -1,9 +1,9 @@
 // 2D plan editor on a canvas: draw and edit walls, openings, rooms, balconies and furniture.
 import { dist, distToSeg, projT, wallDir, wallLen, itemCorners, pointInPoly, uid } from './geom.js';
-import { mkWall, OPENING_DEFAULTS } from './model.js';
+import { mkWall, OPENING_DEFAULTS, baseOf, loftsOf, belowOf } from './model.js';
 import { itemSpec, lampOutput } from './lighting.js';
 
-const ROOM_FILL = { living: '#efe6d6', bedroom: '#e3e9ef', kitchen: '#e9efe3', bath: '#dfecef', hall: '#f1ece4', closet: '#ece8f0', storage: '#eeeeea', other: '#f3f1ec', shaft: '#d9d9d6' };
+const ROOM_FILL = { living: '#efe6d6', bedroom: '#e3e9ef', kitchen: '#e9efe3', bath: '#dfecef', hall: '#f1ece4', closet: '#ece8f0', loft: '#efe3d2', storage: '#eeeeea', other: '#f3f1ec', shaft: '#d9d9d6' };
 const deg = Math.PI / 180;
 const OPEN_TOOLS = { tDoor: 'door', tWindow: 'window', tPassage: 'passage', tBalconyDoor: 'balconyDoor' };
 
@@ -11,11 +11,14 @@ export function createPlan(canvas, app) {
   const ctx = canvas.getContext('2d');
   const view = { cx: 4, cy: 3, z: 60 };
   const st = { tool: 'select', sel: null, draft: [], measure: [], hover: null, drag: null, pinch: null };
-  let W = 1, H = 1, dpr = 1;
+  let W = 1, H = 1, dpr = 1, fitLater = false;
   const ptrs = new Map();
 
   const floor = () => app.project().floors[app.floorIdx()];
   const an = () => app.analysis(app.floorIdx());
+  const base = () => app.project().floors[baseOf(app.project(), app.floorIdx())];
+  // a loft borrows the walls of the room it hangs in
+  const allWalls = () => { const f = floor(); return f.loft ? base().walls.concat(f.walls) : f.walls; };
   const toPlan = (sx, sy) => [(sx - W / 2) / view.z + view.cx, (sy - H / 2) / view.z + view.cy];
   const toScr = (x, y) => [(x - view.cx) * view.z + W / 2, (y - view.cy) * view.z + H / 2];
   const tol = () => 12 / view.z;
@@ -24,7 +27,7 @@ export function createPlan(canvas, app) {
     const r = canvas.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2);
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    draw();
+    if (fitLater && W > 40) { fitLater = false; fit(); } else draw();
   }
   new ResizeObserver(resize).observe(canvas);
 
@@ -99,7 +102,11 @@ export function createPlan(canvas, app) {
       for (let i = 0; i <= n * 4; i++) { const u = -spec.w / 2 + (spec.w * i) / (n * 4), v = Math.sin((i / 4) * Math.PI * 2 / 2) * 0.03; const x = it.x + u * c - v * s, y = it.y + u * s + v * c; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       ctx.lineWidth = px * (sel ? 3 : 1.8); ctx.strokeStyle = sel ? '#e0703c' : '#7d8a86'; ctx.stroke(); return;
     }
-    poly(pts);
+    if (spec.model === 'cornerShower') {
+      const c = Math.cos(it.rot * deg), sn = Math.sin(it.rot * deg), W2 = spec.w / 2, D2 = spec.d / 2, r = Math.min(spec.w, spec.d) * 0.62, q = [[-W2, D2], [W2, D2]];
+      for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI / 2; q.push([W2 - r + r * Math.cos(a), -D2 + r - r * Math.sin(a)]); }
+      q.push([-W2, -D2]); poly(q.map(([u, v]) => [it.x + u * c - v * sn, it.y + u * sn + v * c]));
+    } else poly(pts);
     ctx.fillStyle = spec.store === 'FIX' ? '#ecebe6' : up ? 'rgba(255,255,255,0.55)' : '#ffffff'; ctx.fill();
     ctx.lineWidth = px * (sel ? 2.5 : 1.1); ctx.strokeStyle = sel ? '#e0703c' : '#59605f';
     if (up) ctx.setLineDash([4 * px, 3 * px]);
@@ -119,11 +126,13 @@ export function createPlan(canvas, app) {
       case 'sofa': rect(-w / 2, -d / 2, w / 2, -d / 2 + 0.2); rect(-w / 2, -d / 2 + 0.2, -w / 2 + 0.16, d / 2); rect(w / 2 - 0.16, -d / 2 + 0.2, w / 2, d / 2); break;
       case 'diningSet': { const td = Math.max(0.6, d - 0.9); rect(-w / 2 + 0.02, -td / 2, w / 2 - 0.02, td / 2); break; }
       case 'wardrobe': case 'tallCabinet': case 'fridge': line(-w / 2, -d / 2, w / 2, d / 2); line(w / 2, -d / 2, -w / 2, d / 2); break;
-      case 'kitchenRun': line(-w / 2, d / 2 - 0.05, w / 2, d / 2 - 0.05); if (spec.sink) rect(-w * 0.25 - 0.25, -0.2, -w * 0.25 + 0.25, 0.2); if (spec.hob) for (const du of [-0.13, 0.13]) for (const dv of [-0.11, 0.11]) { ctx.beginPath(); ctx.arc(...L(w * 0.22 + du, dv), 0.08, 0, 7); ctx.stroke(); } break;
+      case 'kitchenRun': line(-w / 2, d / 2 - 0.05, w / 2, d / 2 - 0.05); { const m = spec.flip ? -1 : 1; if (spec.sink) rect(-m * w * 0.25 - 0.25, -0.2, -m * w * 0.25 + 0.25, 0.2); if (spec.hob) for (const du of [-0.13, 0.13]) for (const dv of [-0.11, 0.11]) { ctx.beginPath(); ctx.arc(...L(m * w * 0.22 + du, dv), 0.08, 0, 7); ctx.stroke(); } } break;
       case 'toilet': ctx.beginPath(); ctx.ellipse(...L(0, 0.08), w * 0.42, d * 0.32, it.rot * deg, 0, 7); ctx.stroke(); break;
       case 'basin': ctx.beginPath(); ctx.ellipse(...L(0, 0.03), w * 0.35, d * 0.3, it.rot * deg, 0, 7); ctx.stroke(); break;
       case 'shower': line(-w / 2, -d / 2, w / 2, d / 2); line(w / 2, -d / 2, -w / 2, d / 2); break;
       case 'stairs': { const n = Math.max(3, Math.round(2.7 / 0.18)); for (let i = 1; i < n; i++) line(-w / 2, -d / 2 + (d * i) / n, w / 2, -d / 2 + (d * i) / n); line(0, d / 2 - 0.1, 0, -d / 2 + 0.2); line(0, -d / 2 + 0.2, -0.1, -d / 2 + 0.35); line(0, -d / 2 + 0.2, 0.1, -d / 2 + 0.35); break; }
+      case 'loftStair': { const n = 5; for (let i = 1; i < n; i++) line(-w / 2, -d / 2 + (d * i) / n, w / 2, -d / 2 + (d * i) / n); line(0, d / 2 - 0.08, 0, -d / 2 + 0.06); line(0, -d / 2 + 0.06, -0.13, -d / 2 + 0.17); line(0, -d / 2 + 0.06, 0.13, -d / 2 + 0.17); break; }
+      case 'washerTower': case 'washer': ctx.beginPath(); ctx.arc(it.x, it.y, Math.min(w, d) * 0.32, 0, 7); ctx.stroke(); line(-w / 2, d / 2 - 0.05, w / 2, d / 2 - 0.05); break;
       case 'officeChair': ctx.beginPath(); ctx.arc(it.x, it.y, Math.min(w, d) * 0.35, 0, 7); ctx.stroke(); break;
       default: line(-w / 2 + 0.03, d / 2 - 0.03, w / 2 - 0.03, d / 2 - 0.03);   // front edge
     }
@@ -152,8 +161,12 @@ export function createPlan(canvas, app) {
     const img = fl.image && app.image(fl);
     if (img && fl.image.show !== false) { ctx.globalAlpha = fl.image.opacity ?? 0.5; ctx.imageSmoothingEnabled = true; ctx.drawImage(img, fl.image.x, fl.image.y, img.naturalWidth * fl.image.s, img.naturalHeight * fl.image.s); ctx.globalAlpha = 1; }
     // floor below, faint
-    const fi = app.floorIdx();
-    if (fi > 0) { ctx.strokeStyle = 'rgba(80,90,100,0.35)'; ctx.setLineDash([6 * px, 4 * px]); ctx.lineWidth = px * 1.5; for (const w of p.floors[fi - 1].walls) { ctx.beginPath(); ctx.moveTo(...w.a); ctx.lineTo(...w.b); ctx.stroke(); } ctx.setLineDash([]); }
+    const fi = app.floorIdx(), below = fl.loft ? -1 : belowOf(p, fi);
+    if (fl.loft) {
+      for (const w of base().walls) { ctx.fillStyle = '#a9adab'; for (const [u0, u1] of wallPieces(w)) { poly(quad(w, u0, u1, -w.t / 2, w.t / 2)); ctx.fill(); } }
+      ctx.globalAlpha = 0.45; for (const w of base().walls) for (const o of w.openings || []) if (o.type === 'window') drawOpening(w, o, false); for (const it of base().items) if (itemSpec(it, p.custom).model === 'loftStair') drawItem(it, false); ctx.globalAlpha = 1;
+    }
+    if (below >= 0) { ctx.strokeStyle = 'rgba(80,90,100,0.35)'; ctx.setLineDash([6 * px, 4 * px]); ctx.lineWidth = px * 1.5; for (const w of p.floors[below].walls) { ctx.beginPath(); ctx.moveTo(...w.a); ctx.lineTo(...w.b); ctx.stroke(); } ctx.setLineDash([]); }
     // rooms
     if (A) for (const r of A.rooms) {
       ctx.fillStyle = ROOM_FILL[r.type] || ROOM_FILL.other; if (img && fl.image.show !== false) ctx.globalAlpha = 0.55;
@@ -177,6 +190,12 @@ export function createPlan(canvas, app) {
     for (const w of fl.walls) for (const [u0, u1] of wallPieces(w)) { poly(quad(w, u0, u1, -w.t / 2, w.t / 2)); ctx.fill(); }
     for (const w of fl.walls) for (const o of w.openings || []) drawOpening(w, o, sel?.kind === 'opening' && sel.id === o.id);
     for (const it of items) if (zOrder(it) >= 2) drawItem(it, sel?.kind === 'item' && sel.id === it.id);
+    // lofts: outline on their own level, dashed over the room below
+    for (const li of fl.loft ? [fi] : loftsOf(p, fi)) {
+      const L = p.floors[li].loft, on = sel?.kind === 'loft' && li === fi;
+      poly(L.pts); ctx.lineWidth = px * (on ? 2.5 : li === fi ? 2 : 1.6); ctx.strokeStyle = on ? '#e0703c' : '#7a5c3a'; if (li !== fi) ctx.setLineDash([7 * px, 5 * px]); ctx.stroke(); ctx.setLineDash([]);
+      if (on) for (const e of L.pts) { ctx.beginPath(); ctx.arc(e[0], e[1], 6 * px, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#e0703c'; ctx.lineWidth = 2 * px; ctx.stroke(); }
+    }
     // selected wall
     if (sel?.kind === 'wall') {
       const w = fl.walls.find((q) => q.id === sel.id);
@@ -188,7 +207,7 @@ export function createPlan(canvas, app) {
     if (sel?.kind === 'balcony') { const b = fl.balconies.find((q) => q.id === sel.id); if (b) for (const e of b.pts) { ctx.beginPath(); ctx.arc(e[0], e[1], 6 * px, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#e0703c'; ctx.lineWidth = 2 * px; ctx.stroke(); } }
     // drafts
     const hov = st.hover;
-    if (st.tool === 'tWall' || st.tool === 'tBalcony') {
+    if (st.tool === 'tWall' || st.tool === 'tBalcony' || st.tool === 'tLoft') {
       const pts = [...st.draft]; if (hov && pts.length) pts.push(hov.p);
       if (pts.length) {
         ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q)));
@@ -196,7 +215,7 @@ export function createPlan(canvas, app) {
         for (const q of st.draft) { ctx.beginPath(); ctx.arc(q[0], q[1], 5 * px, 0, 7); ctx.fillStyle = '#e0703c'; ctx.fill(); }
       }
     }
-    if (hov && ['tWall', 'tBalcony', 'tMeasure', 'tCalibrate'].includes(st.tool)) { ctx.beginPath(); ctx.arc(hov.p[0], hov.p[1], (hov.snap ? 7 : 4) * px, 0, 7); ctx.strokeStyle = hov.snap ? '#1f8a70' : '#e0703c'; ctx.lineWidth = 2 * px; ctx.stroke(); }
+    if (hov && ['tWall', 'tBalcony', 'tLoft', 'tMeasure', 'tCalibrate'].includes(st.tool)) { ctx.beginPath(); ctx.arc(hov.p[0], hov.p[1], (hov.snap ? 7 : 4) * px, 0, 7); ctx.strokeStyle = hov.snap ? '#1f8a70' : '#e0703c'; ctx.lineWidth = 2 * px; ctx.stroke(); }
     if (st.measure.length) {
       const m = [...st.measure]; if (m.length === 1 && hov) m.push(hov.p);
       ctx.beginPath(); ctx.moveTo(...m[0]); if (m[1]) ctx.lineTo(...m[1]); ctx.strokeStyle = st.tool === 'tCalibrate' ? '#2f6fd0' : '#1f8a70'; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 4 * px]); ctx.stroke(); ctx.setLineDash([]);
@@ -211,6 +230,7 @@ export function createPlan(canvas, app) {
       if (name && big) label(name, r.cx, r.cy, { size: 13, weight: 600, dy: -8, halo: true });
       if (r.area * view.z * view.z > 2500) label(`${r.area.toFixed(1)} m²`, r.cx, r.cy, { size: 11, color: '#5b6466', dy: name && big ? 8 : 0, halo: true });
     }
+    if (!fl.loft) for (const li of loftsOf(p, fi)) { const P = p.floors[li].loft.pts, x = P.reduce((q, e) => q + e[0], 0) / P.length, y = P.reduce((q, e) => q + e[1], 0) / P.length; label(p.floors[li].name || app.t('loft'), x, y, { size: 12, weight: 600, color: '#7a5c3a', halo: true }); }
     if (sel?.kind === 'wall') { const w = fl.walls.find((q) => q.id === sel.id); if (w) { const [dx, dy] = wallDir(w); label(`${wallLen(w).toFixed(2)} m`, (w.a[0] + w.b[0]) / 2 - dy * (w.t / 2 + 16 / view.z), (w.a[1] + w.b[1]) / 2 + dx * (w.t / 2 + 16 / view.z), { bg: '#e0703c', color: '#fff', size: 11 }); } }
     if (sel?.kind === 'item') { const it = fl.items.find((q) => q.id === sel.id); if (it) { const sp = itemSpec(it, p.custom); if (!sp.listOnly) label(`${Math.round(sp.w * 100)} × ${Math.round(sp.d * 100)} cm`, it.x, it.y + Math.max(sp.w, sp.d) / 2 + 18 / view.z, { bg: '#e0703c', color: '#fff', size: 11 }); } }
     if (st.draft.length && hov && st.tool === 'tWall') { const a = st.draft[st.draft.length - 1]; label(`${dist(a, hov.p).toFixed(2)} m`, (a[0] + hov.p[0]) / 2, (a[1] + hov.p[1]) / 2 - 14 / view.z, { bg: 'rgba(224,112,60,0.95)', color: '#fff', size: 11 }); }
@@ -236,6 +256,7 @@ export function createPlan(canvas, app) {
     const fl = floor(), T = tol(), sel = st.sel;
     if (sel?.kind === 'wall') { const w = fl.walls.find((q) => q.id === sel.id); if (w) for (const e of ['a', 'b']) if (dist(p, w[e]) < T * 1.6) return { kind: 'node', id: w.id, end: e }; }
     if (sel?.kind === 'balcony') { const b = fl.balconies.find((q) => q.id === sel.id); if (b) for (let i = 0; i < b.pts.length; i++) if (dist(p, b.pts[i]) < T * 1.5) return { kind: 'bnode', id: b.id, i }; }
+    if (sel?.kind === 'loft' && fl.loft) for (let i = 0; i < fl.loft.pts.length; i++) if (dist(p, fl.loft.pts[i]) < T * 1.6) return { kind: 'lnode', id: fl.id, i };
     const items = [...fl.items].filter((it) => !itemSpec(it, app.project().custom).listOnly).sort((a, b) => zOrder(b) - zOrder(a));
     for (const it of items) {
       const sp = itemSpec(it, app.project().custom);
@@ -250,16 +271,18 @@ export function createPlan(canvas, app) {
     for (const w of fl.walls) if (distToSeg(p, w.a, w.b) <= w.t / 2 + T * 0.6) return { kind: 'wall', id: w.id };
     for (const it of items) { const sp = itemSpec(it, app.project().custom); if (sp.model === 'rug' && pointInPoly(p, itemCorners(it.x, it.y, sp.w, sp.d, it.rot))) return { kind: 'item', id: it.id }; }
     for (const b of fl.balconies || []) if (pointInPoly(p, b.pts)) return { kind: 'balcony', id: b.id };
+    if (fl.loft) return pointInPoly(p, fl.loft.pts) ? { kind: 'loft', id: fl.id } : null;
     const A = an(); const rid = A?.grid?.at(p[0], p[1]);
     if (rid > 0) return { kind: 'room', rid, p };
     return null;
   }
   // snap a point for drawing: wall ends, points on walls, axis alignment, 5 cm
   function snapPoint(p, from, exclude) {
-    const fl = floor(), T = tol() * 1.3;
+    const fl = floor(), walls = allWalls(), T = tol() * 1.3;
     let best = null, bd = T;
-    for (const w of fl.walls) for (const e of [w.a, w.b]) { if (exclude?.includes(e)) continue; const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
+    for (const w of walls) for (const e of [w.a, w.b]) { if (exclude?.includes(e)) continue; const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
     for (const q of st.draft) { const d = dist(p, q); if (d < bd) { bd = d; best = q.slice(); } }
+    if (fl.loft) for (const e of fl.loft.pts) { if (exclude?.includes(e)) continue; const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
     for (const b of fl.balconies || []) for (const e of b.pts) { const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
     if (best) return { p: best, snap: true };
     let q = p.slice();
@@ -270,11 +293,11 @@ export function createPlan(canvas, app) {
     }
     // align with other wall ends horizontally / vertically
     let ax = null, ay = null, bdx = T * 0.8, bdy = T * 0.8;
-    for (const w of fl.walls) for (const e of [w.a, w.b]) { if (exclude?.includes(e)) continue; if (Math.abs(e[0] - q[0]) < bdx) { bdx = Math.abs(e[0] - q[0]); ax = e[0]; } if (Math.abs(e[1] - q[1]) < bdy) { bdy = Math.abs(e[1] - q[1]); ay = e[1]; } }
+    for (const w of walls) for (const e of [w.a, w.b]) { if (exclude?.includes(e)) continue; if (Math.abs(e[0] - q[0]) < bdx) { bdx = Math.abs(e[0] - q[0]); ax = e[0]; } if (Math.abs(e[1] - q[1]) < bdy) { bdy = Math.abs(e[1] - q[1]); ay = e[1]; } }
     if (ax !== null && (!from || Math.abs(from[0] - q[0]) > 0.01)) q[0] = ax;
     if (ay !== null && (!from || Math.abs(from[1] - q[1]) > 0.01)) q[1] = ay;
     // onto a wall centre line
-    for (const w of fl.walls) {
+    for (const w of walls) {
       if (exclude?.some((e) => e === w.a || e === w.b)) continue;
       const d = distToSeg(q, w.a, w.b);
       if (d < w.t / 2 + T * 0.5) { const t = Math.max(0, Math.min(1, projT(q, w.a, w.b))); return { p: [w.a[0] + (w.b[0] - w.a[0]) * t, w.a[1] + (w.b[1] - w.a[1]) * t], snap: true }; }
@@ -283,11 +306,11 @@ export function createPlan(canvas, app) {
   }
   // push an item against nearby walls (back or side to the wall face)
   function snapItem(it, p) {
-    const sp = itemSpec(it, app.project().custom), fl = floor();
+    const sp = itemSpec(it, app.project().custom), walls = allWalls();
     let x = p[0], y = p[1];
     if (sp.mount === 'ceiling') return [x, y];
     for (let pass = 0; pass < 2; pass++) {
-      for (const w of fl.walls) {
+      for (const w of walls) {
         const [dx, dy] = wallDir(w), nx = -dy, ny = dx, wa = Math.atan2(dy, dx) / deg;
         const rel = ((((it.rot - wa) % 90) + 135) % 90) - 45; if (Math.abs(rel) > 3) continue;
         const t = projT([x, y], w.a, w.b), L = wallLen(w); if (t * L < -0.3 || t * L > L + 0.3) continue;
@@ -298,6 +321,24 @@ export function createPlan(canvas, app) {
       }
     }
     return [x, y];
+  }
+
+  // Known-length taps land on the nearest wall face, and the second tap lines up square with the first.
+  function snapFace(p, from) {
+    const T = tol() * 1.8; let q = p.slice();
+    const face = (pt) => {
+      let best = null, bd = T;
+      for (const w of allWalls()) {
+        const L = wallLen(w), [dx, dy] = wallDir(w), u = projT(pt, w.a, w.b) * L; if (u < -w.t || u > L + w.t) continue;
+        const off = (pt[0] - w.a[0]) * -dy + (pt[1] - w.a[1]) * dx;
+        for (const sg of [-1, 1]) { const d = Math.abs(off - (sg * w.t) / 2); if (d < bd) { bd = d; const m = (sg * w.t) / 2 - off; best = [pt[0] - dy * m, pt[1] + dx * m]; } }
+      }
+      return best;
+    };
+    if (from) { const dx = Math.abs(q[0] - from[0]), dy = Math.abs(q[1] - from[1]); if (dy < dx * 0.14) q[1] = from[1]; else if (dx < dy * 0.14) q[0] = from[0]; }
+    const f = face(q); if (!f) return { p: q };
+    if (from && q[1] === from[1]) f[1] = from[1]; else if (from && q[0] === from[0]) f[0] = from[0];
+    return { p: f, snap: true };
   }
 
   // ------------------------------------------------------------------ editing helpers
@@ -320,6 +361,7 @@ export function createPlan(canvas, app) {
       app.begin(); const b = { id: uid(), pts: st.draft.map((q) => q.slice()), railing: 1.1 }; floor().balconies.push(b);
       st.sel = { kind: 'balcony', id: b.id }; app.changed(); app.select(st.sel);
     }
+    if (st.tool === 'tLoft' && st.draft.length >= 3) { const pts = st.draft.map((q) => [+q[0].toFixed(3), +q[1].toFixed(3)]); st.draft = []; app.addLoft(pts); return; }
     st.draft = []; draw();
   }
   function tapTool(p) {
@@ -335,7 +377,7 @@ export function createPlan(canvas, app) {
       }
       st.draft.push(q); draw(); return;
     }
-    if (t === 'tBalcony') {
+    if (t === 'tBalcony' || t === 'tLoft') {
       const s = snapPoint(p, st.draft[st.draft.length - 1]);
       if (st.draft.length >= 3 && dist(s.p, st.draft[0]) < tol()) { finishDraft(); return; }
       st.draft.push(s.p); draw(); return;
@@ -349,15 +391,15 @@ export function createPlan(canvas, app) {
       st.sel = { kind: 'room', rid: an().grid.at(p[0], p[1]), p }; app.select(st.sel); draw(); return;
     }
     if (t === 'tMeasure' || t === 'tCalibrate') {
-      const s = t === 'tMeasure' ? snapPoint(p) : { p };
       if (st.measure.length >= 2) st.measure = [];
+      const s = t === 'tMeasure' ? snapPoint(p) : snapFace(p, st.measure[0]);
       st.measure.push(s.p);
       if (st.measure.length === 2 && t === 'tCalibrate') { const [a, b] = st.measure; st.measure = []; app.calibrate(a, b); }
       draw(); return;
     }
     // select
     const h = hit(p);
-    st.sel = h && h.kind !== 'node' && h.kind !== 'bnode' ? h : h ? st.sel : null;
+    st.sel = h && !['node', 'bnode', 'lnode'].includes(h.kind) ? h : h ? st.sel : null;
     app.select(st.sel); draw();
   }
 
@@ -378,7 +420,7 @@ export function createPlan(canvas, app) {
     if (st.tool === 'select' && e.button !== 1) {
       const h = hit(p);
       const isSel = (q) => st.sel && q && st.sel.kind === q.kind && (st.sel.id === q.id) && q.kind !== 'room';
-      if (h?.kind === 'item' || h?.kind === 'node' || h?.kind === 'bnode') { kind = h.kind; target = h; }
+      if (h?.kind === 'item' || h?.kind === 'node' || h?.kind === 'bnode' || h?.kind === 'lnode') { kind = h.kind; target = h; }
       else if (h && isSel(h) && (h.kind === 'wall' || h.kind === 'opening' || h.kind === 'balcony')) { kind = h.kind; target = h; }
     }
     st.drag = { kind, target, start: p, view0: { ...view }, started: false, button: e.button };
@@ -387,7 +429,7 @@ export function createPlan(canvas, app) {
     const r = canvas.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, p = toPlan(sx, sy);
     const P = ptrs.get(e.pointerId);
     if (!P) {
-      if (e.pointerType === 'mouse' && ['tWall', 'tBalcony', 'tMeasure', 'tCalibrate'].includes(st.tool)) { st.hover = st.tool === 'tCalibrate' ? { p } : snapPoint(p, st.tool === 'tMeasure' ? null : st.draft[st.draft.length - 1]); draw(); }
+      if (e.pointerType === 'mouse' && ['tWall', 'tBalcony', 'tLoft', 'tMeasure', 'tCalibrate'].includes(st.tool)) { st.hover = st.tool === 'tCalibrate' ? snapFace(p, st.measure.length === 1 ? st.measure[0] : null) : snapPoint(p, st.tool === 'tMeasure' ? null : st.draft[st.draft.length - 1]); draw(); }
       return;
     }
     P.sx = sx; P.sy = sy;
@@ -437,6 +479,7 @@ export function createPlan(canvas, app) {
       const b = fl.balconies.find((q) => q.id === D.target.id); if (!b) return;
       const s = snapPoint(p, null, [b.pts[D.target.i]]); b.pts[D.target.i] = s.p; app.changed({ live: true }); return;
     }
+    if (D.kind === 'lnode' && fl.loft) { const P = fl.loft.pts, s = snapPoint(p, null, [P[D.target.i]]); P[D.target.i] = [+s.p[0].toFixed(3), +s.p[1].toFixed(3)]; st.hover = s; app.changed({ live: true }); return; }
     if (D.kind === 'balcony') {
       const b = fl.balconies.find((q) => q.id === D.target.id); if (!b) return;
       if (!D.orig) D.orig = b.pts.map((q) => q.slice());
@@ -461,12 +504,13 @@ export function createPlan(canvas, app) {
     view.z = Math.max(8, Math.min(400, view.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
     view.cx = p[0] - (sx - W / 2) / view.z; view.cy = p[1] - (sy - H / 2) / view.z; draw();
   }, { passive: false });
-  canvas.addEventListener('dblclick', () => { if (st.tool === 'tWall') { st.draft = []; draw(); } if (st.tool === 'tBalcony') finishDraft(); });
+  canvas.addEventListener('dblclick', () => { if (st.tool === 'tWall') { st.draft = []; draw(); } if (st.tool === 'tBalcony' || st.tool === 'tLoft') finishDraft(); });
 
   function fit(pad = 40) {
+    if (W < 40 || H < 40) { fitLater = true; return; }
     const fl = floor(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
-    for (const w of fl.walls) { add(...w.a); add(...w.b); }
+    for (const w of allWalls()) { add(...w.a); add(...w.b); }
     for (const b of fl.balconies || []) for (const q of b.pts) add(...q);
     const img = fl.image && app.image(fl);
     if (!isFinite(x0) && img) { add(fl.image.x, fl.image.y); add(fl.image.x + img.naturalWidth * fl.image.s, fl.image.y + img.naturalHeight * fl.image.s); }

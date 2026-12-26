@@ -17,7 +17,7 @@ export function sunKelvin(el) { return el <= 0 ? 2000 : Math.min(5800, 2000 + 38
 export function lookup(id, custom = []) { return byId[id] || custom.find((c) => c.id === id) || null; }
 export function itemSpec(it, custom) {
   const c = lookup(it.cat, custom) || { name: '?', model: 'box', w: 0.5, d: 0.5, h: 0.5, color: 0xcccccc };
-  return { ...c, w: it.w ?? c.w, d: it.d ?? c.d, h: it.h ?? c.h, color: it.color ?? c.color, elev: it.elev ?? c.elev ?? 0 };
+  return { ...c, name: it.name || c.name, w: it.w ?? c.w, d: it.d ?? c.d, h: it.h ?? c.h, color: it.color ?? c.color, elev: it.elev ?? c.elev ?? 0, flip: !!it.flip };
 }
 export function isLamp(spec) { return !!spec.light; }
 export function bulbOf(it, spec, custom) {
@@ -65,4 +65,4 @@ export function applyScene(name, floors, custom, roomTypeAt) {
 }
 // average horizontal illuminance in a room from its lamps (lumen method, utilisation ~0.5)
 export function roomLux(lumens, area) { return area > 0 ? (lumens * 0.5) / area : 0; }
-export const LUX_TARGET = { living: [100, 150], bedroom: [60, 150], kitchen: [150, 200], hall: [100, 150], bath: [150, 300], closet: [100, 150] };
+export const LUX_TARGET = { living: [100, 150], bedroom: [60, 150], kitchen: [150, 200], hall: [100, 150], bath: [150, 300], closet: [100, 150], loft: [60, 150] };

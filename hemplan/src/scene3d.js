@@ -6,10 +6,10 @@ import { build, mat } from './builders.js';
 import { wallDir, wallLen, itemCorners, pointInPoly, distToSeg } from './geom.js';
 import { itemSpec, lampOutput, daylight, sunKelvin } from './lighting.js';
 import { kelvinRGB } from './sun.js';
-import { floorElev, SLAB } from './model.js';
+import { floorElev, roomHeight, baseOf, loftsOf, belowOf, SLAB, LOFT_SLAB } from './model.js';
 
 const deg = Math.PI / 180;
-const ROOM_FLOOR = { living: 'wood', bedroom: 'wood', hall: 'wood', closet: 'wood', other: 'wood', storage: 'wood', kitchen: 'tile', bath: 'tileS' };
+const ROOM_FLOOR = { living: 'wood', bedroom: 'wood', hall: 'wood', closet: 'wood', loft: 'wood', other: 'wood', storage: 'wood', kitchen: 'tile', bath: 'tileS' };
 
 function canvasTex(draw, size = 512) {
   const c = document.createElement('canvas'); c.width = c.height = size;
@@ -75,6 +75,20 @@ function roomQuads(grid, rid, holes) {
   }
   return quads;
 }
+// open edges of a loft: polygon sides away from walls, minus the stair opening, plus the sides of that opening
+function loftRails(pts, walls, stairs) {
+  // a wall that runs along the edge replaces the railing; one that the railing meets at an angle does not
+  const nearWall = (p, d) => walls.some((w) => { const [x, y] = wallDir(w); return distToSeg(p, w.a, w.b) < w.t / 2 + (Math.abs(d[0] * y - d[1] * x) < 0.35 ? 0.16 : 0); }), out = [], STEP = 0.05;
+  const run = (a, b, open) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dir = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = Math.max(1, Math.round(L / STEP)); let s = -1;
+    const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    for (let i = 0; i <= n; i++) { const ok = i < n && open(at((i + 0.5) / n), dir); if (ok && s < 0) s = i; if (!ok && s >= 0) { if ((i - s) * (L / n) > 0.12) out.push([at(s / n), at(i / n)]); s = -1; } }
+  };
+  pts.forEach((p, i) => run(p, pts[(i + 1) % pts.length], (q, d) => !nearWall(q, d) && !stairs.some((c) => pointInPoly(q, c))));
+  // stair corners: 0,1 at the top end, 2,3 at the bottom; people step off over the top edge
+  for (const c of stairs) for (const [a, b] of [[c[1], c[2]], [c[3], c[0]]]) run(a, b, (q, d) => pointInPoly(q, pts) && !nearWall(q, d));
+  return out;
+}
 // the building footprint on one floor (every cell that is a room or a wall, not outside)
 function footprintQuads(grid) {
   const { x0, y0, nx, ny, res, region } = grid, quads = [], open = new Map();
@@ -131,14 +145,14 @@ export function createViewer(canvas, hooks = {}) {
 
   const st = {
     mode: 'overview', floor: 0, showAbove: false, yaw: 0, pitch: -0.1, pos: new THREE.Vector2(), move: new THREE.Vector2(), keys: new Set(),
-    project: null, analyses: [], bounds: null, colliders: [], itemGroups: new Map(), lamps: [], ceilings: [], labels: [], floorsRoot: [], sunInfo: { az: 180, el: 30 }, fitted: false, active: true, selected: null,
+    project: null, analyses: [], bounds: null, colliders: [], itemGroups: new Map(), lamps: [], ceilings: [], uppers: [], white: [], labels: [], floorsRoot: [], sunInfo: { az: 180, el: 30 }, fitted: false, active: true, selected: null,
   };
   const EYE = 1.6, RADIUS = 0.2, SPEED = 1.5;
   let highlight = null;
 
   function clear() {
     root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.userData.ownMap) o.material.map.dispose(); });
-    root.clear(); st.itemGroups.clear(); st.lamps = []; st.colliders = []; st.ceilings = []; st.labels = []; st.floorsRoot = [];
+    root.clear(); st.itemGroups.clear(); st.lamps = []; st.colliders = []; st.ceilings = []; st.labels = []; st.floorsRoot = []; st.uppers = [];
     if (highlight) { scene.remove(highlight); highlight = null; }
   }
 
@@ -147,30 +161,37 @@ export function createViewer(canvas, hooks = {}) {
     clear();
     st.project = project; st.analyses = analyses; st.floor = floorIdx;
     const fm = getFloorMats();
-    const wallSide = mat(0xf2f0ec, { roughness: 0.9 }), wallTop = mat(0x3d4043, { roughness: 0.9 });
+    const wallSide = mat(0xf2f0ec, { roughness: 0.9, shadowSide: THREE.DoubleSide }), wallTop = mat(0x3d4043, { roughness: 0.9, shadowSide: THREE.DoubleSide });
     const wallMats = [wallSide, wallSide, wallTop, wallSide, wallSide, wallSide];
     const frameM = mat(0xfafafa, { roughness: 0.4 }), doorM = mat(0xf7f6f2, { roughness: 0.5 }), sillM = mat(0xe8e4dc, { roughness: 0.5 });
     const glassM = new THREE.MeshStandardMaterial({ color: 0xbfd9e6, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.1, depthWrite: false });
     const roofM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
-    const ceilM = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.95, side: THREE.BackSide });
+    st.shadowOnly = roofM;
+    const ceilM = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.95, side: THREE.BackSide }), slabM = new THREE.MeshStandardMaterial({ color: 0xf4f3f0, roughness: 0.9, shadowSide: THREE.DoubleSide });
+    st.white = [ceilM, slabM];
     let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity, topY = 0;
     project.floors.forEach((floor, fi) => {
       const grp = new THREE.Group(); grp.userData.floor = fi; root.add(grp); st.floorsRoot.push(grp);
-      const elev = floorElev(project, fi), H = floor.height, above = fi < project.floors.length - 1;
+      const loft = floor.loft, base = baseOf(project, fi), elev = floorElev(project, fi), H = roomHeight(project, fi), above = project.floors.some((f, i) => i > fi && !f.loft) && !loft;
       const an = analyses[fi];
       topY = Math.max(topY, elev + H);
+      // tall rooms are cut open at about eye level in the overview; the rest of the wall still casts its shadow
+      const here = base === baseOf(project, st.floor), top = loft ? H : here && st.floor !== fi ? project.floors[st.floor].loft.z + 1.15 : 2.6, cut = H > top + 0.15 ? top : Infinity;
       // ---- walls
       floor.walls.forEach((w, wi) => {
         const L = wallLen(w); if (L < 0.01) return;
         const [dx, dy] = wallDir(w), ang = Math.atan2(dy, dx), nx = -dy, ny = dx, ext = w.t / 2;
+        const solidFloor = fi === st.floor || fi === baseOf(project, st.floor);
         const Ht = above ? H + SLAB - 0.004 - (wi % 5) * 0.0006 : H + (wi % 7) * 0.0007;
         const piece = (u0, u1, y0, y1, collide) => {
           if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return;
+          if (y1 > cut && y0 < cut) { piece(u0, u1, y0, cut, collide); piece(u0, u1, cut, y1, false); return; }
           const m = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, y1 - y0, w.t), wallMats);
+          if (y0 >= cut) { m.userData.solid = wallMats; m.userData.fi = fi; st.uppers.push(m); }
           const uc = (u0 + u1) / 2;
           m.position.set(w.a[0] + dx * uc, elev + (y0 + y1) / 2, w.a[1] + dy * uc); m.rotation.y = -ang;
           m.castShadow = true; m.receiveShadow = true; grp.add(m);
-          if (collide && fi === st.floor) st.colliders.push({ a: [w.a[0] + dx * u0, w.a[1] + dy * u0], b: [w.a[0] + dx * u1, w.a[1] + dy * u1], r: w.t / 2 });
+          if (collide && solidFloor) st.colliders.push({ a: [w.a[0] + dx * u0, w.a[1] + dy * u0], b: [w.a[0] + dx * u1, w.a[1] + dy * u1], r: w.t / 2 });
         };
         const ops = [...(w.openings || [])].sort((p, q) => p.pos - q.pos);
         let u = -ext;
@@ -181,7 +202,7 @@ export function createViewer(canvas, hooks = {}) {
           const sill = o.sill || 0, head = Math.min(H - 0.02, sill + o.h);
           if (sill > 0.01) piece(o0, o1, 0, sill, true);
           piece(o0, o1, head, Ht, false);
-          if (o.type === 'window' || o.type === 'entrance') { if (fi === st.floor) st.colliders.push({ a: [w.a[0] + dx * o0, w.a[1] + dy * o0], b: [w.a[0] + dx * o1, w.a[1] + dy * o1], r: w.t / 2 }); }
+          if (o.type === 'window' || o.type === 'entrance') { if (solidFloor) st.colliders.push({ a: [w.a[0] + dx * o0, w.a[1] + dy * o0], b: [w.a[0] + dx * o1, w.a[1] + dy * o1], r: w.t / 2 }); }
           // ---- opening contents
           const ow = o1 - o0, oh = head - sill, uc = (o0 + o1) / 2;
           const cx = w.a[0] + dx * uc, cz = w.a[1] + dy * uc;
@@ -223,13 +244,15 @@ export function createViewer(canvas, hooks = {}) {
       });
       // ---- floors, ceilings and the invisible roof that makes walls cast indoor shadows
       const holes = [];
-      if (fi > 0) for (const it of project.floors[fi - 1].items) { const sp = itemSpec(it, project.custom); if (sp.model === 'stairs') holes.push(itemCorners(it.x, it.y, sp.w, sp.d, it.rot)); }
+      const under = loft ? base : belowOf(project, fi);
+      if (under >= 0) for (const it of project.floors[under].items) { const sp = itemSpec(it, project.custom); if (sp.model === (loft ? 'loftStair' : 'stairs')) holes.push(itemCorners(it.x, it.y, sp.w, sp.d, it.rot)); }
       if (an) for (const r of an.rooms) {
         if (r.area < 0.6) continue;
         const quads = roomQuads(an.grid, r.rid, holes);
         const kind = ROOM_FLOOR[r.type] || 'wood';
         const fl = new THREE.Mesh(quadGeometry(quads, elev + 0.001, fm.scale[kind]), fm[kind]); fl.receiveShadow = true; grp.add(fl);
-        const ce = new THREE.Mesh(quadGeometry(quads, elev + H, 1), ceilM); ce.visible = false; grp.add(ce); st.ceilings.push({ m: ce, fi });
+        if (loft) for (const [ax, ay, bx, by] of quads) { const b = new THREE.Mesh(new THREE.BoxGeometry(bx - ax, LOFT_SLAB, by - ay), slabM); b.position.set((ax + bx) / 2, elev - LOFT_SLAB / 2, (ay + by) / 2); b.castShadow = true; b.receiveShadow = true; grp.add(b); }
+        else { const ce = new THREE.Mesh(quadGeometry(quads, elev + H, 1), ceilM); ce.visible = false; grp.add(ce); st.ceilings.push({ m: ce, fi }); }
         for (const q of quads) { bx0 = Math.min(bx0, q[0]); bz0 = Math.min(bz0, q[1]); bx1 = Math.max(bx1, q[2]); bz1 = Math.max(bz1, q[3]); }
         // label
         if (r.area >= 1.5) {
@@ -242,11 +265,21 @@ export function createViewer(canvas, hooks = {}) {
           g.fillText(`${r.area.toFixed(1)} m²`, 256, title ? 118 : 82);
           const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
-          sp.userData.ownMap = true; sp.position.set(r.cx, elev + H + 0.45, r.cy); sp.renderOrder = 10; sp.userData.small = r.area < 5; sp.userData.fi = fi;
+          sp.userData.ownMap = true; sp.position.set(r.cx, elev + (loft ? 0.9 : Math.min(H, cut)) + 0.45, r.cy); sp.renderOrder = 10; sp.userData.small = r.area < 5; sp.userData.fi = fi;
           grp.add(sp); st.labels.push(sp);
         }
       }
-      if (an?.grid) {
+      if (loft) {
+        const railM = mat(0x2f3235, { metalness: 0.5, roughness: 0.4 }), rh = loft.rail ?? 0.9;
+        for (const [p, q] of loftRails(loft.pts, project.floors[base].walls, holes)) {
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1]), rg = new THREE.Group(); rg.position.set((p[0] + q[0]) / 2, elev, (p[1] + q[1]) / 2); rg.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); grp.add(rg);
+          const bar = (w, h, d, x, y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), railM); b.position.set(x, y, 0); b.castShadow = true; rg.add(b); };
+          bar(len, 0.04, 0.05, 0, rh - 0.02); bar(len, 0.025, 0.03, 0, 0.09);
+          for (let k = 0, n = Math.max(1, Math.round(len / 0.1)); k <= n; k++) bar(k % 10 && k !== n ? 0.012 : 0.035, rh - 0.04, k % 10 && k !== n ? 0.012 : 0.035, -len / 2 + (len * k) / n, (rh - 0.04) / 2);
+          if (fi === st.floor) st.colliders.push({ a: p, b: q, r: 0.04 });
+        }
+      }
+      if (an?.grid && !loft) {
         const roof = new THREE.Mesh(quadGeometry(footprintQuads(an.grid), elev + H + 0.005, 1), roofM);
         roof.castShadow = true; roof.userData.roof = true; grp.add(roof);
       }
@@ -274,6 +307,7 @@ export function createViewer(canvas, hooks = {}) {
         const spec = itemSpec(it, project.custom);
         if (spec.listOnly) continue;
         if (spec.model === 'stairs') spec.h = H + (above ? SLAB : 0);
+        if (spec.model === 'loftStair') { const l = loftsOf(project, fi)[0]; if (l) spec.h = project.floors[l].loft.z; }
         if (spec.model === 'curtain') spec.h = H;
         const g = build(spec);
         const y = spec.mount === 'ceiling' ? H : spec.mount === 'wall' ? spec.elev : (it.elev || 0);
@@ -303,7 +337,7 @@ export function createViewer(canvas, hooks = {}) {
     st.bounds = isFinite(bx0) ? { x0: bx0, z0: bz0, x1: bx1, z1: bz1, top: topY } : { x0: -5, z0: -5, x1: 5, z1: 5, top: 2.5 };
     // shadow camera covers the building
     const cx = (st.bounds.x0 + st.bounds.x1) / 2, cz = (st.bounds.z0 + st.bounds.z1) / 2, rad = Math.hypot(st.bounds.x1 - st.bounds.x0, st.bounds.z1 - st.bounds.z0) / 2 + 3 + topY;
-    const sc = sun.shadow.camera; sc.left = -rad; sc.right = rad; sc.top = rad; sc.bottom = -rad; sc.near = 0.5; sc.far = 200; sc.updateProjectionMatrix();
+    const sc = sun.shadow.camera; sc.left = -rad; sc.right = rad; sc.top = rad; sc.bottom = -rad; sc.near = Math.max(0.5, 58 - rad); sc.far = 62 + rad; sc.updateProjectionMatrix();
     sun.target.position.set(cx, 0, cz);
     ground.position.set(cx, -0.03, cz);
     applyVisibility(); updateLights(); setSun(st.sunInfo.az, st.sunInfo.el, st.sunInfo.northDeg);
@@ -313,9 +347,11 @@ export function createViewer(canvas, hooks = {}) {
   }
 
   function applyVisibility() {
-    const walk = st.mode === 'walk';
-    st.floorsRoot.forEach((g, fi) => { g.visible = fi <= st.floor || (st.showAbove && !walk); });
-    for (const c of st.ceilings) c.m.visible = walk && c.fi === st.floor;
+    const walk = st.mode === 'walk', p = st.project, base = p ? baseOf(p, st.floor) : st.floor;
+    // walking on a floor you see its lofts from below; standing on a loft you see the room it hangs in
+    st.floorsRoot.forEach((g, fi) => { g.visible = fi <= st.floor || (st.showAbove && !walk) || (walk && p && baseOf(p, fi) === base); });
+    for (const c of st.ceilings) c.m.visible = walk && c.fi === base;
+    for (const m of st.uppers) m.material = walk || (st.showAbove && p && p.floors.some((f, i) => i > m.userData.fi && !f.loft)) || baseOf(p, m.userData.fi) !== base ? m.userData.solid : st.shadowOnly;
     for (const l of st.labels) l.visible = !walk && l.userData.fi === st.floor && !st.showAbove;
   }
 
@@ -323,15 +359,17 @@ export function createViewer(canvas, hooks = {}) {
   let k = 0.01;
   function updateLights() {
     const p = st.project; if (!p) return;
-    const fl = p.floors[st.floor], an = st.analyses[st.floor];
+    const base = baseOf(p, st.floor), an = st.analyses[base], near = [base, ...loftsOf(p, base)];
     const area = an ? an.rooms.filter((r) => r.area >= 0.6).reduce((s, r) => s + r.area, 0) : 20;
     let lm = 0;
-    for (const it of fl.items) { const o = lampOutput(it, p.custom); if (o) lm += o.lumen; }
+    for (const fi of near) for (const it of p.floors[fi].items) { const o = lampOutput(it, p.custom); if (o) lm += o.lumen; }
     const dl = daylight(st.sunInfo.el);
     const skyIndoor = dl.sky * 0.025, lampAvg = (lm * 0.5) / Math.max(area, 5), lampBounce = (lm * 0.15) / Math.max(area, 5);
     const Eref = Math.max(18, skyIndoor + lampAvg);
     k = 2.2 / Eref;
     hemi.intensity = (skyIndoor + lampBounce + 1.5) * k + (st.mode === 'overview' ? 0.25 : 0.05);
+    // light bounced off the floor reaches the ceiling and the underside of a loft
+    for (const m of st.white) { m.emissive.copy(hemi.color).lerp(new THREE.Color(0xfff4e2), 0.5); m.emissiveIntensity = Math.min(0.34, hemi.intensity * 0.15); }
     const sunL = dl.direct * k;
     sun.intensity = st.sunInfo.el > 0 ? Math.min(sunL, st.mode === 'overview' ? 8 : 10) : 0;
     sun.castShadow = sun.intensity > 0;
@@ -342,7 +380,7 @@ export function createViewer(canvas, hooks = {}) {
       L.light.color.copy(col);
       const cd = L.light.isSpotLight ? o.lumen / (2 * Math.PI * (1 - Math.cos(0.75))) : o.lumen / (4 * Math.PI);
       L.light.intensity = cd * k;
-      L.light.visible = L.fi <= st.floor;
+      L.light.visible = L.fi <= st.floor || (st.mode === 'walk' && near.includes(L.fi));
       for (const g of L.glow) { g.emissive.copy(col); g.emissiveIntensity = o.lumen > 0 ? 0.4 + 1.6 * (o.lumen / Math.max(1, o.maxLumen)) : 0; }
     }
   }
@@ -364,7 +402,7 @@ export function createViewer(canvas, hooks = {}) {
   function corners() {
     const b = st.bounds, out = [];
     const top = st.showAbove && st.project ? st.project.floors.length - 1 : st.floor;
-    const yTop = st.project ? floorElev(st.project, top) + st.project.floors[top].height : 2.5;
+    const yTop = !st.project ? 2.5 : st.project.floors[top].loft ? floorElev(st.project, top) + 1.15 : floorElev(st.project, top) + Math.min(2.6, st.project.floors[top].height);
     for (const x of [b.x0, b.x1]) for (const z of [b.z0, b.z1]) for (const y of [0, yTop]) out.push(new THREE.Vector3(x, y, z));
     return out;
   }

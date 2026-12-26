@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Hemplan · plan your Swedish home in 3D</title>
-<meta name="description" content="Upload a floor plan, detect the walls, furnish it from IKEA, JYSK and other Swedish shops, check it against Swedish building rules and see the winter sun and your lamps in 3D.">
+<meta name="description" content="Upload a floor plan or a phone photo of one, get the walls, furnish it from IKEA, JYSK and other Swedish shops, check it against Swedish building rules and see the winter sun and your lamps in 3D.">
 <meta name="theme-color" content="#f6f5f1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f2a2c'/%3E%3Cpath d='M14 30L32 15l18 15v19H14z' fill='none' stroke='%23f6f5f1' stroke-width='4' stroke-linejoin='round'/%3E%3Ccircle cx='46' cy='18' r='6' fill='%23f5b82e'/%3E%3C/svg%3E">
@@ -41,7 +41,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #tools button span{font-size:10.5px;white-space:nowrap}
 #tools button.on{background:var(--ink);color:#fff}
 #tools .sep{flex:none;width:1px;background:var(--line);margin:4px 2px}
-#draftBar{position:absolute;left:50%;transform:translateX(-50%);top:78px;display:flex;gap:6px;z-index:6;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 4px 14px rgba(0,0,0,.1)}
+#draftBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(86px + var(--safe));display:flex;gap:6px;z-index:6;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 4px 14px rgba(0,0,0,.1)}
 #draftBar button{padding:7px 14px;border-radius:9px;font-weight:600}
 #draftDone{background:var(--acc);color:#fff}
 #wallT{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);padding-left:6px}
@@ -148,14 +148,41 @@ input.kelvin{accent-color:#d9a441}
 #props .grid4 input{height:34px;padding:0 6px}
 #props .lamp .row .f{min-width:140px}
 #props .lamp{margin-top:8px;padding-top:8px;border-top:1px solid #f0ede7}
-#hint{position:fixed;left:50%;transform:translate(-50%,10px);top:calc(var(--hdr) + 70px);max-width:min(520px,calc(100% - 24px));background:rgba(31,42,44,.94);color:#fff;padding:9px 14px;border-radius:12px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:.25s;text-align:center}
-#hint.show{opacity:1;transform:translate(-50%,0)}
+#hint{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;transform:translateY(10px);top:calc(var(--hdr) + 70px);max-width:520px;background:rgba(31,42,44,.94);color:#fff;padding:9px 14px;border-radius:12px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:.25s;text-align:center}
+#hint.show{opacity:1;transform:none}
+#size{position:fixed;left:8px;right:8px;bottom:calc(84px + var(--safe));max-height:56vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:14px;z-index:26;display:none}
+#size.show{display:block}
+#size h3,#dlg h3{margin:0 34px 4px 0;font-size:17px;line-height:1.3}
+#size p,#dlg p{margin:0 0 10px;color:var(--mut);line-height:1.45}
+#size p b{color:var(--ink)}
+#size .x{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:10px;background:#f0eee8;font-size:20px}
+#size .f{font-size:13px;color:var(--ink);font-weight:600}
+.inrow{display:flex;gap:8px;align-items:center;margin-top:4px}
+.inrow input{font-size:17px;height:44px;color:var(--ink);font-weight:500}
+.inrow .btn{flex:none;height:44px;padding:0 18px}
+.warnbox{background:#fdf3e3;color:#6d4310!important;border-radius:12px;padding:10px 12px}
+.link{color:var(--mut);text-decoration:underline;padding:10px 0 2px;font-size:13px;text-align:left}
+#dlg,#busy{position:fixed;inset:0;background:rgba(31,42,44,.45);z-index:60;display:grid;place-items:center;padding:16px}
+#dlg .card{width:min(400px,100%);background:#fff;border-radius:20px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+#dlg .btnrow{margin-top:14px}
+#dlg .btn{min-height:44px}
+#busy>div{background:#fff;border-radius:16px;padding:16px 20px;display:flex;gap:12px;align-items:center;font-weight:600}
+#busy i{width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tpl{display:grid;gap:8px}
+.tpl button,#startCard .tpl button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0;background:#fff;font-weight:400}
+.tpl button:hover{border-color:var(--acc)}
+.tpl svg{flex:none;width:92px;height:56px}
+.tpl b{display:block;font-weight:600}
+.tpl small{color:var(--mut);display:block;line-height:1.35}
+#startCard .or{margin:14px 0 8px}
 .foot{font-size:12px;color:var(--mut);margin-top:16px}
 body.walking #dock{opacity:.35}
 @media (min-width:1000px){
   .sheet{left:auto;top:calc(var(--hdr) + 8px);right:8px;bottom:8px;width:400px;max-height:none;border-radius:18px;transform:translateX(110%)}
   .sheet.show{transform:none}
-  #props{left:auto;right:auto;left:10px;bottom:84px;width:360px;max-height:60vh}
+  #props,#size{left:auto;right:auto;left:10px;bottom:84px;width:360px;max-height:60vh}
+  #size{width:400px;max-height:70vh}
   body[data-view="3d"] #props{left:10px}
   #dock{left:50%}
   #hint{top:calc(var(--hdr) + 76px)}
@@ -183,7 +210,7 @@ body.walking #dock{opacity:.35}
       <h2 data-i18n="tagline"></h2><p data-i18n="emptyHint"></p>
       <button class="primary" id="startUpload" data-i18n="start1"></button>
       <button id="startDraw" data-i18n="start3"></button>
-      <button id="startDemo" data-i18n="start2"></button>
+      <p class="or" data-i18n="start2"></p><div class="tpl" id="startTpl"></div>
       <p class="foot" data-i18n="privacy"></p>
     </div>
   </section>
@@ -204,6 +231,7 @@ body.walking #dock{opacity:.35}
 </nav>
 
 <div id="props"></div>
+<div id="size" aria-live="polite"></div>
 
 <section class="sheet" id="sh-cat" aria-label="Catalogue">
   <header><h2 data-i18n="catalog"></h2><button class="close" aria-label="Close">×</button></header>
@@ -246,6 +274,7 @@ body.walking #dock{opacity:.35}
     <div id="sunChart"></div>
     <div id="sunInfo"></div>
     <div class="range" style="margin-top:10px"><span class="muted" data-i18n="north"></span><input type="range" id="north" min="0" max="359" step="1"><b id="northV"></b></div>
+    <p class="foot" data-i18n="northHelp" style="margin-top:4px"></p>
     <h3 data-i18n="sunHours"></h3>
     <div id="sunHours"></div>
     <p class="foot" data-i18n="sunNote"></p>
@@ -292,15 +321,18 @@ body.walking #dock{opacity:.35}
       <div class="btnrow"><label class="switch"><input type="checkbox" id="imgShow"><span data-i18n="show"></span></label><button class="btn danger" id="imgDel" data-i18n="removeImg"></button></div>
     </div>
     <div class="btnrow" style="margin-top:16px"><button class="btn primary" id="saveBtn" data-i18n="exportFile"></button><button class="btn" id="openBtn" data-i18n="importFile"></button></div>
-    <div class="btnrow"><button class="btn" id="demoBtn" data-i18n="openDemo"></button><button class="btn" id="newBtn" data-i18n="newProject"></button></div>
+    <div class="btnrow"><button class="btn" id="newBtn" data-i18n="newProject"></button></div>
+    <h3 data-i18n="templates"></h3><div class="tpl" id="projTpl"></div>
     <p class="foot"><span id="saved"></span> <span data-i18n="privacyShort"></span></p>
     <p class="foot">Hemplan is a free planning aid by <a href="/">Aju Menon</a>. Shop prices were read from the shops' Swedish websites and change often. Checks are simplified readings of Boverket's rules, not a building permit review. 3D by three.js. Address search © OpenStreetMap contributors.</p>
   </div>
 </section>
 
 <div id="hint" role="status" aria-live="polite"></div>
+<div id="busy" hidden><div><i></i><span></span></div></div>
+<div id="dlg" hidden></div>
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="fileJson" accept=".json,application/json" hidden>
-<script type="module" src="app.min.js?v=3"></script>
+<script type="module" src="app.min.js?v=4"></script>
 </body>
 </html>

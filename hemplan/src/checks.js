@@ -3,10 +3,12 @@
 // still the usual benchmark, so they are shown as guidance, not as pass/fail law.
 import { wallDir, wallLen, itemCorners, distToSeg, pointInPoly } from './geom.js';
 import { itemSpec } from './lighting.js';
+import { roomHeight, loftsOf, LOFT_SLAB } from './model.js';
 
 export const SOURCES = [
   { id: 'new', label: 'Boverket: the new building rules (from 1 July 2025)', url: 'https://www.boverket.se/sv/PBL-kunskapsbanken/regler-om-byggande/nya-byggregler/' },
   { id: 'height', label: 'Boverket: room height (rumshöjd)', url: 'https://www.boverket.se/sv/PBL-kunskapsbanken/regler-om-byggande/boverkets-byggregler/rumshojd/' },
+  { id: 'area', label: 'Skatteverket: how floor area is measured (1.90 m rule)', url: 'https://www.skatteverket.se/privat/fastigheterochbostad/fastighetstaxering/deklarerasmahus/matreglerforsmahus.4.5cbdbba811c9a768f0c80002011.html' },
   { id: 'bbr3', label: 'Boverket: old BBR section 3 guidance (accessibility, dwelling design, room height)', url: 'https://www.boverket.se/globalassets/publikationer/dokument/2026/boverkets-byggregler-bbr-avsnitt-3---tillganglighet-bostadsutformning-rumshojd-och-driftutrymmen.pdf' },
 ];
 const T = {
@@ -20,6 +22,9 @@ const T = {
     smokeWall: 'Smoke alarm closer than 0.5 m to a wall', smokeWallD: 'Place alarms on the ceiling at least 0.5 m from walls.',
     smokeOk: (f, n) => `${f}: ${n} smoke alarm(s)`, smokeOkD: 'Covers the area and is placed away from walls.',
     rail: (h) => `Balcony railing ${h.toFixed(2)} m`, railOk: 'Meets the usual 1.1 m for balconies.', railLow: 'Balcony railings are normally at least 1.1 m high, with no gaps over 10 cm and nothing to climb in the lowest 0.8 m.',
+    loftOver: (n, h) => `${n}: ${h.toFixed(2)} m headroom on top`, loftOverOk: 'At least 1.90 m, so it counts as measured floor area.', loftOverLow: 'Under 1.90 m, so it does not count as measured floor area. Fine for sleeping, not for standing.',
+    loftUnder: (n, h) => `${n}: ${h.toFixed(2)} m headroom under it`, loftUnderOk: 'At or above 2.10 m, the old BBR value where you need to stand.', loftUnderLow: 'Under 2.10 m, the old BBR value where you need to stand. Below 1.90 m the floor under the loft is left out of the measured area.',
+    loftStair: (n) => `${n}: no stair`, loftStairD: 'Add one from Kitchen & bath > Loft stair on the floor below.',
     stairs: 'More than one floor but no stair', stairsD: 'Add a stair from Kitchen & bath > Straight stair. Indoor stairs need handrails at about 0.9 m.',
     clashWall: (n) => `${n} overlaps a wall`, clashWallD: 'Move or rotate it so it fits inside the room.',
     clashDoor: (n) => `${n} is in a door's swing`, clashDoorD: 'The door cannot open fully.',
@@ -35,6 +40,9 @@ const T = {
     smokeWall: 'Brandvarnare närmare än 0,5 m från vägg', smokeWallD: 'Sätt brandvarnare i taket minst 0,5 m från väggar.',
     smokeOk: (f, n) => `${f}: ${n} brandvarnare`, smokeOkD: 'Täcker ytan och sitter en bit från väggarna.',
     rail: (h) => `Balkongräcke ${h.toFixed(2)} m`, railOk: 'Klarar de vanliga 1,1 m för balkonger.', railLow: 'Balkongräcken är normalt minst 1,1 m höga, utan öppningar över 10 cm och utan klätterbara delar de nedersta 0,8 m.',
+    loftOver: (n, h) => `${n}: ${h.toFixed(2)} m fri höjd ovanpå`, loftOverOk: 'Minst 1,90 m, så ytan räknas som mätvärd area.', loftOverLow: 'Under 1,90 m, så ytan räknas inte som mätvärd area. Bra för att sova, inte för att stå.',
+    loftUnder: (n, h) => `${n}: ${h.toFixed(2)} m fri höjd under`, loftUnderOk: 'Minst 2,10 m, det gamla BBR-måttet där ståhöjd behövs.', loftUnderLow: 'Under 2,10 m, det gamla BBR-måttet där ståhöjd behövs. Under 1,90 m räknas golvet under loftet inte in i arean.',
+    loftStair: (n) => `${n}: ingen trappa`, loftStairD: 'Lägg till en under Kök & bad > Loft stair på våningen under.',
     stairs: 'Flera våningar men ingen trappa', stairsD: 'Lägg till en trappa under Kök & bad > Rak trappa. Trappor inomhus behöver ledstänger på cirka 0,9 m.',
     clashWall: (n) => `${n} går in i en vägg`, clashWallD: 'Flytta eller vrid den så att den får plats i rummet.',
     clashDoor: (n) => `${n} står i en dörrs slagyta`, clashDoorD: 'Dörren kan inte öppnas helt.',
@@ -58,6 +66,13 @@ export function runChecks(project, analyses, lang, nameOf, floorName = (i) => pr
   project.floors.forEach((fl, fi) => {
     const A = analyses[fi]; if (!A) return;
     const fname = floorName(fi);
+    if (fl.loft) {
+      const over = roomHeight(project, fi), under = fl.loft.z - LOFT_SLAB, c = fl.loft.pts.reduce((q, p) => [q[0] + p[0] / fl.loft.pts.length, q[1] + p[1] / fl.loft.pts.length], [0, 0]), where = { fi, x: c[0], y: c[1] };
+      push(over >= 1.9 ? 'ok' : 'info', L.loftOver(fname, over), over >= 1.9 ? L.loftOverOk : L.loftOverLow, where, 'area');
+      push(under >= 2.1 ? 'ok' : 'info', L.loftUnder(fname, under), under >= 2.1 ? L.loftUnderOk : L.loftUnderLow, where, 'height');
+      return;
+    }
+    for (const l of loftsOf(project, fi)) if (!fl.items.some((it) => itemSpec(it, project.custom).model === 'loftStair')) push('warn', L.loftStair(floorName(l)), L.loftStairD, null, 'new');
     if (!fl.walls.length) return;
     push(fl.height >= 2.4 ? 'ok' : 'warn', L.height(fl.height), fl.height >= 2.4 ? L.heightOk : L.heightLow, null, 'height');
     const rooms = A.rooms.filter((r) => r.area >= 1.5);
@@ -119,7 +134,8 @@ export function runChecks(project, analyses, lang, nameOf, floorName = (i) => pr
       else if (swings.some((sw) => convexParts(sw).some((part) => overlap(pts, part, 0.03)))) push('warn', L.clashDoor(sp.name), L.clashDoorD, where);
     }
   });
-  if (project.floors.length > 1 && !project.floors.slice(0, -1).some((f) => f.items.some((it) => itemSpec(it, project.custom).model === 'stairs'))) push('info', L.stairs, L.stairsD, null, 'new');
+  const full = project.floors.filter((f) => !f.loft);
+  if (full.length > 1 && !full.slice(0, -1).some((f) => f.items.some((it) => itemSpec(it, project.custom).model === 'stairs'))) push('info', L.stairs, L.stairsD, null, 'new');
   push('info', L.daylightRule, L.daylightRuleD, null, 'new');
   return out;
 }

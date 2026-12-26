@@ -48,7 +48,8 @@ export function floorBounds(floor, items = []) {
 
 // ---------------------------------------------------------------- raster analysis
 const RES = 0.05;
-export function analyzeFloor(floor, obstacles = []) {
+// opts.outline: only what lies inside this polygon counts (a loft); opts.above: ignore openings that end below this height
+export function analyzeFloor(floor, obstacles = [], opts = {}) {
   const bb = floorBounds(floor);
   if (!bb) return { rooms: [], grid: null, openingsInfo: [] };
   const m = 0.6, x0 = bb.x0 - m, y0 = bb.y0 - m;
@@ -64,6 +65,7 @@ export function analyzeFloor(floor, obstacles = []) {
   // flood fill the outside from the border, then label rooms
   const region = new Int32Array(N).fill(-2); // -2 unvisited, -1 wall, 0 outside, k>0 room
   for (let k = 0; k < N; k++) if (wall[k]) region[k] = -1;
+  if (opts.outline) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (region[k] === -2 && !pointInPoly([cx(i), cy(j)], opts.outline)) region[k] = 0; }
   const stack = new Int32Array(N);
   const fill = (seed, label) => {
     let sp = 0, count = 0; stack[sp++] = seed; region[seed] = label;
@@ -120,6 +122,7 @@ export function analyzeFloor(floor, obstacles = []) {
     if (rid > 0 && !named.has(rid)) { const r = byRid.get(rid); r.label = lab; r.name = lab.name; r.type = lab.type; named.add(rid); }
   }
   for (const r of rooms) {
+    if (!r.type && opts.outline) { r.type = 'loft'; r.name = ''; }
     if (!r.type) { r.type = r.area < 0.6 ? 'shaft' : r.area < 3 ? 'storage' : 'other'; r.name = ''; }
   }
   // openings: which room they belong to and outward direction
@@ -127,6 +130,7 @@ export function analyzeFloor(floor, obstacles = []) {
   for (const w of floor.walls) {
     const [dx, dy] = wallDir(w), [nx2, ny2] = [-dy, dx];
     for (const o of w.openings || []) {
+      if (opts.above != null && (o.type !== 'window' || (o.sill || 0) + o.h < opts.above + 0.15)) continue;
       const p = [w.a[0] + dx * o.pos, w.a[1] + dy * o.pos], off = w.t / 2 + 0.12;
       const r1 = at(p[0] + nx2 * off, p[1] + ny2 * off), r2 = at(p[0] - nx2 * off, p[1] - ny2 * off);
       let roomRid = 0, out = null;
@@ -168,4 +172,14 @@ export function analyzeFloor(floor, obstacles = []) {
     if (d > r.freeD) { r.freeD = d; r.freeAt = [cx(k % nx), cy((k / nx) | 0)]; }
   }
   return { rooms, grid, openingsInfo, byRid };
+}
+
+// floor area inside the outer walls, inner walls included, which is how Swedish living area is measured
+export function homeArea(floor, an) {
+  let sum = an.rooms.filter((r) => r.area > 0.4).reduce((q, r) => q + r.area, 0);
+  for (const w of floor.walls) {
+    const L = wallLen(w), [dx, dy] = wallDir(w), n = Math.max(1, Math.round(L / 0.1)), off = w.t / 2 + 0.1;
+    for (let i = 0; i < n; i++) { const u = ((i + 0.5) * L) / n, x = w.a[0] + dx * u, y = w.a[1] + dy * u; if (an.grid.at(x - dy * off, y + dx * off) > 0 && an.grid.at(x + dy * off, y - dx * off) > 0) sum += (L / n) * w.t; }
+  }
+  return sum;
 }

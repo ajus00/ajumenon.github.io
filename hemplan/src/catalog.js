@@ -105,6 +105,11 @@ export const CATALOG = [
   I({ id: 'fix-basin', cat: 'fixtures', store: 'FIX', name: 'Wash basin with cabinet', price: 0, w: 0.6, d: 0.45, h: 0.88, model: 'basin', color: 0xffffff }),
   I({ id: 'fix-shower', cat: 'fixtures', store: 'FIX', name: 'Shower area with glass screen', price: 0, w: 0.8, d: 0.85, h: 2.0, model: 'shower', color: 0xe6e6e3 }),
   I({ id: 'fix-washer', cat: 'fixtures', store: 'FIX', name: 'Washing machine', price: 0, w: 0.6, d: 0.55, h: 0.85, model: 'washer', color: 0xf3f3f3 }),
+  I({ id: 'fix-washtower', cat: 'fixtures', store: 'FIX', name: 'Washer + dryer, stacked', price: 0, w: 0.6, d: 0.6, h: 1.72, model: 'washerTower', color: 0xf3f3f3 }),
+  I({ id: 'fix-cornershower', cat: 'fixtures', store: 'FIX', name: 'Corner shower, rounded', price: 0, w: 0.9, d: 0.9, h: 2.0, model: 'cornerShower', color: 0xe6e6e3 }),
+  I({ id: 'fix-wallcab', cat: 'fixtures', store: 'FIX', name: 'Wall cabinet', price: 0, w: 0.4, d: 0.3, h: 0.7, model: 'tallCabinet', mount: 'wall', elev: 1.4, color: 0xf2f0ea }),
+  I({ id: 'fix-hatrack', cat: 'fixtures', store: 'FIX', name: 'Hat rack', price: 0, w: 0.6, d: 0.32, h: 0.25, model: 'hatRack', mount: 'wall', elev: 1.6, color: 0xf4f3ef }),
+  I({ id: 'fix-loftstair', cat: 'fixtures', store: 'FIX', name: 'Loft stair', price: 0, w: 0.86, d: 1.25, h: 2.1, model: 'loftStair', color: 0xc9a77c, note: 'Height follows the loft. The arrow points to the top' }),
   I({ id: 'fix-stairs', cat: 'fixtures', store: 'FIX', name: 'Straight stair to next floor', price: 0, w: 0.9, d: 3.2, h: 2.75, model: 'stairs', color: 0xc9a77c, note: 'Height follows the floor-to-floor height' }),
   I({ id: 'fix-radiator', cat: 'fixtures', store: 'FIX', name: 'Radiator', price: 0, w: 1.0, d: 0.1, h: 0.6, model: 'radiator', color: 0xf4f4f2 }),
   // ---- decor (not priced)

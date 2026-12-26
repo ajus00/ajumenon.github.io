@@ -1,10 +1,11 @@
 // Hemplan: UI glue between the plan editor, the 3D view, the catalogue and the panels.
 import { t, setLang, getLang } from './i18n.js';
 import { CATALOG, STORES, CATS, CHECKED, byId, defaultBulb } from './catalog.js';
-import { analyzeFloor, itemCorners, wallLen, wallDir, dist, uid, polyArea } from './geom.js';
-import { demoProject, newProject, newFloor, mkItem, mkWall, History, kvGet, kvSet, floorElev, OPENING_DEFAULTS } from './model.js';
+import { analyzeFloor, homeArea, itemCorners, wallLen, wallDir, dist, uid, polyArea, projT } from './geom.js';
+import { newProject, newFloor, newLoft, mkItem, mkWall, History, kvGet, kvSet, baseOf, loftsOf, roomHeight, rescaleFloor, LOFT_SLAB, OPENING_DEFAULTS } from './model.js';
+import { TEMPLATES, templateById } from './templates.js';
 import { createPlan } from './plan2d.js';
-import { detectWalls } from './detect.js';
+import { readPhoto, readPlan } from './detect.js';
 import { itemSpec, lampOutput, applyScene, roomLux, LUX_TARGET, lookup } from './lighting.js';
 import { CITIES, sunPosition, localToUTC, dayInfo, fmtH } from './sun.js';
 import { parseLocation, geocode, isShortLink, inSweden } from './location.js';
@@ -15,6 +16,9 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kr = (n) => (n == null ? '–' : Math.round(n).toLocaleString('sv-SE') + ' kr');
 const isWide = () => innerWidth >= 1000;
+const two = (en, sv) => (getLang() === 'sv' ? sv : en);
+const dec = (v, d = 2) => (getLang() === 'sv' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
+const toNum = (v) => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
 
 let project = null, floorIdx = 0, analyses = [], sel = null, view = 'plan', viewer = null, dirty3d = true, noGL = false;
 const hist = new History(), images = new Map();
@@ -22,8 +26,8 @@ const sun = { date: new Date().toISOString().slice(0, 10), hour: 12, playing: fa
 const ui = { catStore: 'all', catCat: 'all', catQ: '', wallT: 0.12 };
 
 // ------------------------------------------------------------------ helpers used by modules
-const floorLabel = (i) => project.floors[i].name || `${t('floor')} ${i + 1}`;
-const roomName = (r) => r.name || t('roomTypes.' + (r.type in { living: 1, bedroom: 1, kitchen: 1, bath: 1, hall: 1, closet: 1, storage: 1 } ? r.type : 'other'));
+const floorLabel = (i) => { const f = project.floors[i]; if (f.name) return f.name; if (f.loft) { const l = loftsOf(project, baseOf(project, i)); return t('loft') + (l.length > 1 ? ' ' + (l.indexOf(i) + 1) : ''); } return `${t('floor')} ${project.floors.slice(0, i + 1).filter((q) => !q.loft).length}`; };
+const roomName = (r) => r.name || t('roomTypes.' + (r.type in { living: 1, bedroom: 1, kitchen: 1, bath: 1, hall: 1, closet: 1, storage: 1, loft: 1 } ? r.type : 'other'));
 function obstacles(f) {
   const out = [];
   for (const it of f.items) {
@@ -33,7 +37,13 @@ function obstacles(f) {
   }
   return out;
 }
-function analyzeAll() { analyses = project.floors.map((f) => analyzeFloor(f, obstacles(f))); }
+function analyzeAll() {
+  analyses = project.floors.map((f, i) => {
+    if (!f.loft) return analyzeFloor(f, obstacles(f));
+    const b = project.floors[baseOf(project, i)];                         // a loft: the same walls, cut to its outline
+    return analyzeFloor({ ...f, walls: b.walls.concat(f.walls) }, obstacles(f), { outline: f.loft.pts, above: f.loft.z });
+  });
+}
 function imageOf(fl) {
   if (!fl.image?.src) return null;
   let rec = images.get(fl.id);
@@ -45,6 +55,29 @@ function imageOf(fl) {
 }
 let hintTimer;
 function hint(text, ms = 4800) { const h = $('#hint'); h.textContent = text; h.classList.add('show'); clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('show'), ms); }
+let dlgDone = null;
+// ask({ title, text, input: { value, unit }, buttons: [[key, label, primary]] }) -> chosen key, or the typed text; null when closed
+function ask({ title, text = '', input, buttons }) {
+  dlgDone?.(null); $('#hint').classList.remove('show');
+  const box = $('#dlg'), list = buttons || [['ok', t('ok'), true]];
+  box.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${input ? `<div class="inrow"><input id="dlgIn" type="text" inputmode="decimal" autocomplete="off" value="${esc(input.value ?? '')}"><span>${esc(input.unit || '')}</span></div>` : ''}<div class="btnrow">${list.map(([k, l, pr]) => `<button class="btn${pr ? ' primary' : ''}" data-k="${k}">${esc(l)}</button>`).join('')}<button class="btn" data-k="">${t('cancel')}</button></div></div>`;
+  box.hidden = false;
+  box.style.pointerEvents = 'none'; setTimeout(() => { box.style.pointerEvents = ''; }, 350);   // the tap that opened it must not press it
+  const inp = $('#dlgIn'); if (inp) { inp.focus(); inp.select(); }
+  return new Promise((res) => {
+    const done = (v) => { if (dlgDone !== done) return; dlgDone = null; box.hidden = true; box.innerHTML = ''; res(v); };
+    dlgDone = done;
+    const pick = (k) => done(k ? (input ? inp.value : k) : null);
+    $$('[data-k]', box).forEach((b) => b.onclick = () => pick(b.dataset.k));
+    box.onclick = (e) => { if (e.target === box) done(null); };
+    box.onkeydown = (e) => { if (e.key === 'Enter' && input) { e.preventDefault(); pick(list[0][0]); } if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+  });
+}
+async function busy(text, work) {
+  const b = $('#busy'); b.querySelector('span').textContent = text; b.hidden = false;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));             // let the message appear first
+  try { return await work(); } finally { b.hidden = true; }
+}
 function currentSun() { const p = project.site; return sunPosition(localToUTC(sun.date, sun.hour), p.lat, p.lon); }
 
 // ------------------------------------------------------------------ editing protocol
@@ -72,16 +105,22 @@ function setProject(p, keepView) {
   refreshAll(); plan.fit(); schedule3d(0);
   clearTimeout(saveTimer); saveTimer = setTimeout(save, 300);
 }
-function undo() { const s = hist.undo(project); if (s) { project = s; sel = null; analyzeAll(); dirty3d = true; refreshAll(); schedule3d(0); save(); } }
-function redo() { const s = hist.redo(project); if (s) { project = s; sel = null; analyzeAll(); dirty3d = true; refreshAll(); schedule3d(0); save(); } }
+function restore(p) {
+  if (!p) return;
+  if (floorIdx >= p.floors.length) { floorIdx = 0; if (viewer) viewer.state.floor = 0; }     // the floor or loft in view may be gone
+  project = p; sel = null;
+  analyzeAll(); plan.setSel(null); dirty3d = true; if ($('#size').classList.contains('show')) closeSize(); refreshAll(); schedule3d(0); save();
+}
+function undo() { restore(hist.undo(project)); }
+function redo() { restore(hist.redo(project)); }
 
 // ------------------------------------------------------------------ plan editor
 const plan = createPlan($('#plan'), {
   project: () => project, floorIdx: () => floorIdx, analysis: (i) => analyses[i], image: imageOf, t,
   begin, changed, hint, wallT: () => ui.wallT,
   select: (s) => { sel = s; renderProps(); if (viewer) viewer.select(s?.kind === 'item' ? s.id : null); updateDraftBar(); },
-  calibrate, sunAz: () => { const s = currentSun(); return { az: s.az, el: s.el }; },
-  planInsets: () => ({ top: isWide() ? 70 : 64, bottom: isWide() ? 20 : 150 }),
+  calibrate, addLoft, sunAz: () => { const s = currentSun(); return { az: s.az, el: s.el }; },
+  planInsets: () => ({ top: isWide() ? 70 : 78, bottom: isWide() ? 20 : $('#size').classList.contains('show') ? $('#size').offsetHeight + 100 : 150 }),
 });
 
 // ------------------------------------------------------------------ views
@@ -122,6 +161,7 @@ function findSel() {
   if (sel.kind === 'wall') return fl.walls.find((w) => w.id === sel.id);
   if (sel.kind === 'opening') { const w = fl.walls.find((q) => q.id === sel.wallId); return w && { w, o: w.openings.find((o) => o.id === sel.id) }; }
   if (sel.kind === 'balcony') return fl.balconies.find((b) => b.id === sel.id);
+  if (sel.kind === 'loft') return fl.loft ? fl : null;
   if (sel.kind === 'room') { const A = analyses[floorIdx], r = A.byRid.get(A.grid.at(sel.p[0], sel.p[1])); return r; }
   return null;
 }
@@ -142,7 +182,7 @@ function renderProps(live) {
     } else h += `<div class="row">${field(getLang() === 'sv' ? 'Antal' : 'Quantity', num('pQty', it.qty || 1, 1, 1))}</div>`;
     const lo = lampOutput(it, project.custom);
     if (lo) h += lampControls(it, sp, lo);
-    h += `<div class="row btns"><button id="pDup">${t('dup')}</button><button id="p3d">${t('view3d')}</button><button class="danger" id="pDel">${t('del')}</button></div>`;
+    h += `<div class="row btns"><button id="pDup">${t('dup')}</button>${sp.sink || sp.hob ? `<button id="pMir">${t('flip')} ↔</button>` : ''}<button id="p3d">${t('view3d')}</button><button class="danger" id="pDel">${t('del')}</button></div>`;
   } else if (sel.kind === 'wall') {
     const w = obj; title = t('tWall'); sub = `${wallLen(w).toFixed(2)} m`;
     h += `<div class="row">${field(t('length') + ' m', num('pLen', wallLen(w).toFixed(2), 0.01, 0.1))}${field(t('thickness') + ' cm', num('pT', Math.round(w.t * 100), 1, 4, 80))}</div>`;
@@ -155,6 +195,10 @@ function renderProps(live) {
   } else if (sel.kind === 'balcony') {
     const b = obj; title = t('tBalcony'); sub = `${polyArea(b.pts).toFixed(1)} m²`;
     h += `<div class="row">${field(t('railing') + ' cm', num('pRail', Math.round((b.railing ?? 1.1) * 100), 1, 50, 200))}</div><div class="row btns"><button class="danger" id="pDel">${t('del')}</button></div>`;
+  } else if (sel.kind === 'loft') {
+    const l = obj.loft, over = roomHeight(project, floorIdx), a = analyses[floorIdx].rooms.reduce((q, r) => q + r.area, 0); title = obj.name || t('loft'); sub = `${dec(a, 1)} m²`;
+    h += `<div class="row">${field(t('loftLevel') + ' cm', num('pLz', Math.round(l.z * 100), 1, 100, 500))}${field(t('railing') + ' cm', num('pLr', Math.round((l.rail ?? 0.9) * 100), 1, 0, 150))}</div>`;
+    h += `<p class="muted">${two(`Headroom: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m on top.`, `Fri höjd: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m ovanpå.`)}</p><div class="row btns"><button class="danger" id="pDel">${t('del')}</button></div>`;
   } else if (sel.kind === 'room') {
     const r = obj; title = roomName(r); sub = `${r.area.toFixed(1)} m²`;
     const lab = r.label;
@@ -191,6 +235,7 @@ function wireProps(obj) {
     if (sel.kind === 'wall') fl.walls = fl.walls.filter((w) => w.id !== sel.id);
     if (sel.kind === 'opening') obj.w.openings = obj.w.openings.filter((o) => o.id !== sel.id);
     if (sel.kind === 'balcony') fl.balconies = fl.balconies.filter((b) => b.id !== sel.id);
+    if (sel.kind === 'loft') { const b = baseOf(project, floorIdx); project.floors.splice(floorIdx, 1); sel = null; analyzeAll(); renderFloorSel(); setFloor(b); changed(); return; }
     sel = null; plan.setSel(null); changed(); renderProps();
   };
   on('pDel', 'click', del);
@@ -202,6 +247,7 @@ function wireProps(obj) {
     on('pRot', 'change', (e) => commit(() => { it.rot = ((+e.target.value % 360) + 360) % 360; }));
     on('pElev', 'change', (e) => commit(() => { it.elev = Math.max(0, (+e.target.value || 0) / 100); }));
     $$('[data-rot]', box).forEach((b) => b.onclick = () => commit(() => { it.rot = (((it.rot + +b.dataset.rot) % 360) + 360) % 360; }));
+    on('pMir', 'click', () => commit(() => { it.flip = !it.flip; }));
     on('pDup', 'click', () => { begin(); const c = JSON.parse(JSON.stringify(it)); c.id = uid(); c.x += 0.3; c.y += 0.3; curFloor().items.push(c); sel = { kind: 'item', id: c.id }; plan.setSel(sel); changed(); });
     on('p3d', 'click', () => { if (view === 'plan') setView(isWide() ? 'split' : '3d'); setTimeout(() => viewer?.focus(it.id), 300); });
     const L = () => (it.light = it.light || {});
@@ -235,6 +281,10 @@ function wireProps(obj) {
     on('pOS', 'change', (e) => commit(() => { o.sill = Math.max(0, (+e.target.value || 0) / 100); }));
     on('pFlip', 'click', () => commit(() => { o.side = -(o.side || 1); }));
     on('pHinge', 'click', () => commit(() => { o.hinge = o.hinge ? 0 : 1; }));
+  }
+  if (sel.kind === 'loft') {
+    on('pLz', 'change', (e) => commit(() => { obj.loft.z = Math.max(1, Math.min(project.floors[baseOf(project, floorIdx)].height - 0.4, (+e.target.value || 210) / 100)); }));
+    on('pLr', 'change', (e) => commit(() => { obj.loft.rail = Math.max(0, Math.min(1.5, (+e.target.value || 0) / 100)); }));
   }
   if (sel.kind === 'balcony') on('pRail', 'change', (e) => commit(() => { obj.railing = Math.max(0.5, (+e.target.value || 110) / 100); }));
   if (sel.kind === 'room') {
@@ -272,56 +322,145 @@ function addItem(catId) {
   hint(c.listOnly ? (getLang() === 'sv' ? 'Tillagd i inköpslistan.' : 'Added to the shopping list.') : t('tapToPlace'));
 }
 
-// ------------------------------------------------------------------ plan picture: upload, scale, detect
+// ------------------------------------------------------------------ plan picture: upload, read, set the size
+let photo = null;                                                          // the picture as it was uploaded, for a second try
+function pixels(img, max = 2600) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, k = Math.min(1, max / Math.max(W, H));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+  const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return g.getImageData(0, 0, c.width, c.height);
+}
+function toUrl(pic) {
+  const c = document.createElement('canvas'); c.width = pic.width; c.height = pic.height;
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pic.data), pic.width, pic.height), 0, 0);
+  return c.toDataURL('image/jpeg', 0.86);
+}
+async function loadImage(file) {
+  const url = URL.createObjectURL(file);
+  try { return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('unreadable')); i.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 4000); }
+}
 async function uploadImage(file) {
-  const src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('not an image')); i.src = src; });
-  const max = 2600, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-  const data = c.toDataURL('image/jpeg', 0.88);
-  begin();
-  const fl = curFloor(); const s = 12 / Math.max(c.width, c.height);   // first guess: the picture is ~12 m across
-  fl.image = { src: data, x: 0, y: 0, s, opacity: 0.6, show: true, calibrated: false };
-  changed(); setTimeout(() => { plan.fit(); }, 60);
-  setTool('tCalibrate'); hint(t('calibHint'), 9000);
-  closeSheets(); if (view === '3d') setView('plan');
+  if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) { ask({ title: two('PDFs can’t be read yet', 'PDF kan inte läsas ännu'), text: two('Open the PDF, take a screenshot of the plan and upload that instead.', 'Öppna PDF:en, ta en skärmbild av ritningen och ladda upp den i stället.') }); return; }
+  let img;
+  try { img = await loadImage(file); } catch (e) { ask({ title: two('This picture can’t be opened here', 'Bilden kan inte öppnas här'), text: two('The browser doesn’t know the file format. Take a screenshot of the picture and upload that instead.', 'Webbläsaren känner inte igen filformatet. Ta en skärmbild av bilden och ladda upp den i stället.') }); return; }
+  closeSheets();
+  if (curFloor().loft) setFloor(baseOf(project, floorIdx));
+  if (curFloor().walls.length) {
+    const how = await ask({ title: two('Where should the new plan go?', 'Var ska den nya ritningen hamna?'), text: two('A new plan replaces the one you have open. Save it first under Project if you want to keep it.', 'En ny plan ersätter den du har öppen. Spara den först under Projekt om du vill ha kvar den.'), buttons: [['new', two('Start a new plan', 'Börja en ny plan'), true], ['floor', two('Replace the walls on this floor', 'Byt väggarna på den här våningen')]] });
+    if (!how) return;
+    begin(); if (how === 'new') { const site = { ...project.site }; project = newProject(); if (site.place) project.site = site; floorIdx = 0; sel = null; analyzeAll(); refreshAll(); }
+  } else begin();
+  photo = { px: pixels(img), floor: curFloor().id };
+  if (view === '3d') setView('plan');
+  await readPicture();
 }
-function calibrate(a, b) {
-  const fl = curFloor(); if (!fl.image) { hint(t('needScale')); return; }
-  const d = dist(a, b); if (d < 1e-3) return;
-  const ans = prompt(t('calibAsk'), '1.00'); if (!ans) return;
-  const L = parseFloat(ans.replace(',', '.')); if (!(L > 0)) return;
-  begin();
-  const k = L / d, im = fl.image;
-  im.x = a[0] - (a[0] - im.x) * k; im.y = a[1] - (a[1] - im.y) * k; im.s *= k; im.calibrated = true;
-  // existing walls drawn on the old scale follow the picture
-  for (const w of fl.walls) for (const en of ['a', 'b']) w[en] = [a[0] + (w[en][0] - a[0]) * k, a[1] + (w[en][1] - a[1]) * k];
-  changed(); plan.fit(); setTool('select');
-  hint(getLang() === 'sv' ? 'Skalan är satt. Tryck på "Hitta väggar".' : 'Scale set. Now tap "Detect walls".', 6000);
-  renderProject();
+// clean the picture, find walls and openings, put both on the floor
+async function readPicture(whole = false) {
+  const fl = project.floors.find((f) => f.id === photo.floor) || curFloor();
+  const res = await busy(two('Reading the plan…', 'Läser ritningen…'), () => { const r = readPhoto(photo.px, { whole }); return { ...r, src: toUrl(r.pic) }; });
+  const s = res.mpp || 12 / Math.max(res.pic.width, res.pic.height);
+  fl.image = { src: res.src, x: 0, y: 0, s, opacity: res.walls.length ? 0.4 : 0.75, show: true, clean: true, calibrated: false, guess: res.walls.length ? { s, by: res.basis } : null, open: !!res.open };
+  placeWalls(fl, res);
+  if (viewer) viewer.state.fitted = false;
+  changed(); setTool('select'); renderTools(); openSize();
+  setTimeout(() => plan.fit(), 60);
 }
-function detect() {
+function placeWalls(fl, res) {
+  const im = fl.image, X = (p) => [+(im.x + p[0] * im.s).toFixed(3), +(im.y + p[1] * im.s).toFixed(3)], m = (v) => +(v * im.s).toFixed(3);
+  fl.walls = res.walls.map((w) => mkWall(X(w.a), X(w.b), m(w.t), false, w.openings.map((o) => ({ type: o.type, pos: m(o.pos), w: m(o.w), ...(o.side ? { side: o.side, hinge: o.hinge } : {}) }))));
+  analyzeAll();
+  const A = analyses[project.floors.indexOf(fl)];
+  // of the doors that lead out, the one in the wall with the fewest windows is the front door
+  const outside = A.openingsInfo.filter((q) => q.o.type === 'door' && q.rooms.some((r) => r === 0) && q.rooms.some((r) => r > 0)).sort((p, q) => p.wall.openings.filter((o) => o.type === 'window').length - q.wall.openings.filter((o) => o.type === 'window').length);
+  outside.forEach((q, i) => Object.assign(q.o, { type: i ? 'balconyDoor' : 'entrance', h: OPENING_DEFAULTS[i ? 'balconyDoor' : 'entrance'].h }));
+  // names that are safe to guess: the biggest room and the one behind the front door
+  fl.rooms = [];
+  const big = [...A.rooms].sort((p, q) => q.area - p.area)[0], hallId = outside[0]?.rooms.find((r) => r > 0);
+  if (big?.area > 9) fl.rooms.push({ id: uid(), x: big.freeAt[0], y: big.freeAt[1], name: '', type: 'living' });
+  const hall = hallId && hallId !== big?.rid && A.byRid.get(hallId); if (hall) fl.rooms.push({ id: uid(), x: hall.freeAt[0], y: hall.freeAt[1], name: '', type: 'hall' });
+}
+async function detect() {
+  if (curFloor().loft) setFloor(baseOf(project, floorIdx));
   const fl = curFloor(), img = imageOf(fl);
   if (!img) { hint(t('emptyHint')); return; }
-  if (!fl.image.calibrated) { hint(t('needScale'), 7000); setTool('tCalibrate'); return; }
-  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-  const data = g.getImageData(0, 0, c.width, c.height);
-  const [[vx0, vy0], [vx1, vy1]] = plan.viewRect(), im = fl.image;
-  const roi = [(vx0 - im.x) / im.s, (vy0 - im.y) / im.s, (vx1 - im.x) / im.s, (vy1 - im.y) / im.s];
-  const res = detectWalls(data, { scale: im.s, roi });
-  if (!res.walls.length) { hint(t('noWalls'), 6000); return; }
-  if (fl.walls.length && !confirm(t('confirmReplace'))) return;
+  if (fl.walls.length && !(await ask({ title: t('confirmReplace'), buttons: [['ok', two('Replace', 'Ersätt'), true]] }))) return;
   begin();
-  fl.walls = res.walls.map((w) => mkWall([+(im.x + w.a[0] * im.s).toFixed(3), +(im.y + w.a[1] * im.s).toFixed(3)], [+(im.x + w.b[0] * im.s).toFixed(3), +(im.y + w.b[1] * im.s).toFixed(3)], +w.t.toFixed(3), false, w.openings.map((o) => ({ type: o.type, pos: +o.pos.toFixed(3), w: +o.w.toFixed(3) }))));
-  analyzeAll();
-  // first outside door becomes the front door, others balcony doors
-  const front = analyses[floorIdx].openingsInfo.find((inf) => inf.o.type === 'door' && inf.rooms.some((r) => r === 0));
-  if (front) Object.assign(front.o, { type: 'entrance', h: OPENING_DEFAULTS.entrance.h });
-  fl.image.opacity = 0.35;
-  changed();
-  hint(t('detected', res.walls.length) + ' ' + t('roomsAuto'), 8000);
+  if (!fl.image.clean) { photo = { px: pixels(img), floor: fl.id }; await readPicture(); return; }
+  // zoomed in on a part of the picture: read only that part
+  const [[vx0, vy0], [vx1, vy1]] = plan.viewRect(), im = fl.image, W = img.naturalWidth, H = img.naturalHeight;
+  const roi = [Math.max(0, (vx0 - im.x) / im.s), Math.max(0, (vy0 - im.y) / im.s), Math.min(W, (vx1 - im.x) / im.s), Math.min(H, (vy1 - im.y) / im.s)], part = ((roi[2] - roi[0]) * (roi[3] - roi[1])) / (W * H);
+  const res = await busy(two('Reading the plan…', 'Läser ritningen…'), () => readPlan(pixels(img, 1e5), { mpp: im.calibrated ? im.s : 0, roi: part > 0.05 && part < 0.6 ? roi : null }));
+  if (!res.walls.length) { hist.stack.pop(); openSize(); return; }
+  if (!im.calibrated) { rescaleFloor(project, floorIdx, res.mpp / im.s, [im.x, im.y]); im.s = res.mpp; im.guess = { s: res.mpp, by: res.basis }; }
+  im.open = !!res.open; placeWalls(fl, res); changed(); openSize();
+}
+
+// ---- the size card
+const biggest = () => { const r = [...analyses[floorIdx].rooms].sort((p, q) => q.area - p.area)[0]; return r ? `${dec(Math.min(r.bx1 - r.bx0, r.by1 - r.by0) + 0.05)} × ${dec(Math.max(r.bx1 - r.bx0, r.by1 - r.by0) + 0.05)} m` : ''; };
+function closeSize() { $('#size').classList.remove('show'); $('#size').innerHTML = ''; if (!isWide()) plan.fit(); }
+function openSize(clash) {
+  if (curFloor().loft) setFloor(baseOf(project, floorIdx));
+  const fl = curFloor(), A = analyses[floorIdx], im = fl.image, box = $('#size'), rooms = A.rooms.filter((r) => r.area > 0.8).length, ops = fl.walls.flatMap((w) => w.openings || []), n = (k) => ops.filter((o) => k.includes(o.type)).length;
+  sel = null; plan.setSel(null); renderProps();
+  const word = (c, en1, en, sv1, sv) => `${c} ${two(c === 1 ? en1 : en, c === 1 ? sv1 : sv)}`;
+  let h = '';
+  if (!fl.walls.length) {
+    h = `<h3>${two('No solid walls found', 'Inga ifyllda väggar hittades')}</h3><p>${two('The app reads plans where walls are thick, dark lines. If the walls are only outlined or light grey, draw them on top of the picture with the Wall tool.', 'Appen läser ritningar där väggarna är tjocka, mörka streck. Är väggarna bara konturer eller ljusgrå, rita dem ovanpå bilden med verktyget Vägg.')}</p>
+    <div class="btnrow">${photo ? `<button class="btn primary" id="szWhole">${two('Read the whole picture', 'Läs hela bilden')}</button>` : ''}<button class="btn" id="szDraw">${t('start3')}</button><button class="btn" id="szLen">${two('Mark a known length', 'Markera en känd längd')}</button></div>`;
+  } else {
+    const found = `${word(rooms, 'room', 'rooms', 'rum', 'rum')}, ${word(n(['window']), 'window', 'windows', 'fönster', 'fönster')}, ${word(n(['door', 'entrance', 'balconyDoor', 'sliding']), 'door', 'doors', 'dörr', 'dörrar')}`;
+    const how = !im ? '' : im.calibrated ? two('The size is set.', 'Storleken är satt.') : im.guess?.by === 'doors' || im.guess?.by === 'openings' ? two('The size is estimated from the door widths and can be 10% off.', 'Storleken är uppskattad från dörrbredderna och kan vara 10 % fel.') : two('The size is only a rough guess.', 'Storleken är bara en grov gissning.');
+    h = `<h3>${two('Set the size', 'Ange storleken')}</h3><p><b>${two('Found', 'Hittade')} ${found}.</b> ${how} ${two('Largest room now', 'Största rummet nu')}: ${biggest()}.</p>`;
+    if (clash) {
+      const door = `${Math.round(clash.door * 100)} cm`, a = dec(clash.area, 1);
+      h += `<p class="warnbox">${clash.k < 1 ? two(`${a} m² is too small for this drawing: the doors would be only ${door} wide. Plans often leave out floor with less than 1.9 m headroom, for example under a loft or a sloping roof.`, `${a} m² är för litet för den här ritningen: dörrarna skulle bli bara ${door} breda. Ritningar räknar ofta bort golv med under 1,9 m takhöjd, till exempel under ett loft eller snedtak.`) : two(`${a} m² is too big for this drawing: the doors would be ${door} wide. The printed area may include another floor or a store room outside the home.`, `${a} m² är för stort för den här ritningen: dörrarna skulle bli ${door} breda. Arean kan räkna in en annan våning eller ett förråd utanför bostaden.`)}</p>`;
+      if (clash.k < 1) h += `<label class="f">${two('Area printed separately (loft), m²', 'Area som står separat (loft), m²')}<div class="inrow"><input id="szMore" type="text" inputmode="decimal" autocomplete="off" placeholder="11,4"><button class="btn primary" id="szAdd">${t('add')}</button></div></label>`;
+      h += `<div class="btnrow"><button class="btn" id="szLen">${two('Mark a known length', 'Markera en känd längd')}</button><button class="btn" id="szKeep">${two('Keep the estimate', 'Behåll uppskattningen')}</button><button class="btn" id="szForce">${two(`Use ${a} m² anyway`, `Använd ${a} m² ändå`)}</button></div>`;
+    } else {
+      if (im?.open || !rooms) h += `<p class="warnbox">${two('A room isn’t closed yet, often because of an angled wall or bay window. Close it with the Wall tool, or set the size with a known length.', 'Ett rum är inte slutet ännu, ofta på grund av en sned vägg eller ett burspråk. Stäng det med verktyget Vägg, eller ange storleken med en känd längd.')}</p>`;
+      else h += `<label class="f">${two('Living area printed on the plan, m²', 'Boarea som står på ritningen, m²')}<div class="inrow"><input id="szArea" type="text" inputmode="decimal" autocomplete="off" placeholder="41,2"><button class="btn primary" id="szUse">${t('apply')}</button></div></label>`;
+      h += `<div class="btnrow"><button class="btn" id="szLen">${two('Mark a known length', 'Markera en känd längd')}</button><button class="btn" id="szKeep">${im && !im.calibrated ? two('Keep the estimate', 'Behåll uppskattningen') : t('close')}</button></div>`;
+      if (photo && im) h += `<button class="link" id="szWhole">${two('Wrong part of the picture? Read all of it', 'Fel del av bilden? Läs hela')}</button>`;
+    }
+  }
+  box.innerHTML = `<button class="x" aria-label="${t('close')}">×</button>${h}`; box.classList.add('show'); $('#hint').classList.remove('show');
+  if (!isWide()) plan.fit();
+  const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
+  box.querySelector('.x').onclick = closeSize; on('szKeep', () => { closeSize(); hint(two('Name rooms with the Room tool. Tap a door or window to change it.', 'Namnge rummen med verktyget Rum. Tryck på en dörr eller ett fönster för att ändra.'), 7000); });
+  on('szLen', () => { closeSize(); setTool('tCalibrate'); }); on('szWhole', () => { closeSize(); begin(); readPicture(true); }); on('szDraw', () => { closeSize(); setTool('tWall'); });
+  on('szUse', () => useArea(toNum($('#szArea').value))); on('szForce', () => useArea(clash.area, true)); on('szAdd', () => { const v = toNum($('#szMore').value); if (v > 0) useArea(clash.area + v); });
+  for (const [i, bt] of [['szArea', 'szUse'], ['szMore', 'szAdd']]) { const el = $('#' + i); if (el) el.onkeydown = (e) => { if (e.key === 'Enter') $('#' + bt).click(); }; }
+}
+function useArea(m2, force) {
+  if (!(m2 > 5 && m2 < 2000)) { hint(two('Type the area in square metres, for example 41,2.', 'Skriv arean i kvadratmeter, till exempel 41,2.')); return; }
+  const fl = curFloor(), now = homeArea(fl, analyses[floorIdx]); if (!(now > 1)) return;
+  $('#hint').classList.remove('show');
+  const k = Math.sqrt(m2 / now), im = fl.image, ref = im?.guess && im.guess.by !== 'size' ? (im.s * k) / im.guess.s : 1;
+  if (!force && Math.abs(ref - 1) > 0.09) { openSize({ area: m2, k: ref, door: 0.86 * ref }); return; }
+  setScale(k);
+}
+function setScale(k, origin) {
+  begin(); rescaleFloor(project, floorIdx, k, origin || [0, 0]); const im = curFloor().image; if (im) im.calibrated = true;
+  if (viewer) viewer.state.fitted = false;
+  closeSize(); changed(); plan.fit(); setTool('select');
+  hint(two(`Size set. The largest room is ${biggest()}: check one wall with a tape measure.`, `Storleken är satt. Största rummet är ${biggest()}: kontrollera en vägg med måttband.`), 8000);
+}
+async function calibrate(a, b) {
+  const d = dist(a, b); if (d < 0.02) return;
+  const v = await ask({ title: two('How long is it in reality?', 'Hur långt är det i verkligheten?'), text: two(`It is ${dec(d)} m on the plan now.`, `Det är ${dec(d)} m på ritningen nu.`), input: { value: dec(d), unit: 'm' }, buttons: [['ok', two('Set the size', 'Ange storleken'), true]] });
+  let L = toNum(v); if (v == null || !(L > 0)) { setTool('select'); return; }
+  if (L > 45 && L / d > 20) L /= 100;                                      // typed in centimetres
+  setScale(L / d, a);
+}
+
+// ---- lofts
+function addLoft(pts) {
+  begin();
+  const bi = baseOf(project, floorIdx), b = project.floors[bi], raised = b.height < 3.2; if (raised) b.height = 3.6;
+  const f = newLoft(pts, 2.1), at = bi + loftsOf(project, bi).length + 1; project.floors.splice(at, 0, f);
+  analyzeAll(); renderFloorSel(); setTool('select'); setFloor(at);
+  sel = { kind: 'loft', id: f.id }; plan.setSel(sel); changed(); renderProps();
+  hint(raised ? two('Loft added. The ceiling was raised to 3.6 m to make room: set the real heights here and under Project.', 'Loft tillagt. Taket höjdes till 3,6 m för att ge plats: ange de riktiga höjderna här och under Projekt.') : two('Loft added. Set its real height here, and add a loft stair from Kitchen & bath.', 'Loft tillagt. Ange den riktiga höjden här och lägg till en lofttrappa från Kök & bad.'), 8000);
 }
 
 // ------------------------------------------------------------------ tools & draft bar
@@ -333,16 +472,19 @@ const TOOLS = [
   ['tPassage', '<path d="M3 12h5M16 12h5M8 8v8M16 8v8" />'],
   ['tBalconyDoor', '<rect x="6" y="3" width="12" height="18"/><path d="M8 6h8v6H8z"/>'],
   ['tBalcony', '<path d="M3 10h18v9H3zM3 14h18M7 10v9M11 10v9M15 10v9"/>'],
+  ['tLoft', '<path d="M3 9h13v3H3zM5 9V5M9 9V5M13 9V5M4 5h11M16 12l4 8M13 12l4 8M14.5 15h3.5M16 18h3"/>'],
   ['tRoom', '<path d="M4 4h16v16H4z"/><path d="M8 12h8"/>'],
   ['tMeasure', '<path d="M3 16l13-13 5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/>'],
 ];
 function renderTools() {
-  $('#tools').innerHTML = TOOLS.map(([k, svg]) => `<button data-tool="${k}" class="${plan.tool === k ? 'on' : ''}" title="${t(k === 'select' ? 'tSelect' : k)}"><svg viewBox="0 0 24 24">${svg}</svg><span>${t(k === 'select' ? 'tSelect' : k)}</span></button>`).join('')
-    + `<span class="sep"></span><button data-act="upload"><svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg><span>${getLang() === 'sv' ? 'Ritning' : 'Plan image'}</span></button>`
-    + (curFloor()?.image ? `<button data-tool="tCalibrate" class="${plan.tool === 'tCalibrate' ? 'on' : ''}"><svg viewBox="0 0 24 24"><path d="M3 12h18M3 8v8M21 8v8M9 10v4M15 10v4"/></svg><span>${t('tCalibrate')}</span></button><button data-act="detect"><svg viewBox="0 0 24 24"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6M8 12h8"/></svg><span>${t('detect')}</span></button>` : '')
-    + `<button data-act="fit"><svg viewBox="0 0 24 24"><path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/></svg><span>${getLang() === 'sv' ? 'Anpassa' : 'Fit'}</span></button>`;
+  const svg = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`, btn = (attr, d, label, on) => `<button ${attr} class="${on ? 'on' : ''}" title="${label}">${svg(d)}<span>${label}</span></button>`, fl = curFloor(), has = fl && (fl.image || fl.walls.length);
+  $('#tools').innerHTML = btn('data-act="upload"', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 16V9M9 11.5L12 8.5l3 3"/>', two('Plan image', 'Ritning'))
+    + (has ? btn('data-act="size"', '<path d="M3 12h18M3 8v8M21 8v8M9 10v4M15 10v4"/>', t('tCalibrate'), plan.tool === 'tCalibrate') : '')
+    + (fl?.image ? btn('data-act="detect"', '<path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6M8 12h8"/>', t('detect')) : '')
+    + '<span class="sep"></span>' + TOOLS.map(([k, d]) => btn(`data-tool="${k}"`, d, t(k === 'select' ? 'tSelect' : k), plan.tool === k)).join('')
+    + '<span class="sep"></span>' + btn('data-act="fit"', '<path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/>', two('Fit', 'Anpassa'));
   $$('#tools [data-tool]').forEach((b) => b.onclick = () => setTool(b.dataset.tool));
-  $$('#tools [data-act]').forEach((b) => b.onclick = () => { const a = b.dataset.act; if (a === 'upload') $('#fileImg').click(); if (a === 'detect') detect(); if (a === 'fit') plan.fit(); });
+  $$('#tools [data-act]').forEach((b) => b.onclick = () => { const a = b.dataset.act; if (a === 'upload') $('#fileImg').click(); if (a === 'detect') detect(); if (a === 'size') openSize(); if (a === 'fit') plan.fit(); });
 }
 const TOOL_HINT = {
   tWall: { en: 'Tap to place wall corners. Tap the last point again or Done to stop. Snaps to corners, walls and 45°.', sv: 'Tryck för att sätta väggens hörn. Tryck på sista punkten igen eller Klar för att sluta. Fäster mot hörn, väggar och 45°.' },
@@ -351,17 +493,20 @@ const TOOL_HINT = {
   tPassage: { en: 'Tap a wall to make an open passage.', sv: 'Tryck på en vägg för att göra en öppning.' },
   tBalconyDoor: { en: 'Tap an outside wall to add a balcony door.', sv: 'Tryck på en yttervägg för att lägga till en balkongdörr.' },
   tBalcony: { en: 'Tap the balcony corners, then tap the first corner or Done.', sv: 'Tryck på balkongens hörn och sedan på första hörnet eller Klar.' },
+  tLoft: { en: 'Tap the loft corners over the room, then tap the first corner or Done.', sv: 'Tryck på loftets hörn ovanpå rummet och sedan på första hörnet eller Klar.' },
   tRoom: { en: 'Tap a room to name it and set its type.', sv: 'Tryck på ett rum för att namnge det och välja typ.' },
   tMeasure: { en: 'Tap two points to measure.', sv: 'Tryck på två punkter för att mäta.' },
 };
 function setTool(k) {
+  if (curFloor().loft && ['tLoft', 'tBalcony', 'tDoor', 'tWindow', 'tPassage', 'tBalconyDoor'].includes(k)) { hint(two('Go to the floor below to change walls, doors and windows.', 'Gå till våningen under för att ändra väggar, dörrar och fönster.')); return; }
+  if (k !== 'select' && $('#size').classList.contains('show')) closeSize();
   plan.setTool(k); renderTools(); updateDraftBar();
   if (k === 'tCalibrate') hint(t('calibHint'), 8000);
   else if (TOOL_HINT[k]) hint(TOOL_HINT[k][getLang()] || TOOL_HINT[k].en, 6000);
   if (k === 'tWall') { $('#wallT').hidden = false; } else $('#wallT').hidden = true;
 }
 function updateDraftBar() {
-  const show = view !== '3d' && ['tWall', 'tBalcony'].includes(plan.tool);
+  const show = view !== '3d' && ['tWall', 'tBalcony', 'tLoft'].includes(plan.tool);
   $('#draftBar').hidden = !show;
 }
 
@@ -538,10 +683,14 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 function renderProject() {
   $('#projNameIn').value = project.name;
   const fl = curFloor();
-  $('#floorList').innerHTML = project.floors.map((f, i) => `<li><input type="text" value="${esc(f.name)}" placeholder="${esc(floorLabel(i))}" data-fname="${i}" aria-label="${t('floorName')}"><label class="f sm"><span>${t('ceiling')}</span><input type="number" step="0.05" min="2" max="5" value="${f.height}" data-fh="${i}"></label>${project.floors.length > 1 ? `<button class="danger sm" data-fdel="${i}">×</button>` : ''}</li>`).join('');
+  $('#floorList').innerHTML = project.floors.map((f, i) => `<li><input type="text" value="${esc(f.name)}" placeholder="${esc(floorLabel(i))}" data-fname="${i}" aria-label="${t('floorName')}">${f.loft ? `<label class="f sm"><span>${t('loftLevel')} m</span><input type="number" step="0.05" min="1" max="5" value="${f.loft.z}" data-fz="${i}"></label>` : `<label class="f sm"><span>${t('ceiling')} m</span><input type="number" step="0.05" min="2" max="6" value="${f.height}" data-fh="${i}"></label>`}${f.loft || project.floors.filter((q) => !q.loft).length > 1 ? `<button class="danger sm" data-fdel="${i}">×</button>` : ''}</li>`).join('');
   $$('[data-fname]').forEach((el) => el.onchange = () => { begin(); project.floors[+el.dataset.fname].name = el.value; changed(); renderFloorSel(); });
-  $$('[data-fh]').forEach((el) => el.onchange = () => { begin(); project.floors[+el.dataset.fh].height = Math.max(2, Math.min(5, +el.value || 2.5)); changed(); });
-  $$('[data-fdel]').forEach((el) => el.onclick = () => { if (!confirm(getLang() === 'sv' ? 'Ta bort våningen?' : 'Delete this floor?')) return; begin(); project.floors.splice(+el.dataset.fdel, 1); floorIdx = 0; changed(); renderFloorSel(); renderProject(); setFloor(0); });
+  $$('[data-fh]').forEach((el) => el.onchange = () => { begin(); project.floors[+el.dataset.fh].height = Math.max(2, Math.min(6, toNum(el.value) || 2.5)); changed(); });
+  $$('[data-fz]').forEach((el) => el.onchange = () => { begin(); const i = +el.dataset.fz; project.floors[i].loft.z = Math.max(1, Math.min(project.floors[baseOf(project, i)].height - 0.4, toNum(el.value) || 2.1)); changed(); });
+  $$('[data-fdel]').forEach((el) => el.onclick = async () => {
+    const i = +el.dataset.fdel; if (!(await ask({ title: two(`Delete ${floorLabel(i)}?`, `Ta bort ${floorLabel(i)}?`), buttons: [['ok', t('del'), true]] }))) return;
+    begin(); project.floors.splice(i, project.floors[i].loft ? 1 : 1 + loftsOf(project, i).length); floorIdx = 0; changed(); renderFloorSel(); renderProject(); setFloor(0);
+  });
   $('#addFloorBtn').textContent = '+ ' + t('addFloor');
   $('#imgCtl').hidden = !fl.image;
   if (fl.image) { $('#imgOp').value = Math.round((fl.image.opacity ?? 0.5) * 100); $('#imgShow').checked = fl.image.show !== false; }
@@ -562,9 +711,9 @@ function refreshPanels() {
   if ($('#sh-checks').classList.contains('show')) renderChecks();
   if ($('#sh-proj').classList.contains('show')) renderProject();
   $('#projName').textContent = project.name;
-  $('#startCard').hidden = !!(curFloor().walls.length || curFloor().image);
+  $('#startCard').hidden = !!(curFloor().walls.length || curFloor().image || curFloor().loft);
 }
-function refreshAll() { applyI18n(); renderTools(); renderFloorSel(); refreshPanels(); renderProps(); plan.draw(); }
+function refreshAll() { applyI18n(); renderTemplates(); renderTools(); renderFloorSel(); refreshPanels(); renderProps(); plan.draw(); }
 
 // ------------------------------------------------------------------ wiring
 function wire() {
@@ -577,7 +726,7 @@ function wire() {
   $('#langBtn').onclick = () => { setLang(getLang() === 'sv' ? 'en' : 'sv'); refreshAll(); $$('.sheet.show').forEach((s) => { s.classList.remove('show'); openSheet(s.id); }); };
   $('#addFloorBtn').onclick = () => { $('#floorSel').value = 'add'; $('#floorSel').onchange({ target: $('#floorSel') }); closeSheets(); };
   $('#floorSel').onchange = (e) => {
-    if (e.target.value === 'add') { begin(); const prev = curFloor(); const f = newFloor('', prev.height); project.floors.push(f); changed(); renderFloorSel(); setFloor(project.floors.length - 1); hint(getLang() === 'sv' ? 'Ny våning. Planen under visas streckad så att du kan rita ovanpå.' : 'New floor. The floor below is shown dashed so you can draw on top of it.'); return; }
+    if (e.target.value === 'add') { begin(); const prev = project.floors[baseOf(project, floorIdx)]; const f = newFloor('', prev.height); project.floors.push(f); changed(); renderFloorSel(); setFloor(project.floors.length - 1); hint(getLang() === 'sv' ? 'Ny våning. Planen under visas streckad så att du kan rita ovanpå.' : 'New floor. The floor below is shown dashed so you can draw on top of it.'); return; }
     setFloor(+e.target.value);
   };
   $('#fileImg').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) uploadImage(f).catch((er) => hint(er.message)); };
@@ -603,15 +752,14 @@ function wire() {
   // list & project
   $('#csvBtn').onclick = exportCsv;
   $('#projNameIn').onchange = (e) => { begin(); project.name = e.target.value || 'My home'; changed(); };
-  $('#newBtn').onclick = () => { if (!confirm(getLang() === 'sv' ? 'Börja ett nytt tomt projekt? Det nuvarande sparas inte om du inte laddat ner det.' : 'Start a new empty project? The current one is replaced unless you saved a file.')) return; begin(); setProject(newProject()); closeSheets(); };
-  $('#demoBtn').onclick = () => { begin(); setProject(demoProject()); closeSheets(); };
+  $('#newBtn').onclick = async () => { if (!(await ask({ title: two('Start a new empty plan?', 'Börja en ny tom plan?'), text: two('It replaces the one you have open. Save that first if you want to keep it.', 'Den ersätter den du har öppen. Spara den först om du vill ha kvar den.'), buttons: [['ok', two('Start new', 'Börja ny'), true]] }))) return; photo = null; begin(); setProject(newProject()); closeSheets(); };
   $('#saveBtn').onclick = () => download(`${slug(project.name)}.hemplan.json`, JSON.stringify(project), 'application/json');
   $('#openBtn').onclick = () => $('#fileJson').click();
   $('#imgOp').oninput = (e) => { curFloor().image.opacity = +e.target.value / 100; plan.draw(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 600); };
   $('#imgShow').onchange = (e) => { curFloor().image.show = e.target.checked; plan.draw(); save(); };
   $('#imgDel').onclick = () => { begin(); curFloor().image = null; changed(); renderTools(); renderProject(); };
+  for (const box of [$('#startTpl'), $('#projTpl')]) box.onclick = (e) => { const b = e.target.closest('[data-tpl]'); if (b) openTemplate(b.dataset.tpl); };
   $('#startUpload').onclick = () => $('#fileImg').click();
-  $('#startDemo').onclick = () => { begin(); setProject(demoProject()); };
   $('#startDraw').onclick = () => { $('#startCard').hidden = true; setTool('tWall'); };
   addEventListener('keydown', (e) => {
     if (e.target.closest('input,textarea,select')) return;
@@ -628,6 +776,30 @@ function wire() {
   });
   addEventListener('resize', () => { if (view === 'split' && !isWide()) setView('plan'); });
 }
+// ------------------------------------------------------------------ templates
+function thumb(p) {
+  const f = p.floors[0], xs = f.walls.flatMap((w) => [w.a[0], w.b[0]]), ys = f.walls.flatMap((w) => [w.a[1], w.b[1]]), x0 = Math.min(...xs) - 0.4, y0 = Math.min(...ys) - 0.4, W = Math.max(...xs) - x0 + 0.4, H = Math.max(...ys) - y0 + 0.4;
+  const flip = H > W * 1.5, P = (q) => (flip ? `${(q[1] - y0).toFixed(2)},${(W - (q[0] - x0)).toFixed(2)}` : `${(q[0] - x0).toFixed(2)},${(q[1] - y0).toFixed(2)}`);
+  const seg = (w, u0, u1, c, t) => { const [dx, dy] = wallDir(w), a = [w.a[0] + dx * u0, w.a[1] + dy * u0], b = [w.a[0] + dx * u1, w.a[1] + dy * u1]; return `<polyline points="${P(a)} ${P(b)}" stroke="${c}" stroke-width="${t}"/>`; };
+  let out = ''; for (const w of f.walls) { out += seg(w, -w.t / 2, wallLen(w) + w.t / 2, '#2b2e31', Math.max(0.14, Math.min(0.3, w.t))); for (const o of w.openings || []) out += seg(w, o.pos - o.w / 2, o.pos + o.w / 2, o.type === 'window' ? '#7fb2d0' : '#f6f5f1', Math.max(0.2, Math.min(0.34, w.t + 0.04))); }
+  for (const l of loftsOf(p, 0)) out += `<polygon points="${p.floors[l].loft.pts.map(P).join(' ')}" fill="#e9d9c0" fill-opacity=".7" stroke="#7a5c3a" stroke-width=".06" stroke-dasharray=".25 .18"/>`;
+  return `<svg viewBox="0 0 ${(flip ? H : W).toFixed(2)} ${(flip ? W : H).toFixed(2)}" fill="none" aria-hidden="true">${out}</svg>`;
+}
+function renderTemplates() {
+  const h = TEMPLATES.map((q) => `<button data-tpl="${q.id}">${thumb(q.make())}<span><b>${esc(q.title[getLang()])}</b><small>${esc(q.sub[getLang()])}</small></span></button>`).join('');
+  $('#startTpl').innerHTML = h; $('#projTpl').innerHTML = h;
+}
+function fromTemplate(q) { const p = q.make(); p.name = q.title[getLang()]; p.tpl = q.id; p.stamp = p.updated; return p; }
+async function openTemplate(id, keepView) {
+  const q = templateById(id); if (!q) return;
+  const mine = project && (project.floors.some((f) => f.walls.length || f.image)) && !(project.tpl && project.stamp === project.updated);
+  if (mine) {
+    const how = await ask({ title: two(`Open “${q.title.en}”?`, `Öppna ”${q.title.sv}”?`), text: two('It replaces the plan you have open in this browser.', 'Den ersätter planen du har öppen i den här webbläsaren.'), buttons: [['open', two('Open it', 'Öppna'), true], ['save', two('Save mine to a file first', 'Spara min till en fil först')]] });
+    if (!how) return; if (how === 'save') $('#saveBtn').click();
+  }
+  photo = null; if (project) begin(); const p = fromTemplate(q); setProject(p, keepView); closeSheets(); closeSize();
+}
+
 function playSun() {
   if (!sun.playing) return;
   sun.hour = (sun.hour + 0.05) % 24; $('#sunTime').value = sun.hour; $('#sunTimeV').textContent = fmtH(sun.hour);
@@ -642,12 +814,17 @@ async function start() {
   ensureViewerSync();
   let saved = null;
   try { saved = await kvGet('project'); } catch (e) { /* ignore */ }
-  project = saved && saved.floors ? saved : demoProject();
+  const want = new URLSearchParams(location.search).get('plan'), known = templateById(want);
+  if (saved && saved.floors) project = saved; else { const q = known || TEMPLATES[TEMPLATES.length - 1]; project = fromTemplate(q); }
   if (!saved) { const m = new Date().getMonth(); if (m >= 9 || m <= 1) sun.hour = 14; }
   analyzeAll(); refreshAll();
   setView(isWide() && !noGL ? 'split' : 'plan');
   requestAnimationFrame(() => { plan.resize(); plan.fit(); });
-  if (!saved) hint(t('welcome'), 7000);
-  window.__hemplan = { get project() { return project; }, analyses: () => analyses, plan, get viewer() { return viewer; }, setView, setFloor, detect, sun, addItem, openSheet, setTool, calibrate, undo };
+  if (!saved && !known) hint(t('welcome'), 7000);
+  if (want) history.replaceState(null, '', location.pathname);
+  const raw = saved && project.floors.find((f) => f.image && !f.image.clean && !f.walls.length);
+  if (saved && known) openTemplate(known.id);
+  else if (raw && (await ask({ title: two('Read your plan picture?', 'Läsa din ritning?'), text: two('The picture you uploaded earlier has no walls yet. The app can now read photos of a screen or paper.', 'Bilden du laddade upp tidigare har inga väggar ännu. Appen kan nu läsa foton av en skärm eller ett papper.'), buttons: [['ok', two('Read it', 'Läs den'), true]] }))) { const go = async () => { const im = imageOf(raw); if (!im) return setTimeout(go, 150); begin(); photo = { px: pixels(im), floor: raw.id }; await readPicture(); }; go(); }
+  window.__hemplan = { get project() { return project; }, analyses: () => analyses, plan, get viewer() { return viewer; }, setView, setFloor, detect, sun, addItem, uploadImage, useArea, openTemplate, addLoft, openSheet, setTool, calibrate, undo };
 }
 start();
