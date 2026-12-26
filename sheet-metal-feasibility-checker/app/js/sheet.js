@@ -2,6 +2,7 @@
 import { V } from './step.js';
 import { G, eigSym3 } from './geom2d.js';
 import { groupBends, readFeatures, readOpening, flatFeature, lancedTab } from './features.js';
+import { roundedEdges, readRaised, brokenEdges, setBack, moveOut } from './raised.js';
 
 const TAU = Math.PI * 2;
 const D2R = Math.PI / 180;
@@ -257,8 +258,11 @@ export function analyzeBody(brep, opts = {}) {
     const na = normalAt(fa, pm), nb = normalAt(fb, pm);
     e.dihedralCos = V.dot(na, nb);
     e.smooth = e.dihedralCos > 0.966; // < 15 deg
-    if (e.smooth) uni(fa.idx, fb.idx);
   }
+  // a rounded cut edge is no part of the skin, and it must not make a flange of the cut wall behind it
+  const soft = roundedEdges(faces, partner, t), raised = readRaised(faces, partner, t), odd = new Set(raised.odd.flatMap(c => c.K)); for (const i of soft) faces[i].soft = true;
+  for (const [n, c] of raised.odd.entries()) { const place = { id: `o${n}`, p: c.c3, n: faces[c.H].n, vol: c.A * Math.abs(c.rise), faces: c.K, h: Math.abs(c.rise), round: c.round, w: c.round ? c.d : c.w, l: c.l }; if (c.rise > 0) res.warnings.push({ code: 'boss', ...place }); else res.warnings.push({ code: 'blind', ...place }); }
+  for (const e of edges) if (e.smooth && !e.faces.some(x => soft.has(x.f))) uni(e.faces[0].f, e.faces[1].f);
   const patches = new Map(); faces.forEach(f => { const r = find(f.idx); if (!patches.has(r)) patches.set(r, []); patches.get(r).push(f.idx); });
   const skinPatch = new Set(); for (const [r, fl] of patches) if (fl.some(i => partner.has(i))) skinPatch.add(r);
   // 2-colour skin patches using partner relation
@@ -267,9 +271,9 @@ export function analyzeBody(brep, opts = {}) {
   const beside = r => new Set(patches.get(r).flatMap(i => faces[i].loops.flatMap(L => L.edges.flatMap(({ e }) => e.faces.map(x => x.f)))).filter(i => find(i) !== r));
   const corner = r => {
     const near = beside(r); for (const i of near) if (color.has(find(i))) return color.get(find(i));
-    // the raised face of a sharp-edged emboss hangs on a wall that is no skin: the face beyond that wall says which side it is
+    // the raised face of a sharp-edged emboss hangs on a wall that has no side yet: the face beyond that wall says which it is
     const own = patches.get(r).map(i => faces[i]).filter(f => f.kind === 'plane');
-    for (const w of near) if (!skinPatch.has(find(w))) for (const i of beside(find(w))) if (color.has(find(i)) && faces[i].kind === 'plane') for (const f of own) { const c = V.dot(f.n, faces[i].n); if (Math.abs(c) > 0.9999) return c > 0 ? color.get(find(i)) : 1 - color.get(find(i)); }
+    for (const w of near) for (const i of beside(find(w))) if (color.has(find(i)) && faces[i].kind === 'plane') for (const f of own) { const c = V.dot(f.n, faces[i].n); if (Math.abs(c) > 0.9999) return c > 0 ? color.get(find(i)) : 1 - color.get(find(i)); }
     return 0;
   };
   for (const r0 of pList) {
@@ -283,15 +287,17 @@ export function analyzeBody(brep, opts = {}) {
     if (skinPatch.has(r)) continue; const N = [...beside(r)].map(i => faces[i]).filter(f => f.skin), P = N.filter(f => f.kind === 'plane'); if (N.some(f => f.side !== N[0].side) || !P.some((f, i) => P.slice(i + 1).some(g => V.dot(f.n, g.n) > 0.9999 && Math.abs(V.dot(V.sub(f.p0, g.p0), f.n)) > 0.02))) continue;
     for (const i of fl) { faces[i].skin = true; faces[i].side = N[0].side; skinArea += faces[i].area || 0; }
   }
+  // a half shear keeps the thickness only roughly when the recess is drawn deeper than the pin is high
+  for (const h of raised.halves) for (const c of [h.up, h.down]) for (const i of c.K) { const f = faces[i]; if (!f.skin) skinArea += f.area || 0; f.skin = f.shear = true; f.side = faces[c.H].side; }
   res.skinFraction = totalArea ? skinArea / totalArea : 0;
   const sizes = [bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]].sort((a, b) => b - a);
   res.isSheet = res.skinFraction > 0.6 && t <= 25 && t < sizes[1] * 0.35;
   if (!res.isSheet) { res.reason = res.skinFraction <= 0.6 ? `Only ${(res.skinFraction * 100).toFixed(0)} % of the surface is constant-thickness sheet; this looks like a machined, cast or solid part.` : `Wall thickness ${t.toFixed(2)} mm is too large relative to the part size for sheet metal.`; }
   // flat areas that pair up at another distance: a wall of its own thickness when neither face has a partner at t,
   // a coined or milled pocket when one of them has
-  const flatPairs = pairs.filter(p => p.kind === 'plane' && Math.abs(p.d - t) > tolT && p.d < 4 * t && p.w > totalArea * 0.01), alone = i => !partner.has(i);
+  const flatPairs = pairs.filter(p => p.kind === 'plane' && Math.abs(p.d - t) > tolT && p.d < 4 * t && p.w > totalArea * 0.01), alone = i => !partner.has(i) && !faces[i].shear && !odd.has(i);
   res.thick2 = [...new Map(flatPairs.filter(p => alone(p.a) && alone(p.b)).map(p => [p.d.toFixed(2), { t: Math.round(p.d * 1e3) / 1e3, faces: [p.a, p.b] }])).values()].slice(0, 3);
-  const thin = otherT.filter(p => alone(p.a) !== alone(p.b)); if (thin.length) res.warnings.push({ code: 'var-thickness', t: Math.min(...thin.map(p => p.d)), faces: thin.flatMap(p => [p.a, p.b]).filter(alone) });
+  const thin = otherT.filter(p => alone(p.a) !== alone(p.b)); if (thin.length) res.warnings.push({ code: 'var-thickness', id: 'thin', vol: thin.reduce((s, p) => s + p.w * (t - p.d), 0), t: Math.min(...thin.map(p => p.d)), faces: thin.flatMap(p => [p.a, p.b]).filter(alone) });
 
   // ---- side choice ----
   const sideArea = [0, 0]; faces.forEach(f => { if (f.skin && f.kind === 'plane') sideArea[f.side] += f.area2 || 0; });
@@ -310,8 +316,8 @@ export function analyzeBody(brep, opts = {}) {
   // ---- bends ----
   const bends = [];
   const bendOfFace = new Map();
-  const cylB = faces.filter(f => f.skin && f.kind === 'cyl' && !f.full && f.side !== A);
-  for (const { f: g, formed } of groupBends(faces.filter(f => f.skin && f.kind === 'cyl' && !f.full && f.side === A), faces, adj)) {
+  const cylB = faces.filter(f => f.skin && f.kind === 'cyl' && !f.full && !f.shear && f.side !== A);
+  for (const { f: g, formed } of groupBends(faces.filter(f => f.skin && f.kind === 'cyl' && !f.full && !f.shear && f.side === A), faces, adj)) {
     if (formed) continue; // its side runs on into a torus or a sphere: part of a drawn shape
     const f = g[0], inner = !f.convex;
     const bins = new Uint8Array(360); g.forEach(x => x.bins.forEach((b, k) => { if (b) bins[k] = 1; }));
@@ -337,7 +343,7 @@ export function analyzeBody(brep, opts = {}) {
   const planarA = sideA.filter(f => f.kind === 'plane');
   if (!planarA.length) { res.unfold = { ok: false, reason: 'No flat areas found to start the flat pattern.' }; res.model = { kind: res.isSheet ? 'drawn' : 'none', why: 'It has no flat face.', tube: tubeOf(sideA, t) }; res.drawnWalls = []; res.features = []; res.sharpBends = []; return res; }
   const base = planarA.slice().sort((a, b) => (b.area2 || 0) - (a.area2 || 0))[0];
-  const F = readFeatures({ faces, t, A, adj, bendOfFace, base }), island = new Set(F.islands.flatMap(x => x.faces));
+  const F = readFeatures({ faces, t, A, adj, bendOfFace, base, halves: raised.halves }), island = new Set(F.islands.flatMap(x => x.faces));
   res.model = res.isSheet ? F.model : { kind: 'none' };
   res.sharpBends = F.sharp.map(x => ({ faces: [x.a, x.b], e: x.e, angle: x.angle, inside: x.inside, pts: x.e.pts, length: V.dist(x.e.pts[0], x.e.pts[x.e.pts.length - 1]) }));
   // round walls of a cup, for the draw plan
@@ -449,15 +455,15 @@ export function analyzeBody(brep, opts = {}) {
     const seam = sg.e.faces.length >= 2 && sg.e.faces.every(x => x.f === fi);
     if (internal || seam) { sg.internal = true; continue; }
     const v0 = sg.fwd ? sg.e.v0 : sg.e.v1, v1 = sg.fwd ? sg.e.v1 : sg.e.v0;
-    bsegs.push({ fi, v0, v1, pts: sg.pts, e: sg.e, other: others[0] });
+    bsegs.push({ fi, v0, v1, pts: sg.pts, e: sg.e, other: others[0], back: setBack(faces[fi], sg.e, faces[others[0]], faces, t, normalAt) });
   }
   const byStart = new Map(); bsegs.forEach((b, i) => { if (!byStart.has(b.v0)) byStart.set(b.v0, []); byStart.get(b.v0).push(i); });
   const used = new Uint8Array(bsegs.length); const loops = [];
   for (let i = 0; i < bsegs.length; i++) {
-    if (used[i]) continue; let cur = i; const pts = []; const tags = []; const segIdx = []; const startV = bsegs[i].v0; let guard = 0;
+    if (used[i]) continue; let cur = i; const pts = []; const tags = []; const backs = []; const segIdx = []; const startV = bsegs[i].v0; let guard = 0;
     while (cur != null && !used[cur] && guard++ < 100000) {
       used[cur] = 1; const b = bsegs[cur]; segIdx.push(cur);
-      for (let k = pts.length ? 1 : 0; k < b.pts.length; k++) { pts.push(b.pts[k]); tags.push(b.fi); }
+      for (let k = pts.length ? 1 : 0; k < b.pts.length; k++) { pts.push(b.pts[k]); tags.push(b.fi); backs.push(b.back); }
       if (b.v1 === startV) break;
       let nx = (byStart.get(b.v1) || []).filter(j => !used[j]);
       if (!nx.length) { // geometric fallback
@@ -468,9 +474,11 @@ export function analyzeBody(brep, opts = {}) {
       // where a corner is cut open, two outlines pass through one corner of the part: go on with the one that is near in the flat
       const end = b.pts[b.pts.length - 1]; cur = nx.map(j => [j, Math.hypot(bsegs[j].pts[0][0] - end[0], bsegs[j].pts[0][1] - end[1])]).sort((a, c) => a[1] - c[1])[0][0];
     }
-    const P = [], TG = [];
-    for (let k = 0; k < pts.length; k++) { const q = P[P.length - 1]; if (q && Math.hypot(pts[k][0] - q[0], pts[k][1] - q[1]) <= 1e-6) continue; P.push(pts[k]); TG.push(tags[k]); }
-    if (P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) <= 1e-6) { P.pop(); TG.pop(); }
+    let P = [], TG = [], BK = [];
+    for (let k = 0; k < pts.length; k++) { const q = P[P.length - 1]; if (q && Math.hypot(pts[k][0] - q[0], pts[k][1] - q[1]) <= 1e-6) continue; P.push(pts[k]); TG.push(tags[k]); BK.push(backs[k]); }
+    if (P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) <= 1e-6) { P.pop(); TG.pop(); BK[0] = BK.pop(); }
+    // the sheet ends at its cut wall, not where a rounded or chamfered edge begins
+    if (P.length >= 3 && BK.some(v => v > 1e-4)) P = moveOut(P, BK.map((_, k) => BK[(k + 1) % BK.length]));
     if (P.length >= 3) loops.push({ pts: P, tags: TG, segs: segIdx, A: G.area(P) });
   }
   loops.sort((a, b) => Math.abs(b.A) - Math.abs(a.A));
@@ -490,7 +498,7 @@ export function analyzeBody(brep, opts = {}) {
   const openings = [], feet = new Map(), slits = [];
   for (const L of innerLoops) {
     if (L.segs.every(i => apart.has(bsegs[i].e))) continue; // the slit of a closed corner that was cut open
-    const ks = L.segs.map(i => isle.get(bsegs[i].other)).filter(k => k != null); if (ks.length) { feet.set(ks[0], L); continue; }
+    const ks = L.segs.map(i => isle.get(bsegs[i].other)).filter(k => k != null); if (ks.length) { feet.set(ks[0], L); continue; } if (L.segs.some(i => odd.has(bsegs[i].other))) continue;
     if (new Set(L.tags).size > 1) slits.push(L); openings.push(L);
   }
   res.flat = { faces: flatFaces, outer: outerLoops, inner: openings, bsegs };
@@ -502,7 +510,8 @@ export function analyzeBody(brep, opts = {}) {
   for (const b of bends) {
     if (b.node == null) continue; const nd = node.get(b.node);
     const zs = []; for (const fi of b.faces) { const g = faces[fi]; zs.push(g.zmin, g.zmax); }
-    const z0 = Math.min(...zs), z1 = Math.max(...zs);
+    // rounded edges beside a bend: it is as long as the sheet is wide
+    const own = bsegs.filter(s => s.back > 1e-4 && b.faces.includes(s.fi)), low = Math.min(...zs), high = Math.max(...zs), zOf = s => V.dot(V.sub(s.e.pts[Math.floor(s.e.pts.length / 2)], nd.ax.o), nd.ax.d), z0 = low - Math.max(0, ...own.filter(s => Math.abs(zOf(s) - low) < 0.01).map(s => s.back)), z1 = high + Math.max(0, ...own.filter(s => Math.abs(zOf(s) - high) < 0.01).map(s => s.back));
     const ax = nd.ax; const rho = th => V.add(V.mul(ax.x, Math.cos(th) * nd.rA), V.mul(ax.y, Math.sin(th) * nd.rA));
     const P = (th, z) => V.add(ax.o, V.add(rho(th), V.mul(ax.d, z)));
     const e0a = flat2(nd.unroll(P(nd.thIn, z0))), e0b = flat2(nd.unroll(P(nd.thIn, z1)));
@@ -517,12 +526,14 @@ export function analyzeBody(brep, opts = {}) {
   for (const L of slits) { const x = lancedTab(L, bends, faces, t); if (!x) continue; openings.splice(openings.indexOf(L), 1); res.features.push({ id: 'f' + res.features.length, kind: 'lance', faces: [x.tab, ...bends[x.bend].faces], facesB: [], face: x.host, bend: x.bend, tab: x.tab, up: bends[x.bend].direction === 'up', ring: x.pts, c: G.centroid(L.pts), w: x.w, l: x.len, gap: x.gap, slit: x.w + 2 * x.len, waste: x.area, path: x.path, wide: x.wide });
     for (const q of x.reliefs) { const pts = G.area(q.pts) > 0 ? q.pts.slice().reverse() : q.pts; openings.push({ pts, tags: pts.map(() => x.host), segs: [], A: G.area(pts), relief: x.bend }); } }
   for (const L of openings) {
-    if (L.relief != null) continue; const E = L.edges3 || L.segs.map(i => bsegs[i].e), host = faces[L.top ?? L.tags[0]], one = host.kind === 'plane' && L.tags.every(i => i === L.tags[0]), o = readOpening(E, host, faces, one); L.open = o; if (!o) continue;
+    if (L.relief != null) continue; const E = L.edges3 || L.segs.map(i => bsegs[i].e), host = faces[L.top ?? L.tags[0]], one = host.kind === 'plane' && L.tags.every(i => i === L.tags[0]), o = readOpening(E, host, faces, one, t); L.open = o; if (!o) continue;
     // drilled square to a flat wall and running into the bend beside it: a circle at the place where CAD dimensions it
     if (!one) { const w = o.axis ? [...new Set(L.tags)].map(i => faces[i]).find(f => f && f.kind === 'plane' && Math.abs(V.dot(f.n, o.axis.d)) > 0.9999) : null, c = w ? mapPt(w.idx, V.add(o.axis.o, V.mul(o.axis.d, V.dot(V.sub(w.p0, o.axis.o), w.n) / V.dot(o.axis.d, w.n)))) : null; if (c) { L.pts = Array.from({ length: 72 }, (_, i) => [c[0] + o.d / 2 * Math.cos(TAU * i / 72), c[1] - o.d / 2 * Math.sin(TAU * i / 72)]); L.tags = L.pts.map(() => w.idx); L.A = G.area(L.pts); } continue; }
     // a countersink on this side shows its wide end; the punch makes the narrow one
-    if ((o.sink && o.sink.onHost) || (o.bore && o.bore.onHost)) { const c = G.fitCircle(L.pts), tag = L.tags[0]; if (c) { L.pts = Array.from({ length: 72 }, (_, i) => [c.c[0] + o.d / 2 * Math.cos(TAU * i / 72), c.c[1] - o.d / 2 * Math.sin(TAU * i / 72)]); L.tags = L.pts.map(() => tag); L.A = G.area(L.pts); } }
+    if ((o.sink && o.sink.onHost) || (o.bore && o.bore.onHost) || o.chamfer) { const c = G.fitCircle(L.pts), tag = L.tags[0]; if (c) { L.pts = Array.from({ length: 72 }, (_, i) => [c.c[0] + o.d / 2 * Math.cos(TAU * i / 72), c.c[1] - o.d / 2 * Math.sin(TAU * i / 72)]); L.tags = L.pts.map(() => tag); L.A = G.area(L.pts); } }
   }
+  // edges that are rounded or chamfered on either side of the sheet; the walls of formed shapes and countersinks are not meant
+  { const skip = new Set([...openings.filter(L => L.open && L.open.sink).flatMap(L => L.open.walls), ...isle.keys(), ...odd]), back = faces.filter(f => f.skin && f.kind === 'plane' && !node.has(f.idx)).flatMap(f => f.loops.flatMap(L => L.edges.map(({ e }) => { const g = e.faces.map(x => x.f).find(i => i !== f.idx); return { other: g, back: g == null ? 0 : setBack(f, e, faces[g], faces, t, normalAt) }; }))); res.broken = brokenEdges(faces, soft, [...bsegs, ...back].filter(b => !skip.has(b.other))); for (const L of openings) if (L.open && L.open.chamfer) res.broken.chamfer = Math.max(res.broken.chamfer, L.open.chamfer); }
   // flat area and size
   if (outerLoops.length) {
     const o = outerLoops[0];

@@ -2,7 +2,7 @@
 
 The reference files in ``tests/reference`` are written by ``tests/js/export_reference.mjs``, which runs the engine under
 Node. Every flat and bent part and round cup of the repository's test set is compared; parts with collars, embosses,
-louvres, lanced tabs and drawn pans are read by the engine alone.
+half shears, louvres, lanced tabs, rounded edges and drawn pans are read by the engine alone.
 """
 import json
 import math

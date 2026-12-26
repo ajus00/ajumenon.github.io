@@ -189,7 +189,7 @@ def u_channel():
 
 # 7. Bracket with the four mistakes that designers make most often: an opening beside a bend, an opening beside an
 #    edge, a flange that is too short, and a bend that ends in the middle of an edge without a relief
-def faulty():
+def faulty(H=6.0, slot_z=41.8, near=53.5, relief=False, opening=22.0):
     t, R = 2.0, 2.0
     Ro = R + t
     L, Wd = 96.0, 58.0
@@ -199,26 +199,34 @@ def faulty():
     bend = (cq.Workplane("YZ").moveTo(Wd, 0).threePointArc(arc_mid(c, Ro, -math.pi/2, 0), (Wd + Ro, Ro))
             .lineTo(Wd + R, Ro).threePointArc(arc_mid(c, R, 0, -math.pi/2), (Wd, t)).close().extrude(L).val())
     wall = cq.Workplane("XY").box(L, t, 46.0 - Ro, centered=False).translate((0, Wd + R, Ro)).val()
-    # short flange in the middle of the short edge, 6 mm high outside, no relief beside it
-    y0, y1, H = 13.0, 43.0, 6.0
+    # short flange in the middle of the short edge, H high outside, with a relief beside it or without one
+    y0, y1 = 13.0, 43.0
     c = (L, Ro)
     bend2 = (cq.Workplane("XZ", origin=(0, y0, 0)).moveTo(L, 0).threePointArc(arc_mid(c, Ro, -math.pi/2, 0), (L + Ro, Ro))
              .lineTo(L + R, Ro).threePointArc(arc_mid(c, R, 0, -math.pi/2), (L, t)).close().extrude(-(y1 - y0)).val())
     wall2 = cq.Workplane("XY").box(t, y1 - y0, H - Ro, centered=False).translate((L + R, y0, Ro)).val()
+    if relief:
+        for y in (y0 - 3.0, y1):
+            body = body.cut(cq.Workplane("XY").box(1.3 + 1, 3.0, t + 2, centered=False).translate((L - 1.3, y, -1)).val())
     for q in (bend, wall, bend2, wall2):
         body = body.fuse(q)
     body = body.clean()
-    # base: two holes that are fine, a large opening, one hole 1.2 mm from the bend
-    for (x, y, r) in [(12, 12, 2.75), (78, 12, 2.75), (46, 27, 11.0), (78, 53.5, 3.3)]:
+    # base: two holes that are fine, a large opening, one hole beside the bend
+    for (x, y, r) in [(12, 12, 2.75), (78, 12, 2.75), (46, 27, opening / 2), (78, near, 3.3)]:
         body = body.cut(cyl(x, y, -1, r, t + 2, (0, 0, 1)))
-    # tall flange: two holes that are fine, a slot 1.2 mm from the upper edge
+    # tall flange: two holes that are fine, a slot beside the upper edge
     for (x, z, r) in [(14, 30, 3.3), (82, 30, 3.3)]:
         body = body.cut(cyl(x, Wd + R - 1, z, r, t + 2, (0, 1, 0)))
-    slot = cq.Workplane("XZ", origin=(48, Wd + R - 1, 46.0 - 1.2 - 3.0)).slot2D(24, 6, 0).extrude(-(t + 2)).val()
+    slot = cq.Workplane("XZ", origin=(48, Wd + R - 1, slot_z)).slot2D(24, 6, 0).extrude(-(t + 2)).val()
     return body.cut(slot)
+
+# the same bracket after the meeting: the four changes are made, and the large opening has grown, which nobody agreed
+def faulty_2():
+    return faulty(H=8.0, slot_z=39.0, near=50.7, relief=True, opening=24.0)
 
 parts = {
   'faulty': faulty,
+  'faulty-2': faulty_2,
   'l-bracket': l_bracket,
   'z-bracket': z_bracket,
   'tray': tray,

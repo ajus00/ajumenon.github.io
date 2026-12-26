@@ -5,6 +5,9 @@ import { typeName } from './layout.js';
 import { cash, roughly } from './money.js';
 import { PRICES, SCRAP, weeks } from './cost.js';
 import { feedWindow } from './press.js';
+import { most, lim } from './limits.js';
+import { pinPlan } from './slugs.js';
+import { startOf } from './start.js';
 
 export const NB = '\u00a0';
 export const low = s => s.charAt(0).toLowerCase() + s.slice(1), cap = s => (/^[a-z](?! ?=)/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s), dot = s => (/[.!?]$/.test(s) ? s : s + '.');
@@ -52,7 +55,7 @@ export function leftOver(P) {
   return [...[...by].map(([why, n]) => `Hole${n.length > 1 ? 's' : ''} ${n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0]}: ${why}`), ...(w.brake ? [`${P.part.bends.length} bend${P.part.bends.length > 1 ? 's are' : ' is'} made on a press brake after this die`] : []), ...(w.press2 ? ['The cup is drawn from this blank in separate dies'] : []), ...w.cautions.map(q => q.text), ...(P.over ? [P.over] : [])].map(s => dot(cap(s)));
 }
 export function loadLine(P) {
-  const F = P.win.detail.F, d = P.die && P.die.press, q = P.press && (P.press.best || P.press.force), p = d && d.name ? { name: d.name, t: d.rated } : q && q.press; return `Together ${force(F.total)}: ${force(F.cut)} cutting, ${F.form ? `${force(F.form)} forming, ` : ''}${F.hold ? `${force(F.hold)} holding the blank, ` : ''}${force(F.strip)} stripping. ${p ? `That is ${f(F.total / 9.81 / p.t * 100, 0)} % of the ${p.name} press; 80 % is the limit.` : 'No press in the list is strong enough.'}`;
+  const F = P.win.detail.F, d = P.die && P.die.press, q = P.press && (P.press.best || P.press.force), p = d && d.name ? { name: d.name, t: d.rated } : q && q.press; return `Together ${force(F.total)}: ${force(F.cut)} cutting, ${F.form ? `${force(F.form)} forming, ` : ''}${F.hold ? `${force(F.hold)} holding the blank, ` : ''}${force(F.strip)} stripping. ${p ? `That is ${f(F.total / 9.81 / p.t * 100, 0)} % of the ${p.name} press; ${most('load')} % is the limit.` : 'No press in the list is strong enough.'}`;
 }
 export const yearsOf = set => +(set.rates && set.rates.years) || 5;
 // the layouts are compared with estimated dies; the chosen one is priced again once its die is drawn
@@ -70,15 +73,23 @@ export function checkLine(S) { const bad = S.checks.filter(c => c.st !== 'good')
 export const STATION_HEAD = ['No.', 'What happens', 'Cuts', 'Forms', 'Pilots', 'Lifters', 'What is cut out', 'Sensor'];
 // { n, cells: [{ t, open }] }; open: something is missing there and has to be solved
 export function stationTable(L, T = null) {
-  const D = L.win.detail, p = D.p, N = D.N, first = D.stations.findIndex((s, k) => T && pilotsAt(T, k)), lift = T ? T.lifter.spots.map(q => q.x / p) : [];
+  const D = L.win.detail, p = D.p, N = D.N, first = D.stations.findIndex((s, k) => T && pilotsAt(T, k)), lift = T ? T.lifter.spots.map(q => q.x / p) : [], push = pinPlan(D, L.mat, L.t);
   return D.stations.map((s, k) => {
-    const ops = D.ops.filter(o => o.st === k), cut = ops.reduce((a, o) => a + (o.Fcut || 0), 0), form = ops.reduce((a, o) => a + (o.Fform || 0), 0), np = T ? pilotsAt(T, k) : null, nl = lift.filter(x => x >= k && x < k + 1).length, near = lift.some(x => x > k - 0.5 && x < k + 1.5), last = k === N - 1, out = ops.some(o => o.kind === 'blank'), off = ops.some(o => o.kind === 'cutoff');
-    const kN = x => (x > 0 ? force(x) : '–'), work = cut + form > 0;
-    return { n: s.n, cells: [{ t: String(s.n) }, { t: s.name }, { t: kN(cut) }, { t: kN(form) }, np == null ? { t: 'not drawn' } : np ? { t: String(np) } : k === 0 ? { t: 'pierced here' } : work ? { t: 'none', open: true } : { t: '–' }, T == null ? { t: 'not drawn' } : nl ? { t: String(nl) } : near || T.lift < 5 ? { t: '–' } : { t: 'none near', open: true }, { t: out ? 'The part, through the die' : off ? 'The link, through the die; the part slides off' : cut ? 'Slugs, through the die' : '–' }, { t: [...(k === first ? ['Feed, at a pilot'] : []), ...(last ? ['Part out'] : [])].join('; ') || '–' }] };
+    const ops = D.ops.filter(o => o.st === k), cut = ops.reduce((a, o) => a + (o.Fcut || 0), 0), form = ops.reduce((a, o) => a + (o.Fform || 0), 0), np = T ? pilotsAt(T, k) : null, nl = lift.filter(x => x >= k && x < k + 1).length, near = lift.some(x => x > k - 0.5 && x < k + 1.5), last = k === N - 1, out = ops.some(o => o.kind === 'blank'), off = ops.some(o => o.kind === 'cutoff'), slug = ops.some(o => o.kind !== 'shape' && o.Fcut > 0);
+    const kN = x => (x > 0 ? force(x) : '–'), work = cut + form > 0, pins = push.reduce((a, q) => a + (q.o.st === k ? q.pins.length : 0), 0), gone = out ? 'The part, through the die' : off ? 'The link, through the die; the part slides off' : slug ? 'Slugs, through the die' : '–';
+    return { n: s.n, cells: [{ t: String(s.n) }, { t: s.name }, { t: kN(cut) }, { t: kN(form) }, np == null ? { t: 'not drawn' } : np ? { t: String(np) } : k === 0 ? { t: 'pierced here' } : work ? { t: 'none', open: true } : { t: '–' }, T == null ? { t: 'not drawn' } : nl ? { t: String(nl) } : near || T.lift < 5 ? { t: '–' } : { t: 'none near', open: true }, { t: gone + (pins ? `; ${pins} spring pin${pins > 1 ? 's' : ''}` : '') }, { t: [...(k === first ? ['Feed, at a pilot'] : []), ...(last ? ['Part out'] : [])].join('; ') || '–' }] };
   });
 }
 const pilotsAt = (T, k) => (T.pins && T.pins[k]) || 0;
-export const SENSOR_NOTE = 'The feed sensor and the part-out sensor are in the price but not in the 3D model. Punches above Ø6 mm also need a spring pin that pushes the slug off; it is not drawn.';
+// what the table cannot show: pins against slugs, where the slugs go, and the sensors
+export function stationNote(L) {
+  const n = L.die ? L.die.plungers : pinPlan(L.win.detail, L.mat, L.t).reduce((a, q) => a + q.pins.length, 0);
+  return `${n ? `A spring pin pushes the slug off its punch where the punch is at least ${f(lim('slug').must)} mm wide and has room for one: ${n} pin${n > 1 ? 's' : ''} in this die. ` : ''}Slugs and parts fall through the lower shoe and the opening of the press table. Three sensors are in the price but not in the 3D model: the feed, at a pilot; the part as it leaves; and the stripper, which stays up when a slug lies under it.`;
+}
+// where a new strip starts: from the die, or worked out from the strip alone
+export const startFor = L => (L.die && L.die.start) || startOf(L.win.detail, L.t);
+export const START_HEAD = ['Station', 'Tool that the front edge crosses', 'At stroke', 'Force on one side'];
+export const startRows = S => S.cross.map(q => [String(q.st + 1), `${q.name}${q.n > 1 ? `, ${q.n} tools` : ''}`, String(q.stroke), force(q.kN)]);
 
 // what one step more or less changes, so that a designer sees where the money is
 export function drivers(L, set) {
@@ -92,7 +103,7 @@ export function drivers(L, set) {
 // what one part costs, line by line: name, money, how
 export function priceLines(r, V, years) {
   const o = r.rec.chosen.o, whole = x => Math.round(x).toLocaleString('en'), L = [['Metal', o.mat, `${mass(r.meas.area * r.t * r.mat.rho * 1e-9)} of part, ${f(o.util * 100, 0)} % of the sheet used`], ...o.steps.map(s => [s.name, s.s * s.rate / 3600, s.what + (s.rate ? `, ${cash(s.rate)} an hour` : '')])];
-  if (o.extra > 0.0005) L.push([o.id === 'prog' && r.plan && r.plan.win && r.plan.win.brake ? 'Bending and other work after the die' : 'Work after the main step', o.extra, 'deburring, drilling, handling']);
+  if (o.extra > 0.0005) L.push([o.id === 'prog' && r.plan && r.plan.win && r.plan.win.brake ? 'Bending and other work after the die' : 'Work after the main step', o.extra, 'deburring, drilling, milling, handling']);
   L.push(['Set-up', o.piece(V) - o.mat - o.cycle, `${cash(o.setup)} a batch, one batch a month`]); if (o.tool > 1) L.push(['Tooling', o.tool / Math.max(1, V * years), `${roughly(o.tool)} spread over ${whole(V * years)} parts in ${f(years, 1)} years`]); return L;
 }
 // what making the metal of one part has caused before it reaches the press shop, as kg of CO2e; scrap that is melted again

@@ -23,7 +23,7 @@ export const gradesFor = r => Mt.allMaterials().filter(m => m.id !== r.mat.id &&
 const near = (a, b) => a.group === b.group || (['steel', 'ahss'].includes(a.group) && ['steel', 'ahss'].includes(b.group));
 // The thinnest stock sheet of a stronger grade that is still as strong in bending: yield strength × thickness² must not
 // fall. Stiffness goes with thickness³, so the part gets softer; far: how many times as far it bends under the same load
-function thinner(g, m, t) { const s = STD_T.find(x => x >= t * Math.sqrt(m.Rp / g.Rp) - 1e-6); return s < t - 0.01 && (!g.range || (s >= g.range[0] - 1e-6 && s <= g.range[1] + 1e-6)) ? { t: s, far: (m.E * t ** 3) / (g.E * s ** 3), light: 1 - (g.rho * s) / (m.rho * t) } : null; }
+function thinner(g, m, t) { const s = (g.stock || STD_T).find(x => x >= t * Math.sqrt(m.Rp / g.Rp) - 1e-6); return s < t - 0.01 && (!g.range || (s >= g.range[0] - 1e-6 && s <= g.range[1] + 1e-6)) ? { t: s, far: (m.E * t ** 3) / (g.E * s ** 3), light: 1 - (g.rho * s) / (m.rho * t) } : null; }
 
 // Prices are compared only between ways that work for this part once its strip is designed, and always as the quick
 // estimate from before that: a designed strip on one side only would look like a saving.
@@ -64,7 +64,7 @@ export function* ideas(an, base, set, res, draw = null) {
 // needs the second hit to fill.
 function looser(res, set, issues) {
   const L = res.plan, o = res.rec.chosen.o, S = issues.filter(i => i.code === 'springback' && i.angles); if (o.id !== 'prog' || !L || !L.win || L.win.detail.flat || !S.length || issues.some(i => i.code === 'bend-sharp')) return null;
-  const free = Math.max(...S.map(i => i.angles.free)), held = Math.max(...S.map(i => i.angles.held)), hit = drivers(L, set).find(x => x[0] === 'The restrike'); if (!hit || free > 2 || free <= held || (set.tol || []).some(q => q.kind === 'angle' && q.tol < free) || hit[1] < LEAST * o.unit(set.volume)) return null;
+  const free = Math.max(...S.map(i => i.angles.free)), held = Math.max(...S.map(i => i.angles.held)), hit = drivers(L, set).find(x => x[0] === 'The restrike'); if (!hit || free > 2 || free <= held || Math.min(...res.ctx.asked.values()) < free || hit[1] < LEAST * o.unit(set.volume)) return null;
   return { label: `±${f(free)}° on the angles instead of ±${f(held)}°`, save: hit[1], why: `Overbending alone holds ±${f(free)}°, so the restrike station falls away. Ask R&D which angles have to be tighter.`, kind: 'angle' };
 }
 

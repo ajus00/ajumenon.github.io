@@ -5,6 +5,7 @@ import { kBend } from './sheet.js';
 import { collarBlank } from './features.js';
 import { flatShapes, shapeCut } from './flatshapes.js';
 import { fitLoop, trueDistance } from './loops.js';
+import { sizes } from './limits.js';
 
 const D2R = Math.PI / 180;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -15,6 +16,8 @@ export const STD_RADII = [0.2, 0.5, 0.6, 0.8, 1, 1.2, 1.5, 1.6, 2, 2.5, 3, 4, 5,
 // metric threads: pitch, hole for a cutting tap, hole for a forming tap, clearance hole (ISO 273, medium)
 export const THREADS = [[3, 0.5, 2.5, 2.8, 3.4], [4, 0.7, 3.3, 3.7, 4.5], [5, 0.8, 4.2, 4.65, 5.5], [6, 1, 5, 5.55, 6.6], [8, 1.25, 6.8, 7.4, 9], [10, 1.5, 8.5, 9.3, 11], [12, 1.75, 10.2, null, 13.5], [14, 2, 12, null, 15.5], [16, 2, 14, null, 17.5], [20, 2.5, 17.5, null, 22], [24, 3, 21, null, 26]].map(([M, pitch, cut, form, free]) => ({ M, pitch, cut, form, free }));
 export const STD_PUNCH = [...new Set([1, 1.5, 2, 2.5, 3, 3.2, 3.4, 3.5, 4, 4.2, 4.3, 4.5, 5, 5.3, 5.5, 6, 6.4, 6.6, 7, 8, 8.4, 9, 10, 10.5, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40, 45, 50, ...THREADS.flatMap(x => [x.cut, x.form, x.free]).filter(Boolean)])].sort((a, b) => a - b);
+// the sizes that need no special punch: those of the shop, or the usual ones
+export const punches = () => sizes('punch', STD_PUNCH);
 // what a round hole of this size is drilled or punched for
 export const threadOf = d => {
   let best = null; for (const x of THREADS) for (const kind of ['free', 'cut', 'form']) { const e = x[kind] ? Math.abs(x[kind] - d) : 1; if (e < 0.051 && (!best || e < best.e - 1e-6)) best = { ...x, kind, e }; } return best;
@@ -39,10 +42,15 @@ export function buildDesign(an) {
 }
 
 // ---------- modifications ----------
+// work on the loose part after the press that was agreed for a blind hole, a pocket or a pin: v is the metal to mill, in cm³
+export const afterPress = (an, mods) => { const P = (an.warnings || []).filter(w => w.id), M = new Map(); for (const m of mods) if (m.type === 'mill' || m.type === 'attach') { const w = P.find(x => x.id === m.place); if (w) M.set(w.id, { id: w.id, how: m.type, v: w.vol / 1000 }); } return [...M.values()]; };
 // mods: [{type:'bendRadius', bend, R} | {type:'allRadius', R} | {type:'extendFlange', bend, by} | {type:'moveHole', hole, dx, dy}
 //        | {type:'resizeHole', hole, d} | {type:'relief', bend, end, w, d, shape} | {type:'pierceAfterForm', hole} | {type:'drill', hole}
+//        | {type:'mill', place} | {type:'attach', place}   a place that no press makes: milled, or added as a part of its own
 //        | {type:'stopShort', bend, end, by}   a flange that ends before the corner
-//        | {type:'cornerR', hole, r} | {type:'sink', hole, depth} | {type:'feature', id, set} | {type:'even', bend} | {type:'material', id} | {type:'thickness', t}]
+//        | {type:'cornerR', hole, r} | {type:'sink', hole, depth} | {type:'feature', id, set} | {type:'even', bend} | {type:'material', id} | {type:'thickness', t}
+//        | {type:'tolerance', id, by}   a wider tolerance: the shape stays | {type:'restrike', bends}   bends that are hit again for their tolerance
+//        | {type:'tolstep', id, name, v, more}   one more station for a tolerance; more: what a second one of this name costs, when they share the station]
 export function applyMods(base, mods0, ctx) {
   const t = ctx.t; const mods = mods0.flat().filter(Boolean);
   const bendMods = new Map();
@@ -135,8 +143,8 @@ export function applyMods(base, mods0, ctx) {
     } catch (e) { /* keep geometry */ }
   }
   const matMod = mods.filter(m => m.type === 'material').pop();
-  const tMod = mods.filter(m => m.type === 'thickness').pop();
-  return { ...base, bends, outer, inner, facePolys, features, pafm, drill, reliefs: rel, matId: matMod ? matMod.id : null, tNew: tMod ? tMod.t : null };
+  const tMod = mods.filter(m => m.type === 'thickness').pop(), strike = new Set(mods.filter(m => m.type === 'restrike').flatMap(m => m.bends)), names = new Set(), steps = [...new Map(mods.filter(m => m.type === 'tolstep').map(m => [m.id, m])).values()].map(m => { const v = names.has(m.name) && m.more != null ? m.more : m.v; names.add(m.name); return { ...m, v }; });
+  return { ...base, bends, outer, inner, facePolys, features, pafm, drill, after: afterPress(base.an, mods), strike, steps, reliefs: rel, matId: matMod ? matMod.id : null, tNew: tMod ? tMod.t : null };
 }
 
 // the area two shapes share

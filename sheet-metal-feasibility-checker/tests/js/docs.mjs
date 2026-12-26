@@ -4,15 +4,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { Report, open, read, root, run, setOf } from './lib.mjs';
+import { Report, names, open, read, root, run, setOf } from './lib.mjs';
 import { words } from '../../tools/engine.mjs';
 import { VERSION } from '../../app/js/version.js';
+import { RULES } from '../../app/js/rulebook.js';
+import { STAGES } from '../../app/js/rework.js';
 
 const T = new Report('docs'), page = read('docs/strip-and-die.md'), code = f => read('app/js', f);
 const made = spawnSync(process.execPath, [path.join(root, 'tools/make_docs.mjs'), '--check'], { encoding: 'utf8' }); T.ok('the tables taken from the code are up to date', made.status === 0, `${made.stdout}${made.stderr}`.trim());
 
 // ---------- one version number ----------
 for (const [f, re] of [['python/sheetmetal_checker/__init__.py', /__version__ = "([^"]+)"/], ['python/pyproject.toml', /^version = "([^"]+)"/m], ['CITATION.cff', /^version: "([^"]+)"/m], ['project.json', /"version": "([^"]+)"/], ['CHANGELOG.md', /^## ([\d.]+) /m], ['README.md', /\(version ([\d.]+)\)/]]) T.ok(`${f} names version ${VERSION}`, (re.exec(read(f)) || [])[1] === VERSION, String((re.exec(read(f)) || [])[1]));
+
+// ---------- how many rules and test parts there are ----------
+const says = (f, re, want) => { const L = [...read(f).matchAll(re)].map(m => +m[1]); T.ok(`${f}: ${re.source.replace(/\(\\d\+\)/, want)}`, L.length > 0 && L.every(n => n === want), L.join()); }, parts = names('tests/parts').length;
+says('README.md', /(\d+) rules/g, RULES.length); for (const [f, re] of [['README.md', /(\d+) test parts/g], ['docs/method.md', /(\d+) test parts/g], ['tests/README.md', /`parts` holds (\d+) STEP files/g]]) says(f, re, parts);
+{ const ref = f => JSON.parse(read(`python/tests/reference/${f}.json`)), n = Object.keys(ref('parts')).length;
+  says('README.md', /compared with the engine on (\d+) parts/g, n); says('python/README.md', /says about (\d+) parts/g, n); says('tools/make_notebooks.py', /compare both on (\d+) parts/g, n); says('python/README.md', /parts and (\d+) grades/g, ref('materials').length); }
+for (const [, name] of STAGES) T.ok(`the stage “${name}” is explained`, read('docs/method.md').includes(`| ${name}: `));
 
 // ---------- every name that the app shows has a row ----------
 const row = name => page.includes(`\n| ${name} |`) || page.includes(`\n| ${name}, for every`) || page.includes(`\n| ${name} (`), all = (files, re) => [...new Set(files.flatMap(f => [...code(f).matchAll(re)].map(m => m[1])))];

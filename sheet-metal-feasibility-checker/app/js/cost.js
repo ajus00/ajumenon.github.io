@@ -1,16 +1,33 @@
 // What a die costs, how long it takes and how sure that is. The price is built from what the die consists of:
 // weight, cutting punches, bending and drawing tools, cams, stations and try-out. All prices are starting values of
-// this app in US dollars, set with the help of a review by an AI model in the role of a toolmaker; a shop replaces them.
+// this app in US dollars, set with the help of a review by an AI model in the role of a toolmaker; a shop replaces them
+// on the page "Your shop data".
 import { G } from './geom2d.js';
 import * as Mt from './materials.js';
 import { cash } from './money.js';
 import { PLATES, up, clearance, cutKN } from './tooling.js';
 
-export const PRICES = { design0: 1800, designSt: 700, steel0: 1500, kg: 9, punch: 450, wire: 3, bend: 1200, bendMm: 12, draw: 3000, drawMm: 35, cam: 5000, station: 900, sensors: 1200, tryout: 0.12, gauge: 2000, samples: 800, spare: 0.05, drill: 0.15, grind: 400, grindEvery: 60000 };
-export const FORMING = { collar: 2400, emboss: 1900, louvre: 2200, bridge: 2200, lance: 2100, sink: 1300 };
+// Every price with its key, name, starting value and unit: $ once, $/x for every x, % of other lines, or a plain number.
+export const PRICE_LIST = [
+  { group: 'Every die', items: [['design0', 'Design, once', 1800, '$'], ['designSt', 'Design, every station', 700, '$'], ['station', 'Assembly, every station', 900, '$'], ['steel0', 'Bought parts, once', 1500, '$'], ['kg', 'Plates, every kg', 9, '$'], ['sensors', 'Sensors for the strip', 1200, '$'], ['entry', 'Stock guides and stop for the first strip', 400, '$'], ['tryout', 'Try-out, added on top', 0.12, '%'], ['gauge', 'Checking gauge', 2000, '$'], ['samples', 'First samples', 800, '$']] },
+  { group: 'Cutting', items: [['punch', 'Punch with its opening', 450, '$'], ['wire', 'Every mm of cutting edge', 3, '$'], ['pin', 'Spring pin that pushes a slug off', 40, '$'], ['spare', 'Spare punches', 0.05, '%'], ['grind', 'Sharpening the die once', 400, '$'], ['grindEvery', 'Strokes between sharpenings', 60000, '']] },
+  { group: 'Bending and forming', items: [['bend', 'Bending tool', 1200, '$'], ['bendMm', 'Every mm of its bend', 12, '$'], ['draw', 'Drawing tool', 3000, '$'], ['drawMm', 'Every mm of its diameter', 35, '$'], ['cam', 'Side cam', 5000, '$'], ['collar', 'Tool for a collar', 2400, '$'], ['emboss', 'Tool for an emboss', 1900, '$'], ['louvre', 'Tool for a louvre', 2200, '$'], ['bridge', 'Tool for a bridge', 2200, '$'], ['lance', 'Tool for a lanced tab', 2100, '$'], ['half', 'Tool for a half shear', 900, '$'], ['sink', 'Tool for a countersink', 1300, '$']] },
+  { group: 'Closer tolerances', items: [['shave', 'Shaving a hole to size', 2500, '$'], ['sizing', 'Pressing a bent part to size', 2500, '$'], ['flatten', 'Flattening station', 3000, '$']] },
+  { group: 'Work after the press, each part', items: [['drill', 'Drilling or tapping one hole', 0.15, '$'], ['mill', 'Milling one place, and again for every cm³', 0.8, '$'], ['attach', 'Welding on one pin or block', 0.5, '$']] },
+];
+const ITEMS = PRICE_LIST.flatMap(g => g.items), SHAPES = ['collar', 'emboss', 'louvre', 'bridge', 'lance', 'half', 'sink'];
+// the prices that count now; FORMING: a tool for a formed shape, by its kind
+export const PRICES = {}, FORMING = {}; let own = {};
+export function setPrices(x = {}) { own = x; for (const [k, , v] of ITEMS) (SHAPES.includes(k) ? FORMING : PRICES)[k] = own[k] ?? v; }
+setPrices();
+// how much of the usual price of a die rests on the shop's own numbers, 0 to 1
+const MAIN = ['design0', 'designSt', 'station', 'steel0', 'kg', 'punch', 'wire', 'bend', 'bendMm', 'tryout'];
+export const ownShare = () => MAIN.filter(k => own[k] != null).length / MAIN.length;
+export const priceItems = ITEMS;
+// dollars a part for places that are milled or added after the press
+export const afterCost = (L = []) => L.reduce((s, x) => s + (x.how === 'mill' ? PRICES.mill * (1 + x.v) : PRICES.attach), 0);
 export const MATF = { steel: 1, ahss: 1.25, stainless: 1.15, aluminium: 1, copper: 1, titanium: 1.4 };
 export const SCRAP = { steel: 0.12, ahss: 0.12, stainless: 0.35, aluminium: 0.35, copper: 0.6, titanium: 0.2 }; // share of the metal price a scrap dealer pays back
-export const MAXBLANK = 800; // longest blank that is still cut in one blanking die
 const thick = t => 1 + 0.12 * Math.max(0, t - 2);
 const roundTo = (x, s) => Math.round(x / s) * s;
 // money as an estimate deserves it: two figures that count
@@ -23,21 +40,26 @@ export function guessDie({ L, W, big, deep = 0, high = 0, F, draws = 0 }, mat, t
   const shut = 174 + 3.6 * (H0 - 25) + (H - 25) + 0.7 * deep + (draws ? 1.3 * deep : 0) + Math.min(60, 0.2 * (F.strip || 0)) + Math.max(0, Math.min(80, sag) - 1.75 * H0);
   return { bed, shut, free: 2 * deep + high + t + (deep || high ? 6 : 8), kg: bed[0] * bed[1] * 0.78 * shut * 7.85e-6 };
 }
-// price of one die as lines that add up. facts: { kg, nSt, cuts: [length…], bends: [length…], strikes: [length…], draws: [d…], forms: [kind…], cams, prog }
+// price of one tool with its opening. kind: 'cut', 'bend', 'strike' or 'draw' with its length or diameter v, or the kind of a formed shape
+export const toolPrice = (kind, v, mat, t) => { const P = PRICES; return thick(t) * (MATF[mat.group] || 1) * (kind === 'cut' ? P.punch + P.wire * v : kind === 'bend' ? P.bend + P.bendMm * v : kind === 'strike' ? 0.5 * (P.bend + P.bendMm * v) : kind === 'draw' ? P.draw + P.drawMm * v : FORMING[kind] ?? 2000); };
+// share of its price that is added for trying a die out: harder metals and draws need more loops
+export const tryShare = (mat, draws = 0) => PRICES.tryout * ((mat.group === 'ahss' ? 1.7 : mat.group === 'steel' || mat.group === 'copper' ? 1 : 1.25) + (draws ? 0.5 : 0));
+// price of one die as lines that add up. facts: { kg, nSt, cuts: [length…], bends: [length…], strikes: [length…], draws: [d…], forms: [kind…], cams, pins, prog }
 export function dieLines(x, mat, t) {
-  const P = PRICES, f = thick(t) * (MATF[mat.group] || 1), sum = L => L.reduce((s, v) => s + v, 0), out = [], add = (name, v, how) => { if (v > 0.5) out.push({ name, v, how }); }, n = L => L.length;
+  const P = PRICES, sum = L => L.reduce((s, v) => s + v, 0), tools = (kind, L) => sum((L || []).map(v => toolPrice(kind, v, mat, t))), out = [], add = (name, v, how) => { if (v > 0.5) out.push({ name, v, how }); }, n = L => L.length;
   add('Design', P.design0 + P.designSt * x.nSt, `${cash(P.design0)} + ${x.nSt} station${x.nSt > 1 ? 's' : ''} × ${cash(P.designSt)}`);
   add('Steel, plates and bought parts', P.steel0 + P.kg * x.kg, `about ${roundTo(x.kg, x.kg > 500 ? 50 : 10)} kg × ${cash(P.kg)}, plus ${cash(P.steel0)}`);
-  add('Cutting punches and their openings', (P.punch * n(x.cuts) + P.wire * sum(x.cuts)) * f, `${n(x.cuts)} punch${n(x.cuts) === 1 ? '' : 'es'} × ${cash(P.punch)}, ${Math.round(sum(x.cuts))} mm of cut × ${cash(P.wire)}`);
-  add('Bending tools', (P.bend * n(x.bends) + P.bendMm * sum(x.bends)) * f, `${n(x.bends)} bend${n(x.bends) === 1 ? '' : 's'} × ${cash(P.bend)}, ${Math.round(sum(x.bends))} mm × ${cash(P.bendMm)}`);
-  add('Restrike', 0.5 * (P.bend * n(x.strikes || []) + P.bendMm * sum(x.strikes || [])) * f, `${n(x.strikes || [])} bends hit again, half the price of a bending tool`);
-  add('Drawing tools', sum((x.draws || []).map(d => P.draw + P.drawMm * d)) * f, `${n(x.draws || [])} × ${cash(P.draw)} + diameter × ${cash(P.drawMm)}`);
-  add('Forming tools', sum((x.forms || []).map(k => FORMING[k] || 2000)) * f, `${n(x.forms || [])} for collars, embosses, louvres, tabs or countersinks`);
+  add('Cutting punches and their openings', tools('cut', x.cuts), `${n(x.cuts)} punch${n(x.cuts) === 1 ? '' : 'es'} × ${cash(P.punch)}, ${Math.round(sum(x.cuts))} mm of cut × ${cash(P.wire)}`);
+  add('Spring pins that push slugs off', P.pin * (x.pins || 0), `${x.pins} × ${cash(P.pin)}`);
+  add('Bending tools', tools('bend', x.bends), `${n(x.bends)} bend${n(x.bends) === 1 ? '' : 's'} × ${cash(P.bend)}, ${Math.round(sum(x.bends))} mm × ${cash(P.bendMm)}`);
+  add('Restrike', tools('strike', x.strikes), `${n(x.strikes || [])} bends hit again, half the price of a bending tool`);
+  add('Drawing tools', tools('draw', x.draws), `${n(x.draws || [])} × ${cash(P.draw)} + diameter × ${cash(P.drawMm)}`);
+  add('Forming tools', sum((x.forms || []).map(k => toolPrice(k, 0, mat, t))), `${n(x.forms || [])} for collars, embosses, louvres, tabs, half shears or countersinks`);
   add('Side cams', P.cam * (x.cams || 0), `${x.cams} × ${cash(P.cam)}`);
-  add('Assembly', P.station * x.nSt, `${x.nSt} × ${cash(P.station)}`); if (x.prog) add('Sensors for feed and part-out', P.sensors, 'one set');
-  const base = sum(out.map(o => o.v)), hard = (mat.group === 'ahss' ? 1.7 : mat.group === 'steel' || mat.group === 'copper' ? 1 : 1.25) + (n(x.draws || []) ? 0.5 : 0);
-  add('Try-out', P.tryout * hard * base, `${Math.round(100 * P.tryout * hard)} % of the lines above${hard > 1.2 ? ', more than usual for this metal or for drawing' : ''}`);
-  add('Checking gauge and first samples', P.gauge + P.samples, `${cash(P.gauge)} + ${cash(P.samples)}`); add('Spare punches', P.spare * (out.find(o => o.name.startsWith('Cutting'))?.v || 0), '5 % of the punches');
+  add('Assembly', P.station * x.nSt, `${x.nSt} × ${cash(P.station)}`); if (x.prog) { add('Stock guides and stop for the first strip', P.entry, 'one set'); add('Sensors for feed, part-out and stripper', P.sensors, 'one set'); }
+  const base = sum(out.map(o => o.v)), share = tryShare(mat, n(x.draws || []));
+  add('Try-out', share * base, `${Math.round(100 * share)} % of the lines above${share > 1.2 * P.tryout ? ', more than usual for this metal or for drawing' : ''}`);
+  add('Checking gauge and first samples', P.gauge + P.samples, `${cash(P.gauge)} + ${cash(P.samples)}`); add('Spare punches', P.spare * (out.find(o => o.name.startsWith('Cutting'))?.v || 0), `${Math.round(100 * P.spare)} % of the punches`);
   return { lines: out, total: sum(out.map(o => o.v)) };
 }
 // weeks from order to first good parts, as [least, most]; its lines say where they come from. All values are the app's own.
@@ -51,8 +73,10 @@ export function leadWeeks({ nSt, cams = 0, draws = 0, dies = 1, kg = null }, mat
 export const weeks = w => (w[0] === w[1] ? `${w[0]} weeks` : `${w[0]} to ${w[1]} weeks`);
 
 // how far the numbers may be off, with the reason for it
-export function spread({ tool, feats = 0, mat, sure = true, stage = 'plan' }) {
-  const why = ['rates and prices are starting values']; let lo = 0.12, hi = 0.18, tl = 0.18, th = 0.25; if (feats) { hi += 0.05; th += 0.05 * Math.min(3, feats); why.push(`${feats} formed feature${feats > 1 ? 's' : ''}, usually settled in try-out`); }
+// rates: the shop gave its own hourly rates
+export function spread({ tool, feats = 0, mat, sure = true, stage = 'plan', rates = false }) {
+  const k = ownShare(), why = [k > 0.95 ? (rates ? 'times and weights are calculated, not measured' : 'hourly rates are starting values') : k ? `${rates ? '' : 'hourly rates and '}some tool prices are starting values` : rates ? 'tool prices are starting values' : 'rates and prices are starting values'];
+  let lo = 0.12 - 0.03 * rates, hi = 0.18 - 0.04 * rates, tl = 0.18 - 0.06 * k, th = 0.25 - 0.08 * k; if (feats) { hi += 0.05; th += 0.05 * Math.min(3, feats); why.push(`${feats} formed feature${feats > 1 ? 's' : ''}, usually settled in try-out`); }
   if (mat.group === 'ahss') { th += 0.1; hi += 0.05; why.push('a high-strength grade needs more try-out loops'); } if (!sure) { hi += 0.06; why.push('the material is not confirmed'); } if (stage !== 'die' && tool) { tl += 0.04; th += 0.05; why.push('the die is estimated, not drawn'); }
   return { part: [1 - lo, 1 + hi], tool: [1 - tl, 1 + th], why };
 }

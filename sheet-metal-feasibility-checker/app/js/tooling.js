@@ -2,8 +2,9 @@
 // the formula, the reason and the source, so the app can show how each answer was reached.
 import * as Mt from './materials.js';
 import { figure as f } from './words.js';
+import { OWN, lim, most } from './limits.js';
 
-export const KIND = { standard: 'International standard', company: 'Company standard', textbook: 'Textbook or course notes', paper: 'Research paper or thesis', catalogue: 'Supplier catalogue', physics: 'Calculated from the physics', own: 'Rule of this app' };
+export const KIND = { standard: 'International standard', company: 'Company standard', textbook: 'Textbook or course notes', paper: 'Research paper or thesis', catalogue: 'Supplier catalogue', physics: 'Calculated from the physics', own: 'Rule of this app', shop: OWN };
 // t is the short name next to a rule, full the entry in the list of sources
 export const TSRC = {
   course: { k: 'textbook', t: 'Press tool design notes, Sathyabama University (Unit 4)', u: 'https://www.sathyabama.ac.in/sites/default/files/course-material/2020-10/UNIT%204_20.pdf' },
@@ -29,8 +30,19 @@ export const TSRC = {
   ktu: { k: 'paper', t: 'Leonavičius (2021)', full: 'Leonavičius (2021), Case analysis and modernization of progressive die, master’s thesis, Kaunas University of Technology', u: 'https://epubl.ktu.edu/object/elaba:95657961' },
   ijert: { k: 'paper', t: 'Mastanamma et al. (2012)', full: 'Mastanamma, Prasada Rao & Venkateswara Rao (2012), Design and analysis of progressive tool, IJERT 1(6)', u: 'https://doi.org/10.17577/IJERTV1IS6067' },
   aida: { k: 'catalogue', t: 'AIDA NC1 gap frame presses, maker’s data', u: 'https://www.aida-global.com/mechanical-presses/single-point-gap-frame-stamping-press-nc1' },
+  slugs: { k: 'textbook', t: 'The Fabricator, Die Basics 101: slug pulling', full: 'The Fabricator, Die Basics 101: resolving slug pulling problems', u: 'https://www.thefabricator.com/article/stamping/die-basics-101-resolving-slug-pulling-problems' },
+  slugpin: { k: 'textbook', t: 'The Fabricator, methods of slug control', full: 'The Fabricator, Ask the stamping expert: which method of slug control is best', u: 'https://www.thefabricator.com/article/stamping/ask-the-stamping-expert-which-method-of-slug-control-is-best-' },
+  ganter: { k: 'catalogue', t: 'Ganter, spring plungers GN 616', u: 'https://www.ganternorm.com/en/products/3.1-Indexing-locking-blocking-with-pins-and-ball-shaped-elements/Spring-plungers/GN-616-Spring-Plungers-Steel-Bolt-Steel-Plastic' },
+  diemaking: { k: 'textbook', t: 'The Fabricator, diemaking from concept to reality', full: 'The Fabricator, Dievestigation: diemaking from concept to reality', u: 'https://www.thefabricator.com/thefabricator/article/bending/dievestigation-diemaking-from-concept-to-reality' },
+  progflight: { k: 'textbook', t: 'The Fabricator, flight of a complex progressive stamping', full: 'The Fabricator, Flight of a complex progressive stamping: from customer print to finished part', u: 'https://www.thefabricator.com/thefabricator/article/bending/flight-of-a-complex-progressive-stamping-from-customer-print-to-finished-part' },
+  rim: { k: 'textbook', t: 'MachineMFG, limits of hole flanging', full: 'MachineMFG, coefficients of hole flanging: the smallest hole for low-carbon steel', u: 'https://machinemfg.com/hole-flanging-coefficients' },
+  burrtest: { k: 'textbook', t: 'AHSS Guidelines, hole expansion testing', full: 'WorldAutoSteel, AHSS Guidelines: hole expansion testing', u: 'https://ahssinsights.org/?p=1640' },
+  burrside: { k: 'textbook', t: 'The Fabricator, edge cracking in hole flanging', full: 'The Fabricator, R&D update: examining edge cracking in hole flanging of AHSS, part IV', u: 'https://www.thefabricator.com/thefabricator/article/bending/r-d-update-examining-edge-cracking-in-hole-flanging-of-ahss-part-iv' },
+  firsthit: { k: 'textbook', t: 'The Fabricator, setting up progressive dies: first-hit line', full: 'The Fabricator, Setting up progressive dies, part II: where the first strip starts', u: 'https://www.thefabricator.com/article/tc/setting-up-progressive-dies---part-ii' },
+  smooth: { k: 'textbook', t: 'The Fabricator, smooth feeding in progressive dies', full: 'The Fabricator, Progressive die design features for smooth feeding', u: 'https://www.thefabricator.com/thefabricator/article/bending/die-science-progressive-die-design-features-for-smooth-feeding' },
   physics: { k: 'physics', t: 'Strength of materials', u: '' },
   own: { k: 'own', t: 'Rule of this app, not a standard: compare it with your shop standard', u: '' },
+  shop: { k: 'shop', t: OWN, u: '' },
 };
 // one line of reasoning: what, how much, how it was found, why it matters, where the rule is from
 export const say = (id, name, v, unit, how, sub, why, src) => ({ id, name, v, unit, how, sub, why, src });
@@ -41,15 +53,16 @@ export const PLATES = [10, 12, 16, 20, 25, 32, 40, 50, 63, 80, 100];
 export const PUNCH_L = [56, 63, 71, 80, 90, 100, 112, 125, 140, 160, 180, 200];
 export const PILOTS = [1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12];
 export const FREE = 60; // free punch length assumed while the strip is planned; the die design checks the real one
-export const LIFT = { good: 30, most: 50 }; // how far a strip may jump in every stroke
+export const LIFT = { get good() { return Math.min(30, most('lift')); }, get most() { return most('lift'); } }; // how far a strip may jump in every stroke
 // thin sheet and small parts run in a precision die: ground inserts, and a stripper that guides every punch close to the sheet
 export const isFine = (t, H) => t <= 0.6 && H <= 60;
 // die steel that has to stay whole beside the pocket of a bent flange or a formed shape
 export const softOf = (t, H) => Math.max(isFine(t, H) ? 1.5 : 3, 2 * t);
 // An opening near a formed shape is pierced after it, so that it keeps its shape. Closer than that the punch would stand
-// over the pocket of the shape: such an opening is pierced first. gap: from the shape to the opening
+// over the pocket of the shape: such an opening is pierced first. gap: from the shape to the opening. A half shear pulls
+// nothing along, so no opening waits for it
 export const waitsFrom = soft => soft + 0.5;
-export const waits = (gap, kind, tall, t, soft) => gap >= waitsFrom(soft) - 1e-6 && gap < (kind === 'emboss' || kind === 'rib' ? 5 * t + 2 * tall : 3 * t);
+export const waits = (gap, kind, tall, t, soft) => kind !== 'half' && gap >= waitsFrom(soft) - 1e-6 && gap < (kind === 'emboss' || kind === 'rib' ? 5 * t + 2 * tall : lim('shape').better * t);
 
 // narrowest long slot a guided punch can cut: compressive stress 2τt/w against Euler buckling with safety 5
 export function slotWidth(mat, t, fine = false) {
@@ -57,11 +70,11 @@ export function slotWidth(mat, t, fine = false) {
   return say('slot', 'Gap cut between parts', v, 'mm', `largest of w = ∛(24·τ·t·Lₑ²·S / π²E), 3t and ${least} mm`, `∛(24·${f(tau, 0)}·${f(t, 2)}·${f(Le2, 0)}·5 / π²·210000) = ${f(w, 2)} mm; 3t = ${f(3 * t, 2)} mm`, `A long punch thinner than this buckles before the sheet shears. The gap between two parts is exactly the width of that punch.${fine ? ' In a precision die the stripper guides the punch, so only 20 mm of it stand free.' : ''}`, ['ming', 'misumi']);
 }
 export function stripRules(mat, t, H) {
-  const fine = isFine(t, H), least = fine ? 1.5 : H < 60 ? 4 : t <= 1.5 ? 6 : 8, slot = slotWidth(mat, t, fine), pil = up(Math.max(least, 2 * t, H / 40), PILOTS), l0 = fine ? 1 : 2, strip = Math.max(l0, 1.5 * t), s0 = fine ? 1.5 : 3, soft = softOf(t, H), land = Math.max(strip, soft + 0.25), car = step(pil + 2 * land, 0.5), o0 = fine ? 0.2 : 0.5, over = Math.max(o0, 0.5 * t), w0 = fine ? 2 : 5, wall = Math.max(w0, 3 * t + (fine ? 1 : 2)), t0 = fine ? 1.2 : 5, tr0 = fine ? 0.8 : 1.5, h0 = fine ? 1.5 : 3, small = fine ? ' Thin sheet and a small part: the smaller limits of a precision die count.' : '';
+  const fine = isFine(t, H), usual = fine ? 1.5 : H < 60 ? 4 : t <= 1.5 ? 6 : 8, mine = id => (fine ? null : lim(id).must), least = mine('pilot') ?? usual, slot = slotWidth(mat, t, fine), pil = up(Math.max(least, 2 * t, H / 40), PILOTS), l0 = fine ? 1 : 2, strip = Math.max(l0, 1.5 * t), s0 = fine ? 1.5 : 3, soft = softOf(t, H), land = Math.max(strip, soft + 0.25), car = step(pil + 2 * land, 0.5), o0 = fine ? 0.2 : 0.5, over = Math.max(o0, 0.5 * t), w0 = fine ? 2 : 5, wall0 = Math.max(w0, 3 * t + (fine ? 1 : 2)), wall = mine('steel') ?? wall0, t0 = fine ? 1.2 : 5, tr0 = fine ? 0.8 : 1.5, h0 = fine ? 1.5 : 3, small = fine ? ' Thin sheet and a small part: the smaller limits of a precision die count.' : '';
   const list = {
     slot,
-    wall: say('wall', 'Die steel between openings', wall, 'mm', fine ? 'largest of 3t + 1 mm and 2 mm' : 'largest of 3t + 2 mm and 5 mm', `3·${f(t, 2)} + ${fine ? 1 : 2} = ${f(3 * t + (fine ? 1 : 2), 2)} mm`, `Less steel between two openings cracks in service, so the second cut moves to a later station. Automotive standards ask for 10 mm.${small}`, ['own', 'adient']),
-    pilot: say('pilot', 'Pilot diameter', pil, 'mm', `largest of ${least} mm, 2t and strip length/40, next standard size`, `2t = ${f(2 * t, 2)} mm; ${f(H, 0)}/40 = ${f(H / 40, 1)} mm`, `The pilots pull every station into the same position. They must be strong enough to drag the strip. Automotive standards ask for at least 10 mm.${small}`, ['own', 'adient']),
+    wall: say('wall', 'Die steel between openings', wall, 'mm', mine('steel') ? 'the number of your shop' : fine ? 'largest of 3t + 1 mm and 2 mm' : 'largest of 3t + 2 mm and 5 mm', mine('steel') ? `the app would take ${f(wall0, 2)} mm here, the larger of 3t + 2 mm and 5 mm` : `3·${f(t, 2)} + ${fine ? 1 : 2} = ${f(3 * t + (fine ? 1 : 2), 2)} mm`, `Less steel between two openings cracks in service, so the second cut moves to a later station. Automotive standards ask for 10 mm.${small}`, mine('steel') ? ['shop'] : ['own', 'adient']),
+    pilot: say('pilot', 'Pilot diameter', pil, 'mm', `largest of ${f(least)} mm, 2t and strip length/40, next standard size`, `2t = ${f(2 * t, 2)} mm; ${f(H, 0)}/40 = ${f(H / 40, 1)} mm`, `The pilots pull every station into the same position. They must be strong enough to drag the strip. Automotive standards ask for at least 10 mm.${mine('pilot') ? ` Your shop starts at ${f(least)} mm, the app at ${usual} mm.` : ''}${small}`, mine('pilot') ? ['shop'] : ['own', 'adient']),
     land: say('land', 'Metal beside a pilot hole', land, 'mm', `die steel beside a pocket + 0.25 mm; the strip alone needs the larger of 1.5t and ${l0} mm`, `${f(soft, 2)} + 0.25 = ${f(land, 2)} mm; the strip needs ${f(strip, 2)} mm`, 'The pilot also works in the stations that cut the metal beside it. The die needs this much steel between the pilot hole and that opening.', ['ktu', 'own']),
     carrier: say('carrier', 'Carrier width', car, 'mm', 'pilot diameter + 2 × land', `${f(pil)} + 2·${f(land, 2)} = ${f(pil + 2 * land, 2)} mm`, 'The carrier moves the parts through the die and holds the pilot holes.', ['ktu', 'own']),
     trim: say('trim', 'Trim at the strip edge', Math.max(tr0, 1.5 * t), 'mm', `largest of 1.5t and ${tr0} mm`, `1.5·${f(t, 2)} = ${f(1.5 * t, 2)} mm`, 'Enough scrap for a clean cut on both edges of the punch.', ['ktu', 'lecture']),
@@ -81,8 +94,5 @@ export function webRules(t, lead, H) {
 }
 // cutting clearance per side (share of thickness comes with the material)
 export const clearance = (mat, t) => Math.max(0.01, Math.round(mat.clear * t * 200) / 200);
-// press for a die: the next standard size of which the load is at most 80 %
-export const PRESS = [10, 16, 25, 40, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000];
-export const pressFor = kN => PRESS.find(x => x * 0.8 >= kN / 9.81) || Math.ceil(kN / 9.81 / 0.8);
 export const cutKN = (mat, t, L) => Mt.cutForce(mat, t, L) * 1.1 / 1000;
 export { figure as fmtN } from './words.js';

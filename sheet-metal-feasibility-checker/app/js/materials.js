@@ -3,6 +3,8 @@
 // Rp, Rm, A, n, r: typical values. rmin: [thickness up to, smallest inside radius / thickness] for a 90° bend across the
 // grain. sb: springback in degrees of a 90° bend with R = t, low and high. range: thickness sold as sheet or strip.
 // cor: 0 bare steel, 1 zinc coated, 2 does not rust. par: factor on the radius for a bend along the grain.
+import { sizes } from './limits.js';
+
 export const MATERIALS = [
   { id: 'dc01', short: 'DC01', name: 'DC01 cold-rolled mild steel', group: 'steel', E: 210, nu: 0.3, Rp: 210, Rm: 330, A: 0.33, n: 0.18, r: [1.4, 1.0, 1.6], RA: 65, rho: 7850, price: 0.95, m: 0.012, shear: 0.78, air: 0.16, rmin: [[3, 0], [6, 0.5], [99, 1]], cutSpeed: 'ms', clear: 0.07, sb: [1, 3], range: [0.35, 3], cor: 0, co2: 2.5 },
   { id: 'dc04', short: 'DC04', name: 'DC04 deep-drawing steel', group: 'steel', E: 210, nu: 0.3, Rp: 170, Rm: 310, A: 0.40, n: 0.21, r: [1.8, 1.4, 2.1], RA: 70, rho: 7850, price: 1.0, m: 0.013, shear: 0.78, air: 0.15, rmin: [[3, 0], [6, 0.5], [99, 1]], cutSpeed: 'ms', clear: 0.06, sb: [0.8, 2.5], range: [0.35, 3], cor: 0, co2: 2.5 },
@@ -80,10 +82,10 @@ export const folds = m => m.group !== 'ahss' && m.group !== 'titanium' && m.A >=
 // A bend within 40° of the rolling direction counts as running along it. A blank turned by 45° keeps two crossing bends clear of it.
 export const ALONG = Math.cos(40 * Math.PI / 180);
 export function outerStrain(R, t, K = 0.5) { return Math.log((R + t) / (R + K * t)); } // true outer-fibre strain
-export function stdVDies() { return [4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 25, 30, 32, 35, 40, 45, 50, 60, 70, 80, 100, 125, 160, 200]; }
+const VDIES = [4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 25, 30, 32, 35, 40, 45, 50, 60, 70, 80, 100, 125, 160, 200];
 // pick a V-die for air bending: radius ~ air-fraction * V, V between 6t and 12t
 export function pickVDie(m, t, R) {
-  const vs = stdVDies(); const want = Math.max(6 * t, Math.min(12 * t, R / m.air));
+  const vs = sizes('vdie', VDIES); const want = Math.max(6 * t, Math.min(12 * t, R / m.air));
   let best = vs[vs.length - 1]; for (const v of vs) if (v >= want - 1e-9) { best = v; break; }
   const vMin = vs.find(v => v >= 6 * t - 1e-9) || best;
   return { V: best, Rair: m.air * best, vMin, RairMin: m.air * vMin };
@@ -108,7 +110,7 @@ export const springScale = (t, R, angle) => (0.4 + 0.6 * R / t) * angle / 90;
 export function springBand(m, t, R, angle, own = null) {
   const k = springScale(t, R, angle), S = ((m.Rp + m.Rm) / 2 / 270) * (210 / m.E), [a, b] = m.sb || [S, 2.6 * S]; let lo = a * k, hi = b * k, n = 0;
   const M = (own || []).filter(x => x.vals && x.vals.length && x.t > 0); if (M.length) { const r = M.flatMap(x => x.vals.map(v => v / springScale(x.t, x.R, x.angle || 90))); n = r.length; const c = r.reduce((s, x) => s + x, 0) / n, w = Math.max(...r.map(x => Math.abs(x - c)), 0.05 * c); lo = (c - w) * k; hi = (c + w) * k; }
-  const mid = (lo + hi) / 2, strike = mid > 2.0001 || !!m.dual, half = (hi - lo) / 2; return { lo, hi, mid, half, own: n, strike, free: Math.max(1, Math.ceil(half * 2) / 2), held: m.group === 'ahss' || m.group === 'titanium' ? 1 : 0.5 };
+  const mid = (lo + hi) / 2, strike = mid > 2.0001 || !!m.dual, half = (hi - lo) / 2; return { lo, hi, mid, half, own: n, strike, free: Math.max(1, Math.ceil(half * 2 - 1e-6) / 2), held: m.group === 'ahss' || m.group === 'titanium' ? 1 : 0.5 };
 }
 // press brake (V-die) and wipe-die bending force, Kalpakjian F = k * Rm * L * t^2 / W
 export function bendForce(m, t, L, W, kind = 'v') { const k = kind === 'v' ? 1.33 : kind === 'u' ? 0.7 : 0.33; return k * m.Rm * L * t * t / W; } // N
@@ -134,6 +136,20 @@ export function punchLimit(m, t, sigAllow = 1800) {
 export const minPunchDia = (m, t) => punchLimit(m, t).d;
 
 // ---- deep drawing ----
+// How far the edge of a punched hole can be stretched when a punch with a round nose opens it into a collar.
+// RIM: low-carbon steel, the smallest hole as a share of the middle diameter of the collar, by hole over thickness. Small
+// cracks begin at these values, and a tenth more avoids them. Hard aluminium needs 0.89 / 0.72 of it.
+// RIM_TEST: hole expansion of stronger steels in %, from tests with a cone. S355MC to S500MC: typical of the usual grades.
+// Dual phase: the best that was published, and steels of the same strength differ by a factor of three
+export const RIM = [[3, 0.42], [5, 0.42], [6.5, 0.43], [8, 0.44], [10, 0.45], [15, 0.48], [20, 0.52], [35, 0.57], [50, 0.65], [100, 0.75]], RIM_HARD = 0.89 / 0.72, RIM_TEST = { s355mc: 80, s420mc: 60, s500mc: 40, dp600: 70, dp800: 52, dp1000: 51 };
+// most: the stretch that the edge holds, 1 = twice as wide. sure: false when only an upper bound is known. x: hole over thickness.
+// her: the hole expansion that the user has entered for a grade, 1 = 100 %
+export function rimOf(m, x) {
+  if (m.her != null) return { most: m.her, sure: true, own: true };
+  const i = RIM.findIndex(q => x <= q[0]), a = RIM[Math.max(0, i < 0 ? RIM.length - 1 : i - 1)], b = RIM.at(i), k = b[0] > a[0] ? a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) : b[1], al = m.group === 'aluminium', test = RIM_TEST[m.like || m.id], soft = 1 / k - 1;
+  if (test) return { most: Math.min(soft, test / 100), sure: m.group !== 'ahss', test: true }; if (m.group !== 'ahss' && m.A >= (al ? 0.2 : 0.25)) return { most: soft, sure: true, of: 'soft sheet' };
+  return al ? { most: 1 / (k * RIM_HARD) - 1, sure: true, of: 'hard aluminium' } : { most: soft, sure: false };
+}
 export function ldr(m) { const { rbar } = anisotropy(m); return Math.exp(0.74 * Math.sqrt((1 + rbar) / 2)); } // Whiteley / Hosford-Caddell
 // what one draw manages in the shop: 0.85 × LDR at d/t = 100, less for a thin blank because friction under the blank
 // holder takes a larger share of the punch force

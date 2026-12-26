@@ -17,6 +17,6 @@ from .engine import Check, EngineError, check, compare
 from .materials import MATERIALS, by_id
 from .part import Part, load_part
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 __all__ = ["Check", "EngineError", "MATERIALS", "Part", "by_id", "check", "compare", "engine", "geom2d", "load_part",
            "materials", "mesh", "part", "recognition", "step"]

@@ -1,7 +1,7 @@
 <!-- Written by tools/make_docs.mjs from app/js/rulebook.js. Change the rule book, then run the script again. -->
 # The rule book
 
-All 61 rules that the app checks on a part, with the limit, what happens when it is not kept, and the source. The app
+All 73 rules that the app checks on a part, with the limit, what happens when it is not kept, and the source. The app
 shows the same list under **How it works**, and marks the rules that have something to say about the open part. The rules for
 the strip and the die have [a page of their own](strip-and-die.md).
 
@@ -29,7 +29,9 @@ Without a clear model there is no price, no strip and no die, because they would
 | **It is sheet metal** | At least 60 % of the surface is two skins at one distance. The sheet is at most 25 mm thick and thinner than 0.35 × the second longest side. | Asks, no price. | What this app can and cannot judge. |
 | **The unit fits** | A sheet thinner than 0.15 mm that would be 0.3 to 25 mm thick in inches. | Asks, no price. One click reads the file in inches. | What this app can and cannot judge. |
 | **One thickness everywhere** | All large areas have the same thickness. | Stops, no price. | What this app can and cannot judge. |
-| **No milled or coined areas** | No part of the sheet is thinner than the rest. Countersinks and counterbores are allowed. | Asks, no price. | What this app can and cannot judge. |
+| **No milled or coined areas** | No part of the sheet is thinner than the rest. Countersinks and counterbores are allowed. | Asks, no price, until it is agreed to mill the area after the press. | What this app can and cannot judge. |
+| **Every hole goes through** | No recess without a pin of the same size on the other side. Up to 0.3 mm and 0.2 t deep it counts as a mark. | Asks, no price, until it is agreed to mill it after the press. | Press shop practice: a press cuts right through the sheet, bends it, stretches it or presses it thinner, and it adds no metal. |
+| **Nothing is added on top** | No pin or block without a recess of the same size on the other side. | Asks, no price, until it is agreed to weld it on after the press. With the recess it is a half shear. | Press shop practice: a press cuts right through the sheet, bends it, stretches it or presses it thinner, and it adds no metal. |
 | **The two radii of a bend belong together** | Outside radius = R + t. | Has to change. One click reads it with the right radius. | What this app can and cannot judge. |
 | **Every corner has a radius** | Flat areas that meet at more than 5° are joined by a bend. | Stops, no price. Suggests t or the smallest radius of the grade, whichever is larger. | Mill data for this grade, and Datsko–Yang: Rmin/t = 50/RA − 1. |
 | **Corners of a box are open** | Two walls that are both bent up do not touch. | Stops, no price. A gap of about 0.5 mm, or a weld after bending. | What this app can and cannot judge. |
@@ -38,7 +40,7 @@ Without a clear model there is no price, no strip and no die, because they would
 | **A drawn shape is a round cup** | Boxes, pans and free shapes need a forming simulation. | Asks, no price. | What this app can and cannot judge. |
 | **The whole part unfolds into one piece** | Every face is reached from the flat face through bends. | Asks, no price. | What this app can and cannot judge. |
 | **The flat pattern does not overlap itself** | No two areas need the same piece of sheet. | Stops, no price. | What this app can and cannot judge. |
-| **Every formed shape is known** | Collar, emboss, louvre, bridge, lanced tab, countersink, counterbore. | Asks, no price. | What this app can and cannot judge. |
+| **Every formed shape is known** | Collar, emboss, half shear, louvre, bridge, lanced tab, countersink, counterbore. | Asks, no price. | What this app can and cannot judge. |
 
 ## Sheet
 
@@ -96,9 +98,9 @@ Measured from the edge of the opening, on the true arcs of the model. Suggested 
 | **Two openings stay two openings** | They do not run into each other. | Has to change. | Common DFM practice: at least 1 t between holes, 2 t is comfortable. |
 | **A hole in the wall of a cup** | The press only moves up and down. | A note, with the price of a side cam. | Stamping die practice. |
 
-## Reliefs, strips and slots
+## Reliefs, strips, slots and edges
 
-A punch must not be thinner than the sheet it cuts.
+A punch must not be thinner than the sheet it cuts, and it leaves a square edge.
 
 | Rule | Limit | If it is not kept | Source |
 |---|---|---|---|
@@ -106,6 +108,7 @@ A punch must not be thinner than the sheet it cuts.
 | **Size of a relief** | At least 0.5 t wide, 1 t when it is punched, and past the bend. | Has to change when it is too narrow for a punch, otherwise advice. | The Fabricator: relief at least as wide as the sheet is thick and running past the bend; 1.5 t and 2 mm where a punch cuts it (own rule). |
 | **Narrowest strip of the part** | At least 1.5 t. | Has to change below 1 t, advice above. | Punching and laser DFM: webs, tabs and slots at least 1 to 1.5 t wide (Protolabs, Xometry). |
 | **Narrowest slot in the outline** | At least 1 t. | Has to change when it is punched, a note when it is laser-cut. | Punching and laser DFM: webs, tabs and slots at least 1 to 1.5 t wide (Protolabs, Xometry). |
+| **Edges are drawn square** | A radius or a chamfer along a cut edge of at most 0.3 mm. It is left out of the flat pattern. | Advice, because more is a step of its own. A note up to 0.3 mm. | Starting value of this app: deburring in a drum or with a brush rounds an edge by up to about 0.3 mm. |
 
 ## Formed shapes
 
@@ -113,16 +116,22 @@ Each one adds a station. Most limits are starting values of this app: compare th
 
 | Rule | Limit | If it is not kept | Source |
 |---|---|---|---|
-| **Height of a collar** | At most 2 t in total, and no more metal than the hole holds. | Has to change. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. |
+| **Height of a collar** | At most 2 t in total, and no more metal than the hole holds. | Has to change. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Limits of hole flanging for low-carbon steel, punched hole and punch with a round nose (table of MachineMFG); the pilot holes of Murata Machinery for M3 to M6 keep to them. Hole expansion of Docol 355HE, 420HE and 500HE (SSAB: 110, 90 and 70 %), less the 30 points that SSAB names for the usual grades. Hole expansion tests: DP600 and DP800 with holes cut by water jet (International Journal of Automotive Science and Technology, 2022), punched DP980 (thesis, Colorado School of Mines). Protolabs sheet metal design guidelines; The Fabricator (smallest hole = thickness); MISUMI press die data (strength and buckling of punches). |
+| **Rim of a collar** | The edge of the small hole that it is pulled from is stretched by at most 138 % in soft sheet, 93 % in hard aluminium, and typically 80 % in S355MC, 60 % in S420MC and 40 % in S500MC. A hole above 5 t holds less: 122 % at 10 t, 92 % at 20 t. The hole expansion that you enter for a grade counts first. The small hole is no smaller than the smallest punch for the sheet. | Has to change; advice from a tenth below the limit. A question in dual-phase steel, S700MC, spring steel, bronze and hard copper. | Limits of hole flanging for low-carbon steel, punched hole and punch with a round nose (table of MachineMFG); the pilot holes of Murata Machinery for M3 to M6 keep to them. Hole expansion of Docol 355HE, 420HE and 500HE (SSAB: 110, 90 and 70 %), less the 30 points that SSAB names for the usual grades. Hole expansion tests: DP600 and DP800 with holes cut by water jet (International Journal of Automotive Science and Technology, 2022), punched DP980 (thesis, Colorado School of Mines). Protolabs sheet metal design guidelines; The Fabricator (smallest hole = thickness); MISUMI press die data (strength and buckling of punches). |
 | **Wall of a collar** | At least 0.5 t. | Has to change. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. |
 | **Depth of an emboss** | At most 3 t in grades with at least 25 % elongation, 2 t in all others. | Has to change. | Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. |
 | **Radius of an emboss** | At least 1.5 t on both sides. | Has to change below 1 t, advice above. | Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. |
 | **Height of a louvre** | At most 5 t. | Has to change. | Starting values of this app (height up to 5 t, one lance-and-form hit). |
 | **Width of a lanced tab** | At least 3 t. | Has to change. | Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). |
-| **Formed shape to an edge** | At least 3 t, a lanced tab 2 t. | Has to change below half of it, advice above. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). |
-| **Formed shape to a bend** | At least 3 t + R, a lanced tab 2 t + R. | Has to change below half of it, advice above. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). |
-| **Formed shape to an opening** | At least 3 t, or 2 t + 0.5 mm in a die (at least 3.5 mm, 2 mm in a precision die), which then pierces the opening after the shape. | Advice. A note when the opening is pierced after the shape. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). |
-| **The extra step** | Collar: two stations. Emboss, louvre and lanced tab: one. | A note, with its price. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). |
+| **Height of a half shear** | At most 0.6 t. | Has to change. | Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. |
+| **A half shear that locates** | At least 0.4 t high. | Advice. | Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. |
+| **Width of a half shear** | At least 2 t. | Has to change below 1 t, advice above. | Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. |
+| **A grade in which the pin holds** | At least 12 % elongation, and no advanced high-strength steel. | Asks for a trial. | Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. |
+| **Formed shape to an edge** | At least 3 t, a lanced tab or a half shear 2 t. | Has to change below half of it, advice above. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. |
+| **Formed shape to a bend** | At least 3 t + R, a lanced tab 2 t + R. | Has to change below half of it, advice above. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. |
+| **Formed shape to an opening** | At least 3 t, or 2 t + 0.5 mm in a die (at least 3.5 mm, 2 mm in a precision die), which then pierces the opening after the shape. A half shear 2 t. | Advice. A note when the opening is pierced after the shape. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. |
+| **Marks** | Up to 0.3 mm and 0.2 t deep. | A note. The marking punch is not in the price. | Starting value of this app: up to 0.3 mm and a fifth of the thickness counts as a mark. |
+| **The extra step** | Collar: two stations. Emboss, louvre, lanced tab and half shear: one. A collar for a thread says how many threads it holds. | A note, with its price. | Mate TechSolutions guide for extrusions; volume balance of the pulled-up ring; total height 2 t as a starting value. Starting values of this app (depth 3 t in soft steel, 2 t in stronger grades; radius 1.5 t); Mate TechSolutions guide. Starting values of this app (height up to 5 t, one lance-and-form hit). Starting values of this app (tab at least 3 t wide, 3 t + R high, slit ends relieved). Bokers stamping guide: a locating button is about half as high as the sheet is thick. Komaspec sheet metal guide: 3 t + R to a bend. The other numbers are starting values of this app. Tap drill sizes (DIN 336) and clearance holes (ISO 273); at least three full threads in the sheet. |
 
 ## Round cups
 
@@ -137,6 +146,28 @@ Judged with formulas for round draws, not with a forming simulation.
 | **Thinning at the bottom corner** | The stretch there stays 10 % below the forming limit of the grade. | Has to change above the limit. Within 5 % of it ask tooling, otherwise advice. | Keeler–Brazier FLC0 = (23.3 + 14.13 t)·n/0.21; constant-thinning left side, slope 0.6 right side. |
 | **A wavy rim** | Ears of 0.25·Δr × the draw-in. | A note. The blank carries the metal that is cut off. | Earing from planar anisotropy Δr = (r0 + r90 − 2·r45)/2. |
 
+## Tolerances
+
+Read from a STEP AP242 file with PMI, or entered in the app. What is cut follows the machine that cuts it, what is bent the one that bends it.
+
+| Between | Die | Die, one stroke | Fine blanking | Punching machine | Laser | Press brake |
+|---|--:|--:|--:|--:|--:|--:|
+| Size of an opening | ±0.05 mm | ±0.05 mm | ±0.02 mm | ±0.05 mm | ±0.1 mm | – |
+| Two holes on one flat face | ±0.05 mm | ±0.05 mm | ±0.03 mm | ±0.1 mm | ±0.1 mm | – |
+| Hole to a cut edge, or two cut edges, of one flat face | ±0.1 mm | ±0.05 mm | ±0.05 mm | ±0.15 mm | ±0.1 mm | – |
+| Hole to the outside of a bend | ±0.15 mm | – | – | – | – | ±0.3 mm |
+| Two holes or edges with one bend between them | ±0.2 mm | – | – | – | – | ±0.4 mm |
+| Two holes, edges or flanges with two bends between them | ±0.3 mm | – | – | – | – | ±0.6 mm |
+| Edge of a flange to the bend | ±0.2 mm | – | – | – | – | ±0.3 mm |
+| Angle of a bend | ±1° | – | – | – | – | ±1° |
+| Flatness over 100 mm | 0.2 mm | – | – | – | 0.3 mm | 0.3 mm |
+
+| Rule | Limit | If it is not kept | Source |
+|---|---|---|---|
+| **A tolerance asks for no more than is held** | At least the value of the table. Above 3 mm it grows by 10 % for every mm of sheet, for bent sizes in advanced high-strength steel by half, and over more than two bends by (bends + 1) / 3. An angle is held as closely as the springback of the grade varies, and never closer than 1°. | Has to change: a wider tolerance, or an extra step with its price. Where care in the die is enough, a note. | Starting values of this app for what series production holds; for laser and press brake close to the ones Protolabs publishes. Your own measurements count more. |
+| **The title block asks for no more than is held** | The class of ISO 2768-1 for the size of every opening, the angle of every bend, and every edge, opening and width measured over a bend. | Advice: the class that is held, for the whole part or only for sizes over a bend. | ISO 2768-1:1989, tables 1 and 3, which most drawings name; ISO 2768:2026 took its place in November 2026. JIS B 0408, for press-worked parts, also gives sizes over a bend the next coarser class. |
+| **The dimension fits the model** | The two differ by no more than the tolerance and 0.02 mm. | Has to change, because one of the two is wrong. | Starting values of this app for what series production holds; for laser and press brake close to the ones Protolabs publishes. Your own measurements count more. |
+
 ## Codes in the data file
 
 Every finding in the data file (JSON) and in Python carries a code. This is the rule behind each of them.
@@ -147,6 +178,8 @@ Every finding in the data file (JSON) and in Python carries a code. This is the 
 | `unit` | Can the part be judged?: the unit fits |
 | `two-thick` | Can the part be judged?: one thickness everywhere |
 | `var-thickness` | Can the part be judged?: no milled or coined areas |
+| `blind` | Can the part be judged?: every hole goes through |
+| `boss` | Can the part be judged?: nothing is added on top |
 | `uneven` | Can the part be judged?: the two radii of a bend belong together |
 | `no-radius` | Can the part be judged?: every corner has a radius |
 | `corner-closed` | Can the part be judged?: corners of a box are open |
@@ -185,31 +218,42 @@ Every finding in the data file (JSON) and in Python carries a code. This is the 
 | `hole-out` | Openings: a moved opening stays inside the part |
 | `hole-overlap` | Openings: two openings stay two openings |
 | `hole-wall` | Openings: a hole in the wall of a cup |
-| `relief-missing` | Reliefs, strips and slots: a relief where a bend ends inside the sheet |
-| `relief-small` | Reliefs, strips and slots: size of a relief |
-| `web-narrow` | Reliefs, strips and slots: narrowest strip of the part |
-| `gap-narrow` | Reliefs, strips and slots: narrowest slot in the outline |
+| `relief-missing` | Reliefs, strips, slots and edges: a relief where a bend ends inside the sheet |
+| `relief-small` | Reliefs, strips, slots and edges: size of a relief |
+| `web-narrow` | Reliefs, strips, slots and edges: narrowest strip of the part |
+| `gap-narrow` | Reliefs, strips, slots and edges: narrowest slot in the outline |
+| `edge-break` | Reliefs, strips, slots and edges: edges are drawn square |
 | `collar` | Formed shapes: height of a collar |
+| `collar-rim` | Formed shapes: rim of a collar |
 | `collar-wall` | Formed shapes: wall of a collar |
 | `emboss` | Formed shapes: depth of an emboss |
 | `emboss-radius` | Formed shapes: radius of an emboss |
 | `louvre` | Formed shapes: height of a louvre |
 | `lance-width` | Formed shapes: width of a lanced tab |
+| `half` | Formed shapes: height of a half shear |
+| `half-low` | Formed shapes: a half shear that locates |
+| `half-size` | Formed shapes: width of a half shear |
+| `half-grade` | Formed shapes: a grade in which the pin holds |
 | `collar-edge` | Formed shapes: formed shape to an edge |
 | `emboss-edge` | Formed shapes: formed shape to an edge |
 | `louvre-edge` | Formed shapes: formed shape to an edge |
 | `lance-edge` | Formed shapes: formed shape to an edge |
+| `half-edge` | Formed shapes: formed shape to an edge |
 | `collar-bend` | Formed shapes: formed shape to a bend |
 | `emboss-bend` | Formed shapes: formed shape to a bend |
 | `louvre-bend` | Formed shapes: formed shape to a bend |
 | `lance-bend` | Formed shapes: formed shape to a bend |
+| `half-bend` | Formed shapes: formed shape to a bend |
 | `collar-hole` | Formed shapes: formed shape to an opening |
 | `emboss-hole` | Formed shapes: formed shape to an opening |
 | `louvre-hole` | Formed shapes: formed shape to an opening |
+| `half-hole` | Formed shapes: formed shape to an opening |
+| `mark` | Formed shapes: marks |
 | `collar-info` | Formed shapes: the extra step |
 | `emboss-info` | Formed shapes: the extra step |
 | `louvre-info` | Formed shapes: the extra step |
 | `lance-info` | Formed shapes: the extra step |
+| `half-info` | Formed shapes: the extra step |
 | `draw-stages` | Round cups: number of draws |
 | `draw-one` | Round cups: number of draws |
 | `draw-wrinkle` | Round cups: thickness of the blank |
@@ -217,6 +261,9 @@ Every finding in the data file (JSON) and in Python carries a code. This is the 
 | `draw-radius-die` | Round cups: radius under the flange |
 | `draw-thin` | Round cups: thinning at the bottom corner |
 | `earing` | Round cups: a wavy rim |
+| `tol` | Tolerances: a tolerance asks for no more than is held |
+| `tol-general` | Tolerances: the title block asks for no more than is held |
+| `tol-model` | Tolerances: the dimension fits the model |
 
 ## Changing a rule
 
@@ -226,4 +273,5 @@ Every finding in the data file (JSON) and in Python carries a code. This is the 
 3. Run `node tools/make_docs.mjs`, which writes this page, and `node tests/js/run.mjs rules`. That test draws on a part with a
    known fault for every rule, and stops when a rule of the engine is missing in the book.
 
-Your own presses, rates, grades and measured springback need no change in the code: enter them in the app under **Your shop data**.
+Many limits need no change in the code: every number that a shop sets for itself is entered in the app under **Your shop data**, see
+[method.md, section 15](method.md#15-your-own-numbers).

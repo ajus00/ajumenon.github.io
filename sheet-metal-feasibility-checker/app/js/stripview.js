@@ -4,6 +4,7 @@ import { G } from './geom2d.js';
 import { esc } from './charts.js';
 import { difference, union, intersection, growPoly, shrink, fitLoop, loopPts } from './loops.js';
 import { stripShape, cutsOf, bendsAt, pose, move, disc } from './stations.js';
+import { startFor } from './explain.js';
 
 const D2R = Math.PI / 180;
 const memo = new WeakMap();
@@ -69,6 +70,8 @@ export function planSvg(plan, opt = {}) {
   v += '</g>';
   // station heads, dimensions, feed
   for (const q of D.stations) { const c = X((q.n - 0.5) * p), L = heads[q.n - 1]; v += `<g class="st-hit" data-st="${q.n - 1}" role="button" tabindex="0" aria-label="Station ${q.n}: ${esc(q.name)}" aria-pressed="${sel === q.n - 1}"><rect x="${X((q.n - 1) * p).toFixed(1)}" y="0" width="${(p * s).toFixed(1)}" height="${(padT + W * s).toFixed(1)}" fill="transparent"/><text x="${c.toFixed(1)}" y="17" text-anchor="middle" class="sn">${q.n}</text><text x="${c.toFixed(1)}" y="36" text-anchor="middle" class="sl"><title>${esc(q.name)}</title>${L.map((x, i) => (i ? `<tspan x="${c.toFixed(1)}" dy="16">${esc(x)}</tspan>` : esc(x))).join('')}</text></g>`; if (q.n > 1) v += line([X((q.n - 1) * p), padT - 8], [X((q.n - 1) * p), padT + W * s + 8], 'stroke="var(--line)" stroke-width="1"'); }
+  // the front edge of a new strip at its first stroke
+  const x1st = X(startFor(plan).x); v += `<g><title>Front edge of a new strip at its first stroke, ${n1(startFor(plan).x)} mm from the start of station 1</title>${line([x1st, padT - 6], [x1st, padT + W * s + 6], 'stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="7 4"')}</g>`;
   const yb = padT + W * s + 20, xl = padL - 16, ends = `stroke="var(--ink-3)" stroke-width="1" marker-start="url(#${uid}a)" marker-end="url(#${uid}a)"`;
   v += line([X(0.5 * p), yb], [X(1.5 * p), yb], ends) + `<text x="${X(p).toFixed(1)}" y="${yb + 17}" text-anchor="middle" class="dim">pitch ${n1(p)} mm</text>` + line([xl, Y(0)], [xl, Y(W)], ends) + `<text x="${xl - 8}" y="${(Y(W / 2)).toFixed(1)}" text-anchor="middle" class="dim" transform="rotate(-90 ${xl - 8} ${(Y(W / 2)).toFixed(1)})">${n1(W)} mm</text>`;
   if (N > 2) { const a = X(1.62 * p), b = Math.min(X(N * p) - 10, a + Math.max(60, p * s)); v += line([a, yb], [b, yb], `stroke="var(--ink-3)" stroke-width="1.25" marker-end="url(#${uid}a)"`) + `<text x="${((a + b) / 2).toFixed(1)}" y="${yb + 17}" text-anchor="middle" class="dim">feed and grain</text>`; }

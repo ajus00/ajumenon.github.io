@@ -86,7 +86,8 @@ def _shop(shop, grade) -> dict | None:
 
 
 def check(source, material="dc01", volume: float = 20000, *, accept=(), accept_all: bool = False,
-          process: str | None = None, layout: str | None = None, shop=None, old=None, k_factor: float | None = None,
+          process: str | None = None, layout: str | None = None, tolerances=(),
+          general: str | None = None, shop=None, old=None, old_changed: bool = False, k_factor: float | None = None,
           inch: bool = False, body: int | None = None, timeout: float = 300) -> "Check":
     """Check one part.
 
@@ -100,17 +101,27 @@ def check(source, material="dc01", volume: float = 20000, *, accept=(), accept_a
                     ``prog``, ``transfer``, ``roll``, ``fine``, ``draw-single``, ``hydro``
     ``layout``      carry the part through the die this way: ``link``, ``one``, ``two``, ``pair``, ``single``,
                     ``double``, ``cup1``, ``cup2``
-    ``shop``        your own rates, presses, grades and springback: the file the app saves, or its content as a dict
-    ``old``         an older version of the part: the result then says what changed
+    ``tolerances``  tolerances to judge, plus or minus, beside those of an AP242 file: ``{"hole-bend": 0.2, "angle": 1}``
+                    or a list of such pairs.
+                    Kinds: ``hole``, ``hole-hole``, ``hole-edge``, ``hole-bend``, ``hole-hole-1`` and ``hole-hole-2``
+                    (one or two bends between them), ``edge-bend``, ``angle``, ``flat``
+    ``general``     the general tolerance of the title block: ``"m"`` or ``"ISO 2768-m"``
+    ``shop``        your own numbers: rates, tool prices, presses, grades, springback, limits, punch and V-die sizes,
+                    tolerances you hold. The file the app saves, or its content as a dict
+    ``old``         an older version of the part: the result then says what changed, and what that costs in a die for it
+    ``old_changed`` that die is made for the old version with the changes it needed, not for the file as drawn
     ``k_factor``    use this K-factor instead of DIN 6935
     ``inch``        the numbers in the file are inches although it says millimetres
     ``body``        which body of a file with several, counted from 0
     """
     ask = {**_source(source), "scale": 25.4 if inch else 1, "accept": list(accept), "acceptAll": bool(accept_all),
            "layout": layout, "shop": _shop(shop, material if isinstance(material, dict) else None),
-           "old": None if old is None else {k: v for k, v in _source(old).items() if k != "body"},
+           "old": None if old is None else {**{k: v for k, v in _source(old).items() if k != "body"},
+                                             "changed": bool(old_changed)},
            "settings": {"matId": "own-grade" if isinstance(material, dict) else material, "volume": volume,
-                        "kOverride": k_factor, "process": process}}
+                        "kOverride": k_factor, "process": process, "general": general,
+                        "tol": [{"kind": k, "tol": v} for k, v in (tolerances.items() if isinstance(tolerances, dict)
+                                                              else tolerances or ())]}}
     if body is not None:
         ask["body"] = body
     return Check(ask, _ask({**ask, "files": False}, timeout), timeout)
@@ -153,8 +164,17 @@ class Check:
         return self.data["accepted_changes"]
 
     @property
+    def tolerances(self) -> list[dict]:
+        """Every tolerance that can be judged, with what is held, whether that is enough, and the ways to hold more.
+        ``data["tolerances_not_judged"]`` has the others with the reason, ``data["general_tolerance"]`` the title
+        block."""
+        return self.data["tolerances"]
+
+    @property
     def compared_with(self) -> dict | None:
-        """What changed against ``old``, which of the changes it needed are done, and what an existing die needs."""
+        """What changed against ``old``, which of the changes it needed are done, and under ``existing_die`` what the new
+        version means for a die of the old one: the stations that have to be opened, the tools that are new, and the cost
+        of the change before the design, before heat treatment and after the steel is cut."""
         return self.data["compared_with"]
 
     # ---- ways of making it ----
@@ -269,5 +289,6 @@ class Check:
 
 
 def compare(old, new, material="dc01", volume: float = 20000, **options) -> dict:
-    """What changed between two versions of a part: see :attr:`Check.compared_with`."""
+    """What changed between two versions of a part, and what that costs in a die for the old one: see
+    :attr:`Check.compared_with`."""
     return check(new, material, volume, old=old, **options).compared_with

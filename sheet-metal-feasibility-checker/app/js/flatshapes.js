@@ -3,9 +3,9 @@
 import { G } from './geom2d.js';
 
 const circle = (c, r, n = 72) => Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; });
-const f1 = x => String(Math.round(x * 10) / 10), f2 = x => String(Math.round(x * 100) / 100), WORD = { emboss: 'Emboss', rib: 'Rib', louvre: 'Louvre', bridge: 'Bridge', lance: 'Tab' };
+const f1 = x => String(Math.round(x * 10) / 10), f2 = x => String(Math.round(x * 100) / 100), WORD = { emboss: 'Emboss', rib: 'Rib', louvre: 'Louvre', bridge: 'Bridge', lance: 'Tab', half: 'Half shear' };
 // what a formed shape is called everywhere on the page; n: its number, for a shape the app does not know
-export const shapeName = (x, n = '') => (x.kind === 'collar' ? `Collar Ø${f2(x.d)}` : x.kind === 'emboss' && x.round ? `Emboss Ø${f1(x.d)}` : WORD[x.kind] ? `${WORD[x.kind]} ${f1(x.w)} × ${f1(x.l)}` : `Shape ${n}`.trim());
+export const shapeName = (x, n = '') => (x.kind === 'collar' ? `Collar Ø${f2(x.d)}` : (x.kind === 'emboss' || x.kind === 'half') && x.round ? `${WORD[x.kind]} Ø${f1(x.d)}` : WORD[x.kind] ? `${WORD[x.kind]} ${f1(x.w)} × ${f1(x.l)}` : `Shape ${n}`.trim());
 // the hole a collar is pulled up from, mm, in steps of 0.05
 export const preHole = x => Math.round(Math.max(x.pre || 0, 0.45 * x.d, 1) * 20) / 20;
 // a slit starts where the relief at its end stops, so that nothing is cut twice
@@ -22,7 +22,7 @@ export function flatShapes(features, holes) {
   for (const x of features) {
     const name = shapeName(x);
     if (x.kind === 'collar') out.push({ id: x.id, name, cut: [circle(x.c, preHole(x) / 2)], slit: [], form: [x.ring], note: `Collar Ø${f1(x.d)} ${side(x)}, ${f1(x.H)} high, first hole Ø${preHole(x)}` });
-    else if (x.kind === 'emboss' || x.kind === 'rib') out.push({ id: x.id, name, cut: [], slit: [], form: [x.ring], note: `${WORD[x.kind]} ${side(x)} ${f1(x.h)}` });
+    else if (x.kind === 'emboss' || x.kind === 'rib' || x.kind === 'half') out.push({ id: x.id, name, cut: [], slit: [], form: [x.ring], note: `${WORD[x.kind]} ${side(x)} ${x.kind === 'half' ? f2(x.h) : f1(x.h)}` });
     else if (x.kind === 'louvre' || x.kind === 'bridge') out.push({ id: x.id, name, cut: [], slit: x.open || [], form: [x.ring], note: `${WORD[x.kind]} ${side(x)} ${f1(x.h)}` });
     else if (x.kind === 'lance') { const R = holes.filter(h => h.relief === x.bend).map(h => h.pts); out.push({ id: x.id, name, cut: x.wide ? [x.ring] : [], slit: x.wide || !x.path ? [] : [after(after(x.path, R).reverse(), R).reverse()], form: [], note: null }); }
   }

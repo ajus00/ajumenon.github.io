@@ -95,6 +95,10 @@ shows how they are scaled to another radius and angle.
   [TechSolutions guide](https://www.mate.com/wp-content/uploads/2021/03/LIT00682_TechSolutionsGuide_RevE_LR.pdf):
   height of collars, hole before forming, embosses, countersinks up to 60 % of the thickness,
   smallest holes by metal, cutting clearance.
+* Bokers. [Stamping guide](https://www.bokers.com/userfiles/downloads/Bokers_Stamping_Guide.pdf): a locating button that is
+  pierced part of the way stands out by about half the thickness.
+* Komaspec. [Sheet metal design guidelines](https://www.komaspec.com/about-us/blog/sheet-metal-design-guidelines-designing-components/):
+  a semi-pierced hole at least 3 t + R from a bend.
 * DFMPro. [Sheet metal design guidelines](https://dfmpro.com/manufacturing-processes/dfmpro-for-sheet-metal/):
   notches at least 1.5 t wide, distances between extruded holes, hems.
 * Rolleri. [Press brake tools, catalogue 2016](http://www.lorsel.com/wp-content/uploads/2017/04/Catalogo-Rolleri-2016_EN.pdf),
@@ -102,6 +106,11 @@ shows how they are scaled to another radius and angle.
   sheet of 420 and 700 N/mm².
 * PennEngineering. [PEM self-clinching nuts, type SP](https://catalog.pemnet.com/viewitems/nuts-types-s-ss-cls-clss-cla-sp/self-clinching-nuts-types-s-ss-cls-clss-sp-metric?plpver=10):
   hole size, thinnest sheet and distance to the edge.
+* MachineMFG. [Coefficients of hole flanging](https://machinemfg.com/hole-flanging-coefficients): the smallest hole that can be opened into
+  a collar in low-carbon steel, by hole over thickness, drilled or punched; factors of other metals; 10 to 15 % more avoids small
+  cracks.
+* Murata Machinery. [Tool information No. 004](https://www.muratec.net/sm/products/tp/pdf/TOOL_INFORMATION_No.004_00.pdf): holes before
+  forming for collars with M3 to M6 threads in mild steel and aluminium.
 * PCBWay. [Design guidelines for tapped parts](https://www.pcbway.com/blog/Sheet_Metal/Tapped_Parts_Design_Guidelines_23598863.html):
   when a thread needs a collar or a clinch nut.
 * Protocase. [Bending tolerances](https://www.protocase.com/resources/tolerances/bending.php): ±1° and
@@ -115,6 +124,32 @@ shows how they are scaled to another radius and angle.
 * Common practice used where no single source states it: holes and webs at least 1 t,
   preferably 2 t from edges and from each other; slots and cut-outs 2.5 t + R from a bend; webs
   and tabs at least 1–1.5 t; one standard sheet gauge and standard punch sizes.
+
+## Tolerances
+
+* Protolabs. [Sheet metal tolerances, one page](https://protolabs.com/media/roognect/sheet-metal-tolerances-one-pager-2.pdf):
+  ±0.127 mm between holes and edges of one face, ±0.254 mm from a bend to an edge, ±0.381 mm from a
+  bend to a hole or over two bends, ±0.762 mm between edges over more bends, ±1° for an angle, and
+  flatness by length. The app's values for laser and press brake lie close to these.
+* ISO 2768-1:1989. *General tolerances. Part 1: Tolerances for linear and angular dimensions without
+  individual tolerance indications.* Its scope names parts that are formed from sheet metal
+  ([sample of the standard](https://cdn.standards.iteh.ai/samples/7748/62ad250fa883403897dfadc6f29c583b/ISO-2768-1-1989.pdf)).
+  The tables were read from [Wevolver](https://www.wevolver.com/article/iso-2768-general-tolerances-tables-classes-current-status)
+  and compared with [amesweb](https://amesweb.info/fits-tolerances/iso-2768-angular-dimensions-tolerances.aspx) and
+  [MISUMI's page of JIS B 0405](https://es.misumi-ec.com/pdf/press/us_12e_pr1265.pdf).
+* [ISO 2768:2026](https://committee.iso.org/standard/85741.html), the second edition, published in November 2026.
+  Its [preview](https://webstore.ansi.org/preview-pages/ISO/preview_ISO+2768-2026.pdf) lists what changed: linear and
+  angular sizes only, and the clause on rejection is gone. Its tables were not available to this project.
+* JIS B 0408, general tolerances for press-worked parts, on
+  [MISUMI's page](https://sg.misumi-ec.com/pdf/tech/press/pr1175_1176.pdf): the grades for bent and drawn sizes are
+  one class coarser than those for blanked sizes.
+* *The Fabricator.* [Reasonable tolerancing for press brake bending](https://www.thefabricator.com/article/bending/reasonable-tolerancing-for-press-brake-bending) and
+  [What sheet metal shops wish you knew](https://www.thefabricator.com/thefabricator/article/shopmanagement/what-sheet-metal-shops-wish-you-knew-reasonable-tolerances-grain-direction-and-the-base-flange):
+  1 to 2° for an angle instead of half a degree, and errors that add up from bend to bend.
+* CAx Interoperability Forum (2024). [Recommended practices for the representation and presentation of PMI (AP242), version 4.1](https://www.mbx-if.org/home/wp-content/uploads/2024/06/rec_pracs_pmi_v41.pdf).
+  How dimensions, tolerances and datums stand in a STEP file.
+* NIST. [Test cases for product and manufacturing information](https://www.nist.gov/ctl/mbe-pmi-validation-and-conformance-testing-project/mbe-pmi-0):
+  the public AP242 files on which the reader was tried.
 
 ## Plasticity, anisotropy and forming limits
 
@@ -140,6 +175,20 @@ shows how they are scaled to another radius and angle.
 * Z. Marciniak, J. L. Duncan, S. J. Hu (2002). *Mechanics of Sheet Metal Forming*, 2nd ed.
   Butterworth-Heinemann. ISBN 978-0-7506-5300-8. Strain-rate sensitivity, bending mechanics,
   forming limits.
+
+How far a punched edge can be stretched, for the rim of a collar. The value of a mill is the hole expansion after ISO 16630:
+a punched hole of 10 mm is opened with a cone of 60° until a crack runs through the sheet.
+
+* SSAB. [Docol 355HE](https://www.ssab.com/en-us/brands-and-products/docol/automotive-steel-grades/high-edge-ductility-steel/355he),
+  [420HE](https://websitecdn.ssab.com/en/brands-and-products/docol/automotive-steel-grades/high-edge-ductility-steel/420he) and
+  [500HE](https://websitecdn.ssab.com/en/brands-and-products/docol/automotive-steel-grades/high-edge-ductility-steel/500he): typical
+  hole expansion of 110, 90 and 70 %, about 30 percentage points above the usual grade of the same strength.
+* O. R. Terrazas.
+  [Correlation of microstructure, tensile properties and hole expansion ratio in cold rolled advanced high strength steels](https://repository.mines.edu/server/api/core/bitstreams/f2da079c-b25c-4652-a0f7-dca4f6959f00/content).
+  Master's thesis, Colorado School of Mines. Punched holes in four DP980 steels opened by 14.5, 38.5, 49 and 51 %.
+* [Effect of different conical punch angle geometries and the initial hole diameters on the hole expansion ratio of DP steels](https://dergipark.org.tr/en/download/article-file/2433299).
+  *International Journal of Automotive Science and Technology*, 6(3), 214–220 (2022). 1 mm sheet, holes cut by water jet: about
+  70 % for DP600 and 52 % for DP800.
 
 ## Deep drawing
 
@@ -189,6 +238,8 @@ are the names used in its tables.
   ISO 10243 (die springs), ISO 4762 (cap screws), ISO 8734 (dowel pins), ISO 7379 (shoulder
   screws), ISO 273 (clearance holes).
 
+* Otto Ganter. [Spring plungers GN 616](https://www.ganternorm.com/en/products/3.1-Indexing-locking-blocking-with-pins-and-ball-shaped-elements/Spring-plungers/GN-616-Spring-Plungers-Steel-Bolt-Steel-Plastic):
+  thread, length, bolt, stroke and spring load of the pins that push slugs off. (*Ganter*)
 * AIDA. [NC1 single point gap frame presses](https://www.aida-global.com/mechanical-presses/single-point-gap-frame-stamping-press-nc1):
   table, stroke, shut height, strokes per minute and rated height of the presses from 35 to 250 t.
   (*AIDA*)
@@ -207,6 +258,26 @@ are the names used in its tables.
   lecture notes: web at the strip edge, cutting clearance, dowels. (*punch and die notes*)
 * S. Kalpakjian, S. R. Schmid. *Manufacturing Engineering and Technology.* Pearson. Forces of
   cutting, bending and drawing, gap between drawing punch and die. (*Kalpakjian*)
+
+**Articles in *The Fabricator*** (slugs, the first strip, stock guides, how a die is made)
+
+* [Which method of slug control is best](https://www.thefabricator.com/article/stamping/ask-the-stamping-expert-which-method-of-slug-control-is-best-)
+  and [resolving slug pulling problems](https://www.thefabricator.com/article/stamping/die-basics-101-resolving-slug-pulling-problems):
+  trapped air pulls slugs up; a spring pin in the punch, slots at an angle in the die opening, or suction from below. (*slug control*)
+* [Setting up progressive dies, part II](https://www.thefabricator.com/article/tc/setting-up-progressive-dies---part-ii): the place where a new
+  strip starts, a solid stop for it, and the side forces when a tool cuts or forms on one side only;
+  [a setup recipe](https://www.thefabricator.com/thefabricator/article/bending/establishing-a-die-setup-recipe-for-progressive-dies) and
+  [preventing die crashes](https://www.thefabricator.com/thefabricator/article/bending/die-science-tips-for-preventing-stamping-die-crashes)
+  prefer a spring-loaded stop to a painted line. (*first-hit line*)
+* [Design features for smooth feeding](https://www.thefabricator.com/thefabricator/article/bending/die-science-progressive-die-design-features-for-smooth-feeding):
+  large leads on guide rails. (*smooth feeding*)
+* [Examining edge cracking in hole flanging of AHSS, part IV](https://www.thefabricator.com/thefabricator/article/bending/r-d-update-examining-edge-cracking-in-hole-flanging-of-ahss-part-iv):
+  a punched hole stretches further when its burr touches the punch. WorldAutoSteel's
+  [Hole expansion testing](https://ahssinsights.org/?p=1640) gives up to 20 % for DP590. (*edge cracking in hole flanging*, *hole expansion testing*)
+* [Diemaking from concept to reality](https://www.thefabricator.com/thefabricator/article/bending/dievestigation-diemaking-from-concept-to-reality) and
+  [flight of a complex progressive stamping](https://www.thefabricator.com/thefabricator/article/bending/flight-of-a-complex-progressive-stamping-from-customer-print-to-finished-part):
+  the order in which a die is made, from the design over rough machining and heat treatment to finishing, and why late changes are difficult and costly.
+  (*diemaking from concept to reality*, *flight of a complex progressive stamping*)
 
 **Papers and theses with rules for parts of a die**
 

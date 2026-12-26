@@ -2,6 +2,7 @@
 import { V } from './step.js';
 import * as Mt from './materials.js';
 import { figure as fmt } from './words.js';
+import { asked, from, lim } from './limits.js';
 
 const TAU = Math.PI * 2;
 const newellLen = P => { let x = 0, y = 0, z = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); } return Math.hypot(x, y, z) / 2; };
@@ -43,7 +44,8 @@ export function drawSetup(an, mat, over = {}) {
   for (const f of skinA) for (const L of f.loops) for (const E of cutRuns(f, L, faces)) {
     const c = E.pts.reduce((s, p) => V.add(s, p), [0, 0, 0]).map(x => x / E.pts.length);
     const rc = radial(c); const rr = E.pts.map(p => radial(p).rho); const per = E.pts.reduce((s, p, i) => s + V.dist(p, E.pts[(i + 1) % E.pts.length]), 0);
-    loops.push({ face: f, edges: E.edges, c, rho: rc.rho, phi: rc.phi, z: rc.z, rMean: rr.reduce((s, x) => s + x, 0) / rr.length, rMax: Math.max(...rr), per, A: f.kind === 'plane' ? newellLen(E.pts) : (per / Math.PI) ** 2 * Math.PI / 4 });
+    const g = E.edges.map(e => e.curve), whole = f.kind === 'plane' && g.every(q => q && q.type === 'circle' && Math.abs(q.r - g[0].r) < 1e-4 && V.dist(q.ax.o, g[0].ax.o) < 1e-3) ? g[0].r : null; // a true circle: its radius, not the points along it
+    loops.push({ face: f, edges: E.edges, c, r: whole, rho: rc.rho, phi: rc.phi, z: rc.z, rMean: rr.reduce((s, x) => s + x, 0) / rr.length, rMax: Math.max(...rr), per: whole ? 2 * Math.PI * whole : per, A: whole ? Math.PI * whole * whole : f.kind === 'plane' ? newellLen(E.pts) : (per / Math.PI) ** 2 * Math.PI / 4 });
   }
   const centred = loops.filter(l => l.rho < 0.1 * d);
   const trim = centred.sort((a, b) => b.rMean - a.rMean)[0] || null;
@@ -60,7 +62,9 @@ export function drawSetup(an, mat, over = {}) {
   const flangeD = flangeFace ? 2 * Math.max(...flangeFace.r) : null;
   const flangeIn = flangeFace ? Math.min(...flangeFace.r) : null; // start of the die radius on the flange
   const bottomOut = bottomFace ? Math.max(...bottomFace.r) : null; // start of the punch radius on the bottom
+  const floor = bottomFace || flangeFace, low = floor ? radial(floor.f.loops[0].pts[0]).z : 0;
   for (const h of holes) {
+    h.up = Math.abs(h.z - low); // above the flat bottom
     if (h.loc === 'flange' && flangeIn != null) { h.toRadius = h.rho - h.d / 2 - flangeIn; h.toEdge = flangeD / 2 - (h.rho + h.d / 2); }
     if (h.loc === 'bottom' && bottomOut != null) { h.toRadius = bottomOut - (h.rho + h.d / 2); h.toEdge = null; }
   }
@@ -73,7 +77,7 @@ export function drawSetup(an, mat, over = {}) {
   const { rbar, dr } = Mt.anisotropy(mat);
   const Dout = (flangeD || d + 2 * t);
   const earH = Db => Math.abs(dr) < 0.1 ? 0 : 0.25 * Math.abs(dr) * Math.max(0, (Db - Dout) / 2);
-  const blankOf = D => { const size = trim => Math.ceil((D + 2 * trim) * 2) / 2; let trim = Math.max(2 * t, 0.025 * D), B = size(trim); if (earH(B) + 0.5 > trim) { trim = earH(B) + 0.5; B = size(trim); } return [trim, B]; };
+  const blankOf = D => { const size = trim => Math.ceil((D + 2 * trim) * 2 - 1e-6) / 2; let trim = Math.max(2 * t, 0.025 * D), B = size(trim); if (earH(B) + 0.5 > trim) { trim = earH(B) + 0.5; B = size(trim); } return [trim, B]; };
   const [trimAllow, Dblank] = blankOf(D0); // trimAllow: per side, for ears and an uneven rim
   const plan = Mt.drawPlan(mat, t, Dblank, d);
   // how many millimetres lower the cup has to be to save a draw: each takes 4·d from the square of the blank diameter
@@ -102,25 +106,28 @@ function gentler(dr, m, t, R) {
 // design object for a drawn part: the flat blank is a disc
 export function drawnDesign(an, dr) {
   const n = 120, r = dr.Dblank / 2; const pts = []; for (let i = 0; i < n; i++) { const a = TAU * i / n; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
-  return { t: dr.t || an.t, bends: [], features: [], drill: new Set(), subtree: new Map(), outer: [{ pts, tags: pts.map(() => -1), segs: [] }], inner: [], facePolys: new Map(), an, pafm: new Set(dr.holes.map(h => h.id)), reliefs: [], matId: null, tNew: null, drawn: true };
+  return { t: dr.t || an.t, bends: [], features: [], drill: new Set(), after: [], subtree: new Map(), outer: [{ pts, tags: pts.map(() => -1), segs: [] }], inner: [], facePolys: new Map(), an, pafm: new Set(dr.holes.map(h => h.id)), reliefs: [], matId: null, tNew: null, drawn: true };
 }
 
+// the place of a number on the wall, the flange or a radius of a cup. ring: how far around the axis it sits from the side the
+// viewer looks at, in degrees
+const TURN = { wall: -20, punch: 15, die: 40, flange: -50, bottom: 0 };
+export const onCup = (dr, z) => (dr.zone && dr.zone[z] && dr.zone[z].length ? { faces3: dr.zone[z], ring: TURN[z], axis: dr.axis } : undefined);
 // test, tests: where the rules that passed are written down, see runChecks
 export function drawChecks(dr, ctx, push, SRC, test, tests) {
-  const t = ctx.t, mat = ctx.mat, dMin = Mt.minPunchDia(mat, t), half = x => Math.ceil(x * 2) / 2;
+  const t = ctx.t, mat = ctx.mat, dMin = Mt.minPunchDia(mat, t), half = x => Math.ceil(x * 2 - 1e-6) / 2;
   const rule = (code, name, v, need, text, atMost = false) => { test(code, v, need, null, atMost); const q = tests.get(code); q.name = name; if (text && q.v === v) q.text = text; };
-  for (const h of dr.holes) { rule('hole-small', 'Smallest opening', h.d, Math.max(dMin, t)); if (h.toRadius != null) rule('hole-bend', 'Openings to the radii', h.toRadius, 2 * t); if (h.toEdge != null) rule('hole-edge', 'Openings to the edge', h.toEdge, 2 * t); }
+  for (const h of dr.holes) { rule('hole-small', 'Smallest opening', h.d, Math.max(dMin, t)); if (h.toRadius != null) rule('hole-bend', 'Openings to the radii', h.toRadius, 2 * t); if (h.toEdge != null) rule('hole-edge', 'Openings to the edge', h.toEdge, lim('holeEdge').better * t); }
   for (const s of dr.stages) rule('draw-ratio', 'Draw ratio of every draw', s.beta, s.lim, `${dr.stages.length > 1 ? 'the closest draw' : 'it'} uses ${fmt(s.beta, 2)} of ${fmt(s.lim, 2)}`, true);
   if (dr.punchR != null) rule('draw-radius', 'Radius at the bottom', dr.punchR, 4 * t); if (dr.dieR != null) rule('draw-radius-die', 'Radius under the flange', dr.dieR, 5 * t); rule('draw-wrinkle', 'Blank thickness against its diameter', dr.relT, 1.5, `${fmt(dr.relT, 2)} %, at least 1.5 %`);
   for (const h of dr.holes) {
     const lab = `Hole Ø${fmt(h.d, 2)} in the ${h.loc}`, where = { hole: h.id, faces3: h.wallFaces };
     if (h.d < Math.max(dMin, t)) push({ code: 'hole-small', sev: h.d < dMin ? 'major' : 'minor', title: `${lab} is very small`, because: h.d < dMin ? 'The punch for it would break.' : 'A punch thinner than the sheet wears out fast.', detail: `The smallest hole a punch survives in ${fmt(t, 2)} mm ${mat.short} is about Ø${fmt(Math.max(dMin, t), 2)}.`, cad: { what: 'Diameter', now: h.d, need: Math.max(dMin, t) }, src: SRC.holeDia, where });
     if (h.toRadius != null && h.toRadius < 2 * t) push({ code: 'hole-bend', sev: h.toRadius < t ? 'major' : 'minor', title: `${lab} is ${fmt(h.toRadius, 2)} mm from the ${h.loc === 'flange' ? 'upper' : 'bottom'} radius`, because: 'The metal beside a drawn radius still moves when it is pressed to size, and pulls the hole out of round.', detail: `Keep 2 t = ${fmt(2 * t)} mm, or pierce the hole after the last hit.`, cad: { what: 'Edge of the hole to the start of the radius', now: h.toRadius, need: 2 * t }, src: SRC.holeBend, where });
-    if (h.toEdge != null && h.toEdge < 2 * t) push({ code: 'hole-edge', sev: h.toEdge < t ? 'major' : 'minor', title: `${lab} is ${fmt(h.toEdge, 2)} mm from the edge of the flange`, because: 'The narrow strip beside the hole bulges outwards.', detail: `Keep 2 t = ${fmt(2 * t)} mm.`, cad: { what: 'Edge of the hole to the edge of the flange', now: h.toEdge, need: 2 * t }, src: SRC.holeEdge, where });
+    const E = lim('holeEdge'), rim = E.better * t; if (h.toEdge != null && h.toEdge < rim) push({ code: 'hole-edge', sev: h.toEdge < E.must * t ? 'major' : 'minor', title: `${lab} is ${fmt(h.toEdge, 2)} mm from the edge of the flange`, because: 'The narrow strip beside the hole bulges outwards.', detail: `Keep ${fmt(E.better, 2)} t = ${fmt(rim)} mm.${E.own ? ` ${asked('holeEdge')}` : ''}`, cad: { what: 'Edge of the hole to the edge of the flange', now: h.toEdge, need: rim }, src: from('holeEdge', SRC.holeEdge), where });
     if (h.loc === 'wall') push({ code: 'hole-wall', sev: 'info', add: 'cam', title: `${lab} is pierced from the side`, because: 'The press only moves up and down, so a cam turns the stroke sideways.', detail: 'It is made after drawing. The price includes the cam.', src: SRC.cam, where });
   }
-  // ring: how far around the axis the number sits from the side the viewer looks at, in degrees
-  const TURN = { wall: -20, punch: 15, die: 40, flange: -50, bottom: 0 }, at = z => (dr.zone && dr.zone[z] && dr.zone[z].length ? { faces3: dr.zone[z], ring: TURN[z], axis: dr.axis } : undefined), n = dr.stages.length, why = `Blank Ø${fmt(dr.Dblank)} mm to a Ø${fmt(dr.d)} mm cup is a draw ratio of ${fmt(dr.beta, 2)}. In ${mat.short} at d/t = ${fmt(dr.d / t, 0)} one draw manages ${fmt(dr.one, 2)}, a redraw ${fmt(dr.bn, 2)}.`;
+  const at = z => onCup(dr, z), n = dr.stages.length, why = `Blank Ø${fmt(dr.Dblank)} mm to a Ø${fmt(dr.d)} mm cup is a draw ratio of ${fmt(dr.beta, 2)}. In ${mat.short} at d/t = ${fmt(dr.d / t, 0)} one draw manages ${fmt(dr.one, 2)}, a redraw ${fmt(dr.bn, 2)}.`;
   if (n > 1) push({ code: 'draw-stages', sev: n > 3 ? 'major' : 'minor', add: 'draws', title: `This cup needs ${n} draws`, because: 'In one draw the bottom would tear off.', detail: `${why} Plan: ${dr.stages.map(q => `Ø${fmt(q.to)}`).join(', then ')}. Every draw is one more station. ${dr.lower ? `A cup ${dr.lower} mm lower takes ${n > 2 ? `${n - 1} draws` : 'one draw'}.` : 'A wider cup needs fewer.'}`, src: SRC.draw, where: at('wall') });
   else push({ code: 'draw-one', sev: 'info', title: 'One draw is enough', because: `It uses ${fmt(100 * (dr.beta - 1) / (dr.one - 1), 0)} % of what one draw manages.`, detail: why, src: SRC.draw, where: at('wall') });
   if (dr.relT < 1.5) { const thinBlank = dr.relT < 0.5; push({ code: 'draw-wrinkle', sev: thinBlank ? 'ask' : 'info', add: 'holder', ...(thinBlank ? { ask: `Can you draw a blank of Ø${fmt(dr.Dblank)} × ${fmt(t, 2)} mm without wrinkles?` } : {}), title: `Thin blank: ${fmt(dr.relT, 2)} % of its diameter`, because: 'The rim is squeezed while it moves inwards, and a thin one folds into wrinkles.', detail: `A blank holder presses on it with about ${fmt(dr.pBH, 1)} MPa, ${fmt(dr.BHF / 1000, 0)} kN in the first draw (Siebel).${thinBlank ? ` Below 0.5 % that alone is often not enough: tooling may need draw beads, or a press that controls this force during the stroke. Neither is in the price. From ${fmt(Math.ceil(0.05 * dr.Dblank - 0.01) / 10)} mm sheet on, or with a blank below Ø${fmt(t / 0.005, 0)} mm, the usual holder does it.` : ''}`, src: SRC.wrinkle, where: at('flange') || at('wall') }); }

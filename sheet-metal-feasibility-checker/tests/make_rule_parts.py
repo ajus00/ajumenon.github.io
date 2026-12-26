@@ -1,5 +1,8 @@
-"""Draws the parts r01 to r24: each one breaks a rule on purpose, by a known amount, so that tests/js/rules.mjs can compare
-what the engine measures with what was drawn. In r23 and r24 the order of the stations matters. Needs CadQuery (pip install cadquery); the STEP files are in tests/parts.
+"""Draws the parts r01 to r32: each one breaks a rule on purpose, by a known amount, so that tests/js/rules.mjs can compare
+what the engine measures with what was drawn. In r23 and r24 the order of the stations matters, and r25 is good as it is.
+tests/parts/split holds seven parts of the set again with every round face in two halves, the way SolidWorks writes it, and
+four with every face cut in two where a plane passes, the way a split line leaves them.
+Needs CadQuery (pip install cadquery); the STEP files are in tests/parts.
 
     python tests/make_rule_parts.py [r05 r06]
 """
@@ -235,10 +238,111 @@ def r23_emboss_by_bend(t=1.5, R=1.5):
 
 
 def r24_hole_by_collar(t=3.0):
-    """3 mm sheet, a collar of 8 mm inside and 6 mm high in total, with a hole 7.5 mm beside it."""
-    return hole(collar(box(0, 0, 0, 80, 40, t), t, 25, 20, 4.0, 5.5, 6.0, 1.5, 0.5), 25 + 5.5 + 0.5 + 7.5 + 5, 20, 10)
+    """3 mm sheet, a collar of 8 mm inside and 5.6 mm high in total, with a hole 7.5 mm beside it."""
+    return hole(collar(box(0, 0, 0, 80, 40, t), t, 25, 20, 4.0, 5.5, 5.6, 1.5, 0.5), 25 + 5.5 + 0.5 + 7.5 + 5, 20, 10)
 
 
+def pin(body, x, y, d, h, t, w=None):
+    """A half shear: d in diameter, or d x w, pushed h out of the lower side, with a recess as deep on top."""
+    if w:
+        return body.cut(box(x - w / 2, y - d / 2, t - h, w, d, 9)).fuse(box(x - w / 2, y - d / 2, -h, w, d, t))
+    return body.cut(cyl(x, y, t - h, d, 9)).fuse(cyl(x, y, -h, d, t))
+
+
+def r25_half_shears(t=2.0):
+    """Two half shears, 1 mm high in 2 mm sheet: round, 6 mm, and 6 x 12 mm."""
+    b = hole(hole(box(0, 0, 0, 100, 60, t), 15, 15, 8), 85, 45, 8)
+    return pin(pin(b, 38, 30, 6, 1.0, t), 64, 30, 6, 1.0, t, w=12)
+
+
+def r26_half_shears_wrong(t=2.0):
+    """One is pushed 1.6 mm out of 2 mm sheet, one only 0.5 mm, and one is 1.6 mm thin."""
+    b = hole(hole(box(0, 0, 0, 100, 60, t), 15, 15, 8), 85, 45, 8)
+    return pin(pin(pin(b, 32, 30, 8, 1.6, t), 52, 30, 7, 0.5, t), 70, 30, 1.6, 1.0, t)
+
+
+def r27_half_shears_close(t=2.0, R=2.0):
+    """A bracket: one half shear is 2.5 mm from the edge, one 5 mm from the bend, one 2.5 mm from a hole and 3 mm thin."""
+    b = hole(hole(strip([60, (R, 90), 25], t, 50), 15, 30, 8), 15, 12, 8)
+    return pin(pin(pin(b, 33, 2.5 + 3, 6, 1.0, t), 60 - 5 - 3, 25, 6, 1.0, t), 15 + 4 + 2.5 + 1.5, 30, 3, 1.0, t)
+
+
+def r28_pin_on_top(t=2.0):
+    """A pin of 6 mm that stands 1.2 mm on a flat plate."""
+    return hole(hole(box(0, 0, 0, 80, 40, t), 12, 20, 8), 68, 20, 8).fuse(cyl(40, 20, t - 0.5, 6, 1.7))
+
+
+def r29_marks_and_counterbore(t=2.0):
+    """Two marks 0.2 mm deep, and a hole of 6.6 mm with a counterbore of 11 mm, 1 mm deep."""
+    b = hole(hole(box(0, 0, 0, 80, 40, t), 12, 20, 8), 66, 20, 6.6).cut(cyl(66, 20, t - 1, 11, 9))
+    return b.cut(box(28, 10, t - 0.2, 22, 2, 9)).cut(cyl(39, 26, t - 0.2, 6, 9))
+
+
+def r30_rounded_edges(t=1.5, R=2.0):
+    """A bracket with R 0.5 along every cut edge. The flat part is 50 x 73.98 mm all the same."""
+    b = hole(hole(strip([40, (R, 90), 30], t, 50), 12, 12, 6.6), 12, 38, 6.6)
+    return b.fillet(0.5, b.Edges())
+
+
+def r31_chamfered_edges(t=1.5):
+    """A plate of 80 x 50 mm with 0.25 mm x 45 degrees along every edge of both sides."""
+    w = cq.Workplane("XY").box(80, 50, t, centered=False).edges("|Z").fillet(6)
+    b = hole(hole(w.val(), 15, 25, 8), 65, 25, 8)
+    return cq.Workplane(b).faces("|Z").edges().chamfer(0.25).val()
+
+
+def r32_milled_edge(t=2.0):
+    """2 mm plate, milled down to 1.2 mm along one side."""
+    return hole(hole(box(0, 0, 0, 80, 40, t), 12, 20, 8), 50, 20, 8).cut(box(65, -1, 1.2, 20, 50, 5))
+
+
+def r33_collar_rim(t=2.0):
+    """A collar of 10 mm inside with a wall of 2 mm, 4 mm high in total (2 t): it is pulled from a hole of about 2.5 mm."""
+    return collar(box(0, 0, 0, 80, 50, t), t, 40, 25, 5.0, 7.0, 4.0, 1.0, 0.5)
+
+
+def r34_collar_punch(t=2.0):
+    """A collar for M4 in 2 mm, 2.8 mm high in total: its small hole of about 2 mm is easy to punch in DC01, and not in 304."""
+    return collar(box(0, 0, 0, 60, 40, t), t, 30, 20, 1.65, 2.65, 2.8, 0.5, 0.3)
+
+
+def split(source, target):
+    """The same solid with every closed face in two halves."""
+    from OCP.ShapeUpgrade import ShapeUpgrade_ShapeDivideClosed
+    d = ShapeUpgrade_ShapeDivideClosed(cq.importers.importStep(str(source)).val().wrapped)
+    d.SetNbSplitPoints(1)
+    d.Perform()
+    exporters.export(cq.Workplane().add(cq.Shape.cast(d.Result())), str(target))
+
+
+def cut_faces(source, target, normal):
+    """The same solid with every face in two pieces where a plane at 37 % of its size passes."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+    from OCP.BRepFeat import BRepFeat_SplitShape
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS, TopoDS_Face
+    from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
+    body = cq.importers.importStep(str(source)).val()
+    q = body.BoundingBox()
+    at = gp_Pnt(q.xmin + 0.37 * q.xlen, q.ymin + 0.37 * q.ylen, q.zmin + 0.37 * q.zlen)
+    section = BRepAlgoAPI_Section(body.wrapped, gp_Pln(at, gp_Dir(*normal)), False)
+    section.Approximation(True)
+    section.Build()
+    cut, edges = BRepFeat_SplitShape(body.wrapped), TopExp_Explorer(section.Shape(), TopAbs_EDGE)
+    while edges.More():
+        edge, face = TopoDS.Edge_s(edges.Current()), TopoDS_Face()
+        if section.HasAncestorFaceOn1(edge, face):
+            cut.Add(edge, face)
+        edges.Next()
+    cut.Build()
+    result = cq.Shape.cast(cut.Shape())
+    assert result.isValid() and len(result.Solids()) == 1 and len(result.Faces()) > len(body.Faces()), source
+    exporters.export(cq.Workplane().add(result), str(target))
+
+
+CUT = {"01-cover": (1, 0, 0), "14-good-bracket": (1, 0, 0), "s01-dp600-hat": (0, 1, 0), "s05-louvre-panel": (0, 1, 0)}
+SPLIT = ["s02-tapped-bracket", "s03-m6-collar", "s04-emboss-cover", "s06-countersunk-sharp", "r11-cup-side-hole", "05-cup", "r25-half-shears"]
 PARTS = {k.replace("_", "-"): f for k, f in list(globals().items()) if k[0] == "r" and k[1:3].isdigit()}
 
 if __name__ == "__main__":
@@ -249,4 +353,10 @@ if __name__ == "__main__":
         assert body.isValid() and len(body.Solids()) == 1, name
         exporters.export(cq.Workplane().add(body), str(OUT / f"{name}.step"))
         q = body.BoundingBox()
-        print(f"{name:22s} {len(body.Faces()):3d} faces  {q.xlen:.1f} x {q.ylen:.1f} x {q.zlen:.1f} mm")
+        print(f"{name:26s} {len(body.Faces()):3d} faces  {q.xlen:.1f} x {q.ylen:.1f} x {q.zlen:.1f} mm")
+    if len(sys.argv) < 2 or "split" in sys.argv[1:]:
+        (OUT / "split").mkdir(exist_ok=True)
+        for name in SPLIT:
+            split(OUT / f"{name}.step", OUT / "split" / f"{name}.step")
+        for name, normal in CUT.items():
+            cut_faces(OUT / f"{name}.step", OUT / "split" / f"{name}.step", normal)

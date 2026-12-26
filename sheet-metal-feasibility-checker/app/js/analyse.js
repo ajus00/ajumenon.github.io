@@ -8,6 +8,8 @@ import { foldSheet, meshVolume } from './brep.js';
 import { toLoop } from './plates.js';
 import { reverseLoop, circleLoop } from './loops.js';
 import { holeFeature } from './rules.js';
+import { readPmi } from './pmi.js';
+import { locate } from './locate.js';
 import { boxAlong, disc } from './stations.js';
 import { inSheet } from './shapetools.js';
 import { G } from './geom2d.js';
@@ -30,12 +32,12 @@ export const complete = () => !!(globalThis.polygonClipping && globalThis.earcut
 export function openStep(text, k = 1) {
   if (!complete()) throw new Error('The geometry libraries in app/lib did not load, so no answer could be trusted.');
   const { bodies, model } = loadStep(text, k), names = new Map(); for (const b of bodies) names.set(b.name, (names.get(b.name) || 0) + 1);
-  const list = bodies.map((b, i) => ({ i, name: b.name ? (names.get(b.name) > 1 ? `${b.name} (${i + 1})` : b.name) : `Body ${i + 1}`, faces: b.brep.faces.length, size: sizeOf(b.brep), kind: b.kind })), seen = new Map(); return { bodies, list, unit: k === 1 ? UNIT[model.unitName] || model.unitName : 'inches, read as such', seen };
+  const list = bodies.map((b, i) => ({ i, name: b.name ? (names.get(b.name) > 1 ? `${b.name} (${i + 1})` : b.name) : `Body ${i + 1}`, faces: b.brep.faces.length, size: sizeOf(b.brep), kind: b.kind })), seen = new Map(); let pmi = null; try { pmi = readPmi(model, k); } catch (e) { pmi = null; } return { bodies, list, pmi, unit: k === 1 ? UNIT[model.unitName] || model.unitName : 'inches, read as such', seen };
 }
 // one body, meshed and recognised. The result is kept, so going back to a body costs nothing.
 export function analyseBody(file, i) {
   if (file.seen.has(i)) return file.seen.get(i); const body = file.bodies[i]; let mesh = null; try { mesh = tessellate(body.brep); } catch (e) { mesh = null; }
-  const an = analyzeBody(body.brep, { meshFaces: mesh ? meshFaces(mesh) : null }); an.others = file.bodies.length - 1; an.unitName = file.unit; an.surface = body.kind === 'shell'; const out = { an, base: prepare(an), mesh, i }; file.seen.set(i, out); return out;
+  const an = analyzeBody(body.brep, { meshFaces: mesh ? meshFaces(mesh) : null }); an.others = file.bodies.length - 1; an.unitName = file.unit; an.surface = body.kind === 'shell'; const base = prepare(an); try { an.pmi = locate(file.pmi, an, base); } catch (e) { an.pmi = null; } an.pmiLost = !an.pmi; const out = { an, base, mesh, i }; file.seen.set(i, out); return out;
 }
 // the body worth looking at first: a sheet metal part if there is one, then the largest
 export function pickBody(file) {
@@ -56,11 +58,11 @@ export function foldDesign(design, an, t, k = 1) {
   const { cups, sets, left } = pressed(design, inner, t), loops = [toLoop(design.outer[0].pts), ...left.map(P => reverseLoop(toLoop(P)))]; for (const c of cups) loops.push(circleLoop(c.x, c.y, c.r, false));
   return foldSheet({ loops, t, bends, root, fr, cups, inserts: sets.map(q => ({ li: loops.push(reverseLoop(q.loop)) - 1, build: q.build })) });
 }
-// Collars, countersinks, embosses, louvres and bridges, drawn the same simple way as in the strip and in the tools.
+// Collars, countersinks, embosses, half shears, louvres and bridges, drawn the same simple way as in the strip and in the tools.
 // left: the openings that are not part of one of them
 function pressed(design, inner, t) {
   const L = [], cups = [], sets = []; let left = inner;
-  for (const x of design.features || []) if (x.ring && ['collar', 'emboss', 'rib', 'louvre', 'bridge'].includes(x.kind)) { const ring = G.area(x.ring) < 0 ? x.ring.slice().reverse() : x.ring; L.push({ sub: x.kind, hi: x.up, c: x.c, x, open: x.open, around: ring, ring: x.kind === 'louvre' || x.kind === 'bridge' ? boxAlong(ring, x.open, x.ang) : ring }); }
+  for (const x of design.features || []) if (x.ring && ['collar', 'emboss', 'rib', 'louvre', 'bridge', 'half'].includes(x.kind)) { const ring = G.area(x.ring) < 0 ? x.ring.slice().reverse() : x.ring; L.push({ sub: x.kind, hi: x.up, c: x.c, x, open: x.open, around: ring, ring: x.kind === 'louvre' || x.kind === 'bridge' ? boxAlong(ring, x.open, x.ang) : ring }); }
   for (const h of design.inner.map(holeFeature)) { const s = h.sink || h.bore; if (s && h.type === 'round') L.push({ sub: 'sink', hi: !s.onHost, c: h.c, x: { d: h.d, D: s.D, depth: s.depth, cone: h.sink ? h.sink.angle : 180 }, around: disc(h.c, s.D / 2) }); }
   for (const o of L) try { const own = left.filter(P => G.inside(G.centroid(P), o.around)), q = inSheet(o, t, 0, own); left = left.filter(P => !own.includes(P)); if (q.round) cups.push(q.round); else sets.push(q); } catch { /* drawn flat */ }
   return { cups, sets, left };

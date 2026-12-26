@@ -6,6 +6,7 @@ import { G } from './geom2d.js';
 import * as Mt from './materials.js';
 import { difference, union, intersection, growPoly } from './loops.js';
 import { stripRules, webRules, say, step, cutKN, waits, LIFT, fmtN as f } from './tooling.js';
+import { lim } from './limits.js';
 import { foldOver } from './brep.js';
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
@@ -76,6 +77,9 @@ export function pocketPoly(part, q, b, e) {
   return ccw([sp(b.v0 - e, s0), sp(b.v1 + e, s0), sp(b.v1 + e, b.s1 + e), sp(b.v0 - e, b.s1 + e)]);
 }
 
+// how far a strip may rise: a die that is there already is not thrown away for a tenth more than it lifts now
+const liftMost = c => Math.max(LIFT.most, c.die ? 1.1 * c.die.lift : 0);
+
 // ---------- one layout in full ----------
 export function design(c, env, more = { p: 0, y: 0 }, tries = 0) {
   if (c.type === 'cup1' || c.type === 'cup2') return cupDesign(c, env);
@@ -83,7 +87,7 @@ export function design(c, env, more = { p: 0, y: 0 }, tries = 0) {
   const w = Q.bb.w, h = Q.bb.h, gs = R.slot.v + more.y, car = R.carrier.v, tr = R.trim.v, heel = R.heel.v, over = R.over.v, p = step(c.p + more.p, 0.1); let W = c.W; const carriers = [], parts = [], pilots = [], tabs = [], rules = { ...R };
   // half: a point; the part is turned by 180 degrees about it
   const placeAt = (dx, dy, half = null, sx = 0, sy = 0) => { const T = z => (half ? [2 * half[0] - z[0] - dx + sx, 2 * half[1] - z[1] - dy + sy] : [z[0] + dx, z[1] + dy]), poly = Q.P.map(T), q = { i: parts.length, pt: z => T(Q.T.pt(z)), vec: v => { const z = Q.T.vec(v); return half ? [-z[0], -z[1]] : z; }, poly, bb: G.bbox(poly) }; parts.push(q); return q; };
-  const dx = (p - w) / 2 - Q.bb.x0, holeOf = id => part.holes.find(x => x.id === id);
+  const dx = c.dx ?? (p - w) / 2 - Q.bb.x0, holeOf = id => part.holes.find(x => x.id === id);
   // a wide strip gets a second pilot half a pitch further, so that it cannot turn about the first
   const second2 = (x, y) => (c.W > 60 && p / 2 >= R.pilot.v + R.wall.v + 1 ? [{ c: [x + (x + p / 2 > p ? -p / 2 : p / 2), y], d: R.pilot.v }] : []);
   if (flat) {
@@ -143,7 +147,7 @@ export function design(c, env, more = { p: 0, y: 0 }, tries = 0) {
     if (x.kind === 'lance') { const i = tabItem(part, q, x, ring, t, env); Object.assign(o, { tab: i, slitRing: ring, ring: i.window, polys: [i.foot] }); }
     // a collar or a countersink starts from a smaller hole
     if (x.pre) { const h = op('pierce', { name: `Pre-hole, ${x.name.charAt(0).toLowerCase() + x.name.slice(1)}`, pre: x.id, part: q.i, polys: [disc(cc, x.pre / 2)], rounds: [{ c: cc, d: x.pre }] }); pierce.push(h); o.after.push(h.id); }
-    const S = op('shape', o), press = x.kind === 'emboss' || x.kind === 'rib'; shapes.push(S); S.beside = [];
+    const S = op('shape', o), press = ['emboss', 'rib', 'half'].includes(x.kind); shapes.push(S); S.beside = [];
     // the hole of a countersink gets its size after coining; other openings in or near the shape: see below
     for (const h of early) if (h.part === q.i) { if (x.hole === h.hole) h.after.push(S.id); else if (press || ['collar', 'louvre', 'bridge'].includes(x.kind)) { const inside = press && G.inside(G.centroid(h.polys[0]), ring); if (inside || waits(gapOf([ring], h.polys, 0), x.kind, x.tall, t, R.soft)) S.beside.push({ h, inside }); } }
   }
@@ -167,7 +171,7 @@ export function design(c, env, more = { p: 0, y: 0 }, tries = 0) {
   };
   const mkForm = (L, name, o, x = {}) => { const items = parts.flatMap(q => L.map(b => item(b, q, L, o))); return op('form', { name, bends: L.map(b => b.id), items, polys: items.map(i => i.foot), up: L[0].hi, min: 1, ...x }); };
   const nm = L => (L.length > 1 ? 's ' : ' ') + L.map(b => b.id + 1).sort((a, b) => a - b).join(', '); let prev = [...notches, ...pierce]; const chainOn = q => { forms.push(q); prev = [q]; }, after = () => ({ after: prev.map(o => o.id) });
-  const strikes = b => b.z == null && b.ang <= 95 && (Mt.springBand(mat, t, b.R, b.ang, env.own).strike || b.R < 0.5 * t - 1e-6);
+  const asked = env.design.strike || new Set(), strikes = b => b.z == null && b.ang <= 95 && (Mt.springBand(mat, t, b.R, b.ang, env.own).strike || b.R < 0.5 * t - 1e-6 || asked.has(b.id));
   for (const g of keys.filter(g => !g.last)) {
     if (g.joggle) { const items = parts.flatMap(q => joggle(q, g.L[0], g.L[1])); chainOn(op('form', { name: `Offset, bends ${g.L.map(b => b.id + 1).sort((a, b) => a - b).join(' and ')}`, joggle: true, bends: g.L.map(b => b.id), items, polys: items.filter(i => i.mode === 'joggle').map(i => i.foot), up: g.up, min: 1, ...after() })); continue; }
     chainOn(mkForm(g.L, `Bend${nm(g.L)} ${g.up ? 'up' : 'down'}`, { from: 0, to: 90 }, after())); const wide = g.L.filter(b => b.ang > 95), hem = wide.filter(b => b.ang > 165), mid = wide.filter(b => b.ang <= 165);
@@ -198,7 +202,7 @@ export function design(c, env, more = { p: 0, y: 0 }, tries = 0) {
     const lastL = keys.filter(g => g.last).flatMap(g => g.L), slugs = tabs.flatMap(T => slug(T, parts, p, over)), items = lastL.length ? parts.flatMap(q => lastL.map(b => item(b, q, lastL, { from: 0, to: 90 }))) : [];
     if (!slugs.length) no('the tab could not be cut free'); if (lastL.some(b => b.ang > 95)) no('the tab sits on a flange that folds past 90°'); if (lastL.some(b => b.hi)) no('the tab sits on a flange that bends upwards, and a tab cannot be cut free above the die face'); if (new Set(lastL.map(b => b.hi)).size > 1) no('both tabs sit on flanges, and the last stroke would have to bend one up and one down on a part that is already cut free');
     for (const i of items) { const g = gapOf([i.foot], slugs, 0), sf = Math.min(3, R.soft); if (g < sf - 1e-6) no(`the tab on the flange of bend ${i.bend + 1} is only ${f(Math.max(0, g))} mm from its bending tool; the die needs ${f(sf)} mm between them`); }
-    const tall = Math.max(0, ...lastL.map(b => b.R + t + b.reach * Math.sin(Math.min(90, b.ang) * D2R))); if (tall > LIFT.most) no(`the last stroke would leave a part with ${f(tall, 0)} mm high flanges sitting over its bending block, and nothing could take it off`);
+    const tall = Math.max(0, ...lastL.map(b => b.R + t + b.reach * Math.sin(Math.min(90, b.ang) * D2R))); if (tall > liftMost(c)) no(`the last stroke would leave a part with ${f(tall, 0)} mm high flanges sitting over its bending block, and nothing could take it off`);
     op('cutoff', { name: lastL.length ? `Cut off and bend${nm(lastL)}` : 'Cut off', polys: [...slugs, ...items.map(i => i.foot)], slugs, items, bends: lastL.map(b => b.id), min: 1, after: [...forms, ...late, ...shapes, ...notches, ...pierce].map(o => o.id) });
   }
 
@@ -230,6 +234,9 @@ export function design(c, env, more = { p: 0, y: 0 }, tries = 0) {
     for (const w of live) if (o.items && !w.feat) for (const i of o.items) { if (i.part === w.part && (i.bend === w.bend || part.chain.get(part.bends.find(b => b.id === w.bend).near).includes(i.bend))) continue; const I = intersection([[i.foot]], [[w.tight]]); if (I.reduce((s, g) => s + Math.abs(G.area(g[0])), 0) > 0.5) no(`the flange of bend ${w.bend + 1} stands in the way of the tool for bend ${i.bend + 1}`, { stands: w.bend, tool: i.bend }); }
     for (const P of cutsOf(o)) for (const w of live) if (!w.up) for (const k of [-1, 0, 1]) { const g = gapOf([P], [w.poly], k * p); if (g < soft - 0.05) return { g, w }; } return null;
   };
+  // the new version of a part in the die of the old one: a tool stays in the station where the old strip has it, if it can.
+  // was: the number of that operation in the old strip
+  const old = c.die ? c.die.match(ops) : null; if (old) for (const [o, q] of old) { o.was = q.id; o.min = Math.max(o.min, q.st); }
   // every operation is placed after the ones it waits for, whatever order they were listed in
   const of = w => (w.feat ? w.name.charAt(0).toLowerCase() + w.name.slice(1) : `bend ${w.bend + 1}`), turn = o => (o.kind === 'late' ? 4 : o.kind === 'cutoff' || o.kind === 'blank' ? 5 : o.kind === 'form' || o.wait ? 3 : o.kind === 'shape' ? 2 : 0), seen = new Set();
   const visit = o => {
@@ -238,11 +245,11 @@ export function design(c, env, more = { p: 0, y: 0 }, tries = 0) {
     if (o.kind === 'cutoff' || o.kind === 'form') { const b = blocked(o); if (b) no(`the tab would be cut only ${f(Math.max(0, b.g))} mm from the pocket for ${of(b.w)}; the die needs ${f(soft)} mm`); }
     seat(o); if (o.kind === 'form') pockets(o); else if (o.kind === 'shape') hang(o);
   };
-  for (const o of ops.slice().sort((a, b) => turn(a) - turn(b))) visit(o);
+  for (const o of ops.slice().sort((a, b) => turn(a) - turn(b) || (old ? !old.has(a) - !old.has(b) : 0))) visit(o);
   const keep = ops.filter(o => !o.drop), N = Math.max(...keep.map(o => o.st)) + 1; for (const w of wins) if (w.st1 == null) w.st1 = N - 1;
   // the strip rises over everything that hangs down before it feeds; a high jump whips the strip and leaves no time for feeding
   const open = wins.filter(w => w.st0 <= w.st1), deep = Math.max(0, ...open.filter(w => !w.up).map(w => w.h)), high = Math.max(0, ...open.filter(w => w.up).map(w => w.h)), stand = Math.max(0, ...keep.map(o => standing(o, t))), lift = step(Math.max(3, deep + 2, stand + 2), 0.5);
-  if (lift > LIFT.most) no(`the strip would have to rise ${f(lift, 0)} mm in every stroke to clear ${stand > deep ? 'the tools that stand up from the die' : 'the flanges'}; ${LIFT.most} mm is the most`); if (high > 70) no(`the flanges would stand ${f(high, 0)} mm above the strip, too high for a stripper plate`);
+  if (lift > liftMost(c)) no(`the strip would have to rise ${f(lift, 0)} mm in every stroke to clear ${stand > deep ? 'the tools that stand up from the die' : 'the flanges'}; ${f(liftMost(c), 0)} mm is the most${lim('lift').own ? ' in your shop' : ''}`); if (high > 70) no(`the flanges would stand ${f(high, 0)} mm above the strip, too high for a stripper plate`);
   const D = { kind: flat ? 'flat' : 'form', p, W, w, h, parts, tabs, carriers, pilots, ops: keep, stations: span(0, N - 1).map(s => ({ n: s + 1, ops: keep.filter(o => o.st === s && o.polys.length) })), rules, N, type: c.type, deg: c.deg, out: c.out, flat, log, wall, wins: open, second, carried: [...carried], loose, first: [...first], lift, soft, fine: R.fine, c1, brake: flat ? part.bends.filter(b => !b.lance).length : 0 };
   forces(D, env); label(D); return D;
 }
@@ -280,7 +287,7 @@ function grooves(part, i, shapes, t) {
   }
 }
 
-const SHAPES = { collar: ['Pull up the collar', 'collars'], emboss: ['Press the emboss', 'embosses'], rib: ['Press the rib', 'ribs'], louvre: ['Cut and form the louvre', 'louvres'], bridge: ['Cut and form the bridge', 'bridges'], lance: ['Cut and fold the tab', 'tabs'], sink: ['Coin the countersink', 'countersinks'] };
+const SHAPES = { collar: ['Pull up the collar', 'collars'], emboss: ['Press the emboss', 'embosses'], rib: ['Press the rib', 'ribs'], half: ['Half shear the pin', 'pins'], louvre: ['Cut and form the louvre', 'louvres'], bridge: ['Cut and form the bridge', 'bridges'], lance: ['Cut and fold the tab', 'tabs'], sink: ['Coin the countersink', 'countersinks'] };
 const shapeNames = L => { const m = new Map(); for (const o of L) m.set(o.sub, (m.get(o.sub) || 0) + 1); return [...m].map(([k, n]) => (n > 1 ? SHAPES[k][0].replace(/the \w+$/, `${n} ${SHAPES[k][1]}`) : SHAPES[k][0])).join(' + '); };
 // where the outline touches its highest (or lowest) level: the middle of every separate run
 export function crests(P, top) {
@@ -371,7 +378,7 @@ function hourglass(p, r, gs, link) {
 function cupDesign(c, env) {
   const { cup: dr, mat, t } = env, R = stripRules(mat, t, dr.Dblank), S = cupStages(dr, mat, t), db = dr.Dblank, r = db / 2, rows = c.type === 'cup2' ? 2 : 1, Z = cupStrip(db, R, rows), { gs, car, bar, link, joint, p, W } = Z, HG = hourglass(p, r, gs, link), rules = { ...R }, wall = R.wall.v;
   const thin = S.list.find(s => s.rd < 2 * t); if (thin) no(`the flange is too narrow: after the first draw only ${f(Math.max(0, S.Rf - thin.d / 2), 1)} mm would be left outside the cup, too little for a die radius and for the links that carry it`);
-  const tall = Math.max(dr.H, ...S.list.map(s => s.H)); if (tall + 2 > LIFT.most) no(`the cup is ${f(tall, 0)} mm deep, so the strip would have to jump ${f(tall + 2, 0)} mm in every stroke; more than ${LIFT.most} mm cannot be fed`);
+  const tall = Math.max(dr.H, ...S.list.map(s => s.H)); if (tall + 2 > LIFT.most) no(`the cup is ${f(tall, 0)} mm deep, so the strip would have to jump ${f(tall + 2, 0)} mm in every stroke; more than ${LIFT.most} mm ${lim('lift').own ? 'is not fed in your shop' : 'cannot be fed'}`);
   // the straps between the straight edges and the links are pulled into a slant while the blank shrinks
   const shift = r - S.Rf, arm = (p - joint - link) / 2, ext = Math.hypot(1, shift / arm) - 1, most = 0.5 * mat.A; if (ext > most) no(`the links would have to stretch by ${f(ext * 100, 0)} % while the blank shrinks, more than half of what this metal can take (${f(most * 100, 0)} %)`);
   for (const k of ['trim', 'tab', 'bend', 'over', 'heel']) delete rules[k];
@@ -387,7 +394,7 @@ function cupDesign(c, env) {
   let st = Math.max(...ops.map(o => o.st)) + 1; const tool = (s, o) => { const ring = Math.max(12, 0.25 * s.d); return op('draw', { ...o, stage: s, st: st++, polys: parts.map(q => disc(q.c, s.d / 2 + s.rd + t + ring)) }); };
   S.list.forEach((s, i) => tool(s, { name: i ? `Redraw ${i}` : 'First draw', i })); if (S.strike) tool(S.final, { name: 'Restrike radii and flange', strike: true });
   // flange and bottom holes, then the flange outline; the holes sit where the model has them
-  const second = [], hp = []; for (const q of parts) dr.holes.forEach((h, k) => { if (h.loc === 'wall') { if (!q.i) second.push({ hole: h.id, name: `Hole ${k + 1}`, why: 'in the wall of the cup, so a side cam is needed' }); return; } const a = h.phi ?? k * TAU / dr.holes.length, o = [q.c[0] + h.rho * Math.cos(a), q.c[1] + h.rho * Math.sin(a)]; q.holes.push({ id: h.id, poly: disc(o, h.d / 2), round: { c: o, d: h.d }, loc: h.loc }); hp.push({ hole: h.id, part: q.i, polys: [disc(o, h.d / 2)], rounds: [{ c: o, d: h.d }], loc: h.loc }); });
+  const second = [], hp = []; for (const q of parts) dr.holes.forEach((h, k) => { if (h.loc === 'wall') { if (!q.i) second.push({ hole: h.id, name: `Hole ${k + 1}`, why: 'in the wall of the cup, so a side cam is needed' }); return; } const g = h.phi ?? k * TAU / dr.holes.length, a = c.die && c.die.spin ? c.die.spin.m * (g - c.die.spin.s) : g, o = [q.c[0] + h.rho * Math.cos(a), q.c[1] + h.rho * Math.sin(a)]; q.holes.push({ id: h.id, poly: disc(o, h.d / 2), round: { c: o, d: h.d }, loc: h.loc }); hp.push({ hole: h.id, part: q.i, polys: [disc(o, h.d / 2)], rounds: [{ c: o, d: h.d }], loc: h.loc }); });
   const Df = dr.flangeD || 2 * S.Rf - 4 * t; hp.forEach((o, i) => op('pierce', { name: `Hole ${(i % Math.max(1, dr.holes.length)) + 1}`, st, ...o })); if (hp.length) st++;
   for (const q of parts) op('blank', { name: rows > 1 ? `Trim and release cup ${q.i + 1}` : 'Trim the flange and release', part: q.i, st, polys: [disc(q.c, Df / 2, 96)], round: { c: q.c, d: Df } });
   const N = st + 1, D = { kind: 'cup', p, W, w: db, h: rows * db, parts, tabs: [], carriers: [], pilots, ops, stations: span(0, N - 1).map(s => ({ n: s + 1, ops: ops.filter(o => o.st === s) })), rules, N, type: c.type, deg: 0, out: rows, flat: false, log: [], wall, wins: [], second, carried: [], brake: 0, cup: { ...S, db, link, gs, bar, joint, rails: Z.rails, car, shift, arm, ext, most, first: ops.find(o => o.kind === 'draw').st, Df, dr } };
@@ -445,13 +452,14 @@ export function shapeForce(x, mat, t) {
   const per = x.ring ? G.perimeter(x.ring) : Math.PI * x.D, k = v => v / 1000;
   if (x.kind === 'collar') return { L: 0, cut: 0, form: k(1.1 * Math.PI * t * mat.Rp * Math.max(0.5, x.d + t - x.pre)), how: 'F = 1.1·π·t·Rp·(dm − d0)' };
   if (x.kind === 'sink') return { L: 0, cut: 0, form: k(Math.PI / 4 * (x.D ** 2 - Math.min(x.pre || x.d, x.D - 0.5) ** 2) * 3 * mat.Rm), how: 'F = 3·Rm × coined area' };
+  if (x.kind === 'half') return { L: per, cut: cutKN(mat, t, per), form: 0, how: 'the full cutting force of the outline: it peaks before the punch is half way through' };
   if (x.kind === 'louvre' || x.kind === 'bridge') return { L: x.slit, cut: cutKN(mat, t, x.slit), form: k(0.3 * per * t * mat.Rm), how: 'shearing the slit + 0.3·L·t·Rm for the shape' };
   if (x.kind === 'lance') return { L: x.slit, cut: cutKN(mat, t, x.slit), form: k(Mt.bendForce(mat, t, x.w, 5 * t, 'wipe') * 1.3), how: 'shearing three sides + the bend' };
   return { L: 0, cut: 0, form: k(0.7 * per * t * mat.Rm), how: 'F = 0.7·L·t·Rm' };
 }
 
 // ---------- words ----------
-const SHAPE_WHY = { collar: 'The punch opens the small hole and pulls its rim up into a tube.', sink: 'The cone is pressed in before the hole gets its size, because the metal flows inwards.', emboss: 'Stretches the metal into the shape.', rib: 'Stretches the metal into the rib.', louvre: 'One edge is cut while the rest is stretched, in the same hit.', bridge: 'Both edges are cut while the middle is stretched, in the same hit.', lance: 'The punch cuts three sides of the tab and folds it down in the same hit.' };
+const SHAPE_WHY = { collar: 'The punch opens the small hole and pulls its rim up into a tube.', sink: 'The cone is pressed in before the hole gets its size, because the metal flows inwards.', emboss: 'Stretches the metal into the shape.', rib: 'Stretches the metal into the rib.', half: 'The punch stops half way through the sheet, so a pin stands out on the other side and stays joined.', louvre: 'One edge is cut while the rest is stretched, in the same hit.', bridge: 'Both edges are cut while the middle is stretched, in the same hit.', lance: 'The punch cuts three sides of the tab and folds it down in the same hit.' };
 function label(D) {
   const w = D.wall, the = o => { const n = (o.name.charAt(0).toLowerCase() + o.name.slice(1)).replace('cut off', 'cut-off'); return /\d/.test(n) ? n.replace(/ (up|down)$/, '') : 'the ' + n; };
   for (const o of D.ops) {

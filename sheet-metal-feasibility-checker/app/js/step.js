@@ -2,9 +2,10 @@
 // a light B-rep (faces, loops, oriented edges, vertices) with analytic surface data.
 // Works in the browser and in Node (ES module, no dependencies).
 
-class Ref { constructor(id) { this.id = id; } }
-class En { constructor(v) { this.v = v; } }
-class Typed { constructor(t, v) { this.t = t; this.v = v; } }
+export class Ref { constructor(id) { this.id = id; } }
+export class En { constructor(v) { this.v = v; } }
+export class Typed { constructor(t, v) { this.t = t; this.v = v; } }
+const PREFIX = { KILO: 1e6, DECI: 100, CENTI: 10, MILLI: 1, MICRO: 1e-3, NANO: 1e-6 }; // of a metre, in millimetres
 
 export function parseStepText(text) {
   const start = text.indexOf('DATA;');
@@ -137,29 +138,23 @@ export class StepModel {
     this.unitName = 'mm';
     if (!ctx) return;
     for (const ur of ctx[0] || []) {
-      const ue = this.e(ur); if (!ue) continue;
-      const parts = ue.type === 'COMPLEX' ? ue.parts : { [ue.type]: ue.args };
-      if (parts.LENGTH_UNIT) {
-        if (parts.SI_UNIT) {
-          const pre = parts.SI_UNIT[0] instanceof En ? parts.SI_UNIT[0].v : null;
-          const f = { MILLI: 1, CENTI: 10, DECI: 100, KILO: 1e6, MICRO: 1e-3, NANO: 1e-6 }[pre];
-          this.lenScale = pre ? (f || 1) : 1000; this.unitName = pre === 'MILLI' ? 'mm' : pre ? pre.toLowerCase() + 'metre' : 'm';
-        } else if (parts.CONVERSION_BASED_UNIT) {
-          const name = String(parts.CONVERSION_BASED_UNIT[0] || '').toUpperCase();
-          const mwu = this.e(parts.CONVERSION_BASED_UNIT[1]);
-          let factor = null;
-          if (mwu) {
-            const a = mwu.type === 'COMPLEX' ? (mwu.parts.LENGTH_MEASURE_WITH_UNIT || mwu.parts.MEASURE_WITH_UNIT) : mwu.args;
-            if (a) { const val = a[0] instanceof Typed ? a[0].v[0] : a[0]; const base = this.e(a[1]); let bs = 1; if (base) { const bp = base.type === 'COMPLEX' ? base.parts : { [base.type]: base.args }; if (bp.SI_UNIT) { const pr = bp.SI_UNIT[0] instanceof En ? bp.SI_UNIT[0].v : null; bs = pr ? ({ MILLI: 1, CENTI: 10, MICRO: 1e-3 }[pr] || 1) : 1000; } } if (typeof val === 'number') factor = val * bs; }
-          }
-          if (name.includes('INCH')) factor = 25.4; else if (name.includes('FOOT')) factor = 304.8;
-          if (factor) this.lenScale = factor; this.unitName = name.toLowerCase();
-        }
-      }
-      if (parts.PLANE_ANGLE_UNIT) {
-        if (parts.CONVERSION_BASED_UNIT) { const name = String(parts.CONVERSION_BASED_UNIT[0] || '').toUpperCase(); if (name.includes('DEG')) this.angScale = Math.PI / 180; }
-      }
+      const u = this.unitOf(ur); if (!u) continue;
+      if (u.kind === 'length') { this.lenScale = u.k; this.unitName = u.name; } else if (u.kind === 'angle') this.angScale = u.k;
     }
+  }
+  // what one of a unit is, in millimetres or in radians
+  unitOf(r) {
+    const en = this.e(r); if (!en) return null;
+    const P = en.type === 'COMPLEX' ? en.parts : { [en.type]: en.args }, kind = P.LENGTH_UNIT ? 'length' : P.PLANE_ANGLE_UNIT ? 'angle' : null; if (!kind) return null;
+    if (P.CONVERSION_BASED_UNIT) {
+      const [name0, by] = P.CONVERSION_BASED_UNIT, name = String(name0 || '').toUpperCase();
+      if (kind === 'angle') return { kind, k: name.includes('DEG') ? Math.PI / 180 : 1, name: name.toLowerCase() };
+      let k = name.includes('INCH') ? 25.4 : name.includes('FOOT') ? 304.8 : null;
+      if (!k) { const q = this.e(by), a = q && (q.type === 'COMPLEX' ? q.parts.LENGTH_MEASURE_WITH_UNIT || q.parts.MEASURE_WITH_UNIT : q.args), v = a && (a[0] instanceof Typed ? a[0].v[0] : a[0]), base = a && this.unitOf(a[1]); if (typeof v === 'number') k = v * (base ? base.k : 1); }
+      return { kind, k: k || 1, name: name.toLowerCase() };
+    }
+    const pre = P.SI_UNIT && P.SI_UNIT[0] instanceof En ? P.SI_UNIT[0].v : null; if (kind === 'angle' || !P.SI_UNIT) return { kind, k: 1, name: kind === 'angle' ? 'radian' : 'mm' };
+    return { kind, k: pre ? PREFIX[pre] || 1 : 1000, name: pre === 'MILLI' ? 'mm' : pre ? `${pre.toLowerCase()}metre` : 'm' };
   }
 
   // --- geometry primitives ---
@@ -328,8 +323,7 @@ export class StepModel {
               loop.edges.push({ e: ed, fwd });
             }
             if (!bori) { loop.edges.reverse(); loop.edges.forEach(x => (x.fwd = !x.fwd)); }
-            for (const oe of loop.edges) { const p = oe.fwd ? oe.e.pts : oe.e.pts.slice().reverse(); for (let k = loop.pts.length ? 1 : 0; k < p.length; k++) loop.pts.push(p[k]); }
-            if (loop.pts.length > 2 && V.dist(loop.pts[0], loop.pts[loop.pts.length - 1]) < 1e-7) loop.pts.pop();
+            loop.pts = traced(loop.edges);
           } else if (le.type === 'VERTEX_LOOP') { loop.pts = [this.vertex(le.args[1])]; loop.vertexOnly = true; }
           else if (le.type === 'POLY_LOOP') { loop.pts = le.args[1].map(q => this.point(q)); if (!bori) loop.pts.reverse(); }
           face.loops.push(loop);
@@ -338,8 +332,49 @@ export class StepModel {
         faces.push(face);
       }
     }
-    return { faces, edges, verts };
+    return joinPieces({ faces, edges, verts });
   }
+}
+// the points along a loop of edges
+function traced(E) {
+  const P = []; for (const oe of E) { const p = oe.fwd ? oe.e.pts : oe.e.pts.slice().reverse(); for (let k = P.length ? 1 : 0; k < p.length; k++) P.push(p[k]); }
+  if (P.length > 2 && V.dist(P[0], P[P.length - 1]) < 1e-7) P.pop(); return P;
+}
+
+// ---------- faces in pieces ----------
+// SolidWorks and other programs write a round face as two halves ("split periodic faces"), and a split line cuts a flat
+// face in two. Pieces of one surface that touch become one face again, so a hole, a collar, a cup, a hem or the flat face
+// between two bends is read as it was drawn.
+const JOINED = new Set(['plane', 'cylinder', 'cone', 'torus', 'sphere']), outward = f => V.mul(f.surf.ax.z, f.sense ? 1 : -1);
+const offAxis = (ax, p) => { const d = V.sub(p, ax.o); return V.len(V.sub(d, V.mul(ax.z, V.dot(d, ax.z)))); };
+function sameSurface(a, b) {
+  const p = a.surf, q = b.surf; if (p.type === 'plane' && q.type === 'plane') return V.len(V.cross(outward(a), outward(b))) < 1e-5 && V.dot(outward(a), outward(b)) > 0 && Math.abs(V.dot(V.sub(q.ax.o, p.ax.o), p.ax.z)) < 1e-4; if (p.type !== q.type || a.sense !== b.sense || Math.abs(p.r - q.r) > 1e-3 && p.type !== 'cone') return false; if (p.type === 'sphere') return V.dist(p.ax.o, q.ax.o) < 1e-3;
+  const k = V.dot(p.ax.z, q.ax.z); if (Math.abs(k) < 1 - 1e-8) return false; if (p.type === 'torus') return V.dist(p.ax.o, q.ax.o) < 1e-3 && Math.abs(p.R - q.R) < 1e-3; if (offAxis(p.ax, q.ax.o) > 1e-3) return false;
+  return p.type !== 'cone' || (Math.abs(q.semi * Math.sign(k) - p.semi) < 1e-5 && Math.abs(q.r + V.dot(V.sub(p.ax.o, q.ax.o), q.ax.z) * Math.tan(q.semi) - p.r) < 1e-3);
+}
+export function joinPieces(brep) {
+  const { faces, edges, verts } = brep, able = new Set(faces.filter(f => JOINED.has(f.surf.type) && f.loops.every(L => L.edges.length))), done = new Map();
+  for (const f0 of able) {
+    if (done.has(f0)) continue; const C = [f0]; done.set(f0, C); for (const f of C) for (const L of f.loops) for (const { e } of L.edges) for (const x of e.faces) { const g = faces[x.f]; if (able.has(g) && !done.has(g) && sameSurface(f0, g)) { done.set(g, C); C.push(g); } }
+  }
+  const out = []; let joined = false;
+  for (const f of faces) {
+    const C = done.get(f) || [f]; if (C.length < 2) { out.push(f); continue; } if (C[0] !== f) continue; joined = true; const loops = C.flatMap(q => q.loops.map(L => ({ outer: L.outer, edges: L.edges.slice() })));
+    // two loops that pass the same edge in opposite directions become one loop
+    for (let hit = true; hit;) { hit = false; for (let a = 0; a < loops.length && !hit; a++) for (let b = a + 1; b < loops.length && !hit; b++) { const A = loops[a].edges, B = loops[b].edges, i = A.findIndex(x => B.some(y => y.e === x.e && y.fwd !== x.fwd)); if (i < 0) continue; const j = B.findIndex(y => y.e === A[i].e && y.fwd !== A[i].fwd); A.splice(i, 1, ...B.slice(j + 1), ...B.slice(0, j)); loops[a].outer = loops[a].outer || loops[b].outer; loops.splice(b, 1); hit = true; } }
+    // flat pieces that touch along several edges: an edge that one loop passes there and back divides it into two loops.
+    // The largest one is the outline
+    if (f.surf.type === 'plane') {
+      for (let k = 0; k < loops.length; k++) { const E = loops[k].edges, i = E.findIndex((x, n) => E.some((y, m) => m > n && y.e === x.e && y.fwd !== x.fwd)); if (i < 0) continue; const j = E.findIndex((y, m) => m > i && y.e === E[i].e && y.fwd !== E[i].fwd); loops.splice(k--, 1, { edges: E.slice(i + 1, j) }, { edges: [...E.slice(j + 1), ...E.slice(0, i)] }); }
+      const L = loops.filter(q => q.edges.length).map(q => ({ ...q, pts: traced(q.edges) })), size = q => V.len(q.pts.reduce((n, a, i) => V.add(n, V.cross(a, q.pts[(i + 1) % q.pts.length])), [0, 0, 0])); L.sort((a, b) => size(b) - size(a)); out.push({ ...f, also: C.slice(1).map(q => q.id), loops: L.map((q, i) => ({ ...q, outer: !i })) }); continue;
+    }
+    // an edge that is passed there and back at once lies inside a round face, unless it leads to the tip of a cone or the pole of a sphere
+    for (const L of loops) for (;;) { const n = L.edges.length, k = L.edges.findIndex((x, i) => { const y = L.edges[(i + 1) % n], tip = verts.get(x.fwd ? x.e.v1 : x.e.v0); return n > 2 && x !== y && x.e === y.e && x.fwd !== y.fwd && !(tip && offAxis(f.surf.ax, tip.p) < 1e-6); }); if (k < 0) break; L.edges = L.edges.filter((_, i) => i !== k && i !== (k + 1) % n); }
+    out.push({ ...f, also: C.slice(1).map(q => q.id), loops: loops.map(L => ({ ...L, pts: traced(L.edges) })) });
+  }
+  if (!joined) return brep; for (const e of edges.values()) e.faces = [];
+  out.forEach((f, idx) => { f.idx = idx; for (const L of f.loops) for (const oe of L.edges) oe.e.faces.push({ f: idx, fwd: oe.fwd }); });
+  for (const [id, e] of edges) if (!e.faces.length) edges.delete(id); return { faces: out, edges, verts };
 }
 
 // k: 25.4 for a file whose numbers are inches although it says millimetres

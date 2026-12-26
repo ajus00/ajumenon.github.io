@@ -37,7 +37,7 @@ async function open(o) {
     await ctx.route(/fonts\.googleapis\.com/, r => r.fulfill({ contentType: 'text/css', body: "@font-face{font-family:Inter;font-weight:100 900;src:url(https://fonts.gstatic.com/inter.woff2) format('woff2')}" }));
     await ctx.route(/fonts\.gstatic\.com/, r => r.fulfill(give('fonts/inter-latin-opsz-normal.woff2', 'font/woff2')));
   }
-  await page.goto(`${home}/app/?sample=${o.sample || 'faulty'}`); await ready(page); for (const s of o.steps || []) { if (typeof s === 'string') await page.click(s); else await s(page); await ready(page); } return { ctx, page };
+  await page.goto(`${home}/app/?sample=${o.sample || 'faulty'}${o.next ? '&next' : ''}`); await ready(page); for (const s of o.steps || []) { if (typeof s === 'string') await page.click(s); else await s(page); await ready(page); } return { ctx, page };
 }
 const step = v => `[data-act=step][data-v=${v}]`;
 // sets some elements of the page side by side, one card for every list
@@ -70,6 +70,8 @@ async function part(id) {
 
 // ---------- pictures of the app ----------
 const finding = [step('findings'), '[data-act=pick]'], apart = [step('die'), '[data-mode=apart]'];
+// version 2 in the die of version 1: the change that nobody agreed is lit up, and the amounts are in view
+const costs = [page => page.waitForSelector('#panel .stages'), '#panel [data-act=look][data-id^=cmp]', page => page.evaluate(() => { const h = [...document.querySelectorAll('#panel h4')].find(q => q.textContent.startsWith('If a die')); h.id = 'oldDie'; const p = document.querySelector('#panel'); p.scrollTop += h.getBoundingClientRect().top - p.getBoundingClientRect().top - 14; }), '#fitBtn'];
 const SHOTS = {
   app: { wide: { w: 1440, h: 900, steps: finding } },
   card: { wide: { w: 1440, h: 900, scale: 5 / 6, steps: finding, light: true } }, // for links and lists of projects, 1200 by 750
@@ -78,6 +80,7 @@ const SHOTS = {
   price: { wide: { w: 1440, h: 2400, steps: [step('process'), cards(['=Ways of making it', '#panel .picks'], ['=Which way at which volume', '#ch-cost', '=What one part costs', '#panel table'])], clip: ['#cards'] }, phone: { w: 390, h: 2400, steps: [step('process'), cards(['=Ways of making it', '#panel .picks'])], clip: ['#cards'] } },
   strip: { wide: { w: 1612, h: 1000, steps: [step('strip'), without('#stripHint', '.sbar')], clip: ['#stripTitle', '#stripSvg', '#stripLegend'], pad: 20 }, phone: { w: 390, h: 1400, steps: [step('strip'), without('#stripHint', '.sbar', '#answer')], clip: ['#stripTitle', '#stripSvg', '#stripLegend'], pad: 14 } },
   die: { wide: { w: 1612, h: 900, steps: apart, clip: ['#stage'] }, phone: { w: 390, h: 1400, steps: [...apart, without('#answer')], clip: ['#stage'] } },
+  next: { wide: { w: 1180, h: 860, next: true, steps: costs, clip: ['#stage', '#panel'] }, phone: { w: 390, h: 1700, next: true, steps: [...costs, without('#answer', '.rail', '.top')], clip: ['#oldDie', '#panel .stages'], pad: 14 } },
 };
 async function shot([name, form, dark]) {
   const o = SHOTS[name][form], { ctx, page } = await open({ ...o, dark }), file = path.join(assets, `${name}${form === 'phone' ? '-phone' : ''}${dark ? '-dark' : ''}.jpg`);

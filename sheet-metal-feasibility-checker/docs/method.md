@@ -19,10 +19,12 @@ physics step by step; tests compare them with the engine.
 * [9. Round drawn cups](#9-round-drawn-cups)
 * [10. Material flow and forming limits](#10-material-flow-and-forming-limits)
 * [11. Ways of making and their price](#11-ways-of-making-and-their-price)
-* [12. For the meeting](#12-for-the-meeting)
-* [13. Grades](#13-grades)
-* [14. How it was tested](#14-how-it-was-tested)
-* [15. What it leaves out](#15-what-it-leaves-out)
+* [12. Tolerances](#12-tolerances)
+* [13. For the meeting](#13-for-the-meeting)
+* [14. Grades](#14-grades)
+* [15. Your own numbers](#15-your-own-numbers)
+* [16. How it was tested](#16-how-it-was-tested)
+* [17. What it leaves out](#17-what-it-leaves-out)
 
 ## 1. From the file to the answer
 
@@ -97,6 +99,7 @@ inside radius, the angle, the length and the direction are read from the faces. 
 |---|---|
 | Collar | a round wall around an opening, with one free ring at its end |
 | Emboss | a raised or sunk face, parallel to the sheet, closed all round, with rounded or sharp edges |
+| Half shear | a pin on one side and a recess with the same outline on the other, both with square walls |
 | Louvre, bridge | a curved shell with one free slit, or with two |
 | Lanced tab | a bend and a tab inside a slit that is open on three sides; wide ends of the slit are bend reliefs |
 | Countersink, counterbore | a cone or a step in the wall of an opening |
@@ -105,6 +108,16 @@ inside radius, the angle, the length and the direction are read from the faces. 
 
 Every opening is read from its walls, so a drilled hole, a slot, a window and sharp corners are told apart. A shape that fits
 none of these is shown as unknown, and the answer is then *Ask tooling*, never *Yes*.
+
+**Places that no press makes.** A recess with nothing behind it is a blind hole or a milled pocket, and a pin without a recess is metal
+that somebody has to add. Both stop the price, and the finding says what to draw instead. If the shape has to stay, agree to mill the recess, or to weld
+the pin on, after the press: then the sheet is judged without it, and every way of making it costs that step more. Milling one place counts as $0.80,
+and $0.80 again for every cm³ of metal; a pin that is welded on as $0.50. An area that is thinner than the rest is treated in the same way.
+Up to 0.3 mm and a fifth of the thickness a recess counts as a mark that can be stamped.
+
+**Edges.** A radius or a chamfer along a cut edge is taken off before the part is unfolded: the flat pattern has the size of the
+square edge, a hole has the diameter of its straight wall, and a bend is as long as the sheet is wide. A cylinder or a ring that the CAD
+program wrote in two halves, as SolidWorks does, is joined first, and so is a flat face that a split line cuts in pieces.
 
 **Corners and tubes.** Two walls that are both bent up and touch are a closed corner: no blank can be cut for it, so the app asks for a
 gap. Walls that run all the way round, and a sheet that is one round curve, are tubes; for a round one the app gives the
@@ -157,7 +170,8 @@ now and what it needs. Your STEP file is not changed.
 | No, not as it is drawn | Something stops the part, for example a corner without a radius |
 
 A price, a strip and a die are only given when the part is understood. Beside the answer stand the questions that are still open, and
-a list of what nobody has checked: strength in use, tolerances, burr side and marks, flatness, threads. That list is there after a *Yes* too.
+a list of what nobody has checked: strength in use, tolerances that were not entered, burr side and marks, flatness, threads. That list is there after a
+*Yes* too.
 
 **How sure.** *Fairly sure* needs a confirmed grade and your own presses. *Estimate* is the usual case. *Rough* means that something is
 only settled in the try-out: formed shapes, hems, a very thin drawn blank, or a high-strength grade.
@@ -267,6 +281,30 @@ FLC0 = (23.3 + 14.13·t) · n / 0.21 %        t up to 3 mm, n up to 0.27, at mos
 Other metals carry a typical value from tables, raised by 7.5 % for every mm above 1 mm, at most 15 %. To the left the curve follows constant
 thinning, to the right it rises with slope 0.6. Within 10 % of it a point counts as too close.
 
+**Rim of a collar.** Metal is moved, not made: a collar is pulled out of the sheet around a smaller hole.
+
+```
+d₀ = √(D² − V / (π/4·t))             V = volume of the finished ring, D = its outside diameter
+stretch = (d + D) / (2·d₀) − 1       of the edge of the small hole, up to the middle of the wall
+```
+
+A higher collar needs a smaller hole, so the edge of that hole is stretched further, and it cracks before anything else does. This is what a punched edge
+holds:
+
+| Grade | Stretch at most | Where it comes from |
+|---|---|---|
+| Soft steel, stainless, soft aluminium, brass, titanium | 138 % for a hole up to 5 t, 122 % at 10 t, 92 % at 20 t, 54 % at 50 t | table for low-carbon steel, punched hole, punch with a round nose; the other metals stretch about as far |
+| 5052-H32, 6061-T6 | 93 % up to 5 t, 80 % at 10 t | the same table, with the factor for hard aluminium |
+| S355MC, S420MC, S500MC | 80, 60 and 40 % | typical values: SSAB gives 110, 90 and 70 % for its grades with high edge ductility and says that they lie about 30 points higher |
+| DP600, DP800, DP1000 | 70, 52 and 51 % | the best public tests found. Four steels of 980 MPa tore between 15 and 51 %, so the app asks for the value of the mill |
+| S700MC, 1.4310, Cu-ETP, CuSn6 | not known | the app asks. Above 138 % it says no, because soft sheet does not hold that either |
+
+Small cracks begin at these values. The app keeps a tenth of the small hole in reserve, and suggests the highest collar that then holds, in steps of 0.05 mm.
+A drilled and deburred hole holds more, but it is made outside the press. The hole expansion that you enter for a grade counts first (section 15).
+
+The small hole must not be too small for its punch either: in 2 mm stainless steel the smallest punch has 2.2 mm, which allows a collar for M4 of at most
+2.7 mm. Three threads are the usual minimum. When the collar holds fewer, the finding says so and names the next thickness that has room for them.
+
 ## 11. Ways of making and their price
 
 | Way | Offered when | Machine time |
@@ -307,12 +345,14 @@ the role of a toolmaker. No public price list for dies was found, and quotes of 
 | Design | $1,800 + $700 a station |
 | Steel, plates and bought parts | $1,500 + $9 a kg of the die |
 | Cutting punches and their openings | $450 a punch + $3 a mm of cut |
+| Spring pins that push slugs off | $40 each |
 | Bending tools | $1,200 a bend + $12 a mm of bend; half of it for a restrike |
 | Drawing tools | $3,000 a draw + $35 a mm of diameter |
-| Forming tools | collar $2,400, emboss $1,900, louvre $2,200, bridge $2,200, lanced tab $2,100, countersink $1,300 |
+| Forming tools | collar $2,400, emboss $1,900, louvre $2,200, bridge $2,200, lanced tab $2,100, half shear $900, countersink $1,300 |
 | Side cam | $5,000 each |
 | Assembly | $900 a station |
-| Sensors for feed and part-out | $1,200 |
+| Stock guides and stop for the first strip | $400 |
+| Sensors for feed, part-out and stripper | $1,200 |
 | Try-out | 12 % of the lines above; × 1.25 for stainless, aluminium and titanium, × 1.7 for advanced high-strength steel, and + 0.5 for a drawn part |
 | Checking gauge and first samples | $2,000 + $800 |
 | Spare punches | 5 % of the punches |
@@ -397,18 +437,120 @@ thickness for a fast press. Enter your own presses and only those are used.
 | 1000 t, two-point | 3800 × 1500 | 900 | 500 | 10 to 18 | 13 | 514 | starting value |
 <!-- end presses -->
 
-## 12. For the meeting
+## 12. Tolerances
 
-* **Tolerances.** For the usual pairs of features the app says whether a die or a press brake holds your tolerance, and if not, what would: piercing after the
-  bend, a side cam, a restrike. A die is expected to hold ±0.05 mm for a hole or between two holes on one face, ±0.15 mm from a hole to a bend, ±0.2 mm
-  across one bend, ±0.3 mm across two, ±0.2 mm for the edge of a flange, ±0.2 mm flatness over 100 mm, and ±1° or better for an angle; a press brake 1.5 to 2 times as
-  much. Values grow with the thickness above 3 mm and for advanced high-strength steel. They are starting values: your shop measures its own.
-* **Two versions of a part.** The app finds where the new file lies, pairs bends, openings, shapes, reliefs and outlines, and lists what changed as
-  dimensions. It checks every agreed change against the new file. When a die exists for the old version, both strips are designed in the same
-  layout and compared punch by punch: which stations have to be opened, and which stay.
+**From the file.** A STEP AP242 file can carry dimensions, geometric tolerances and datums as data, which CAD systems call PMI. The app reads
+them the way the [CAx-IF practice](references.md#tolerances) describes: sizes, distances and angles with plus and minus or a fit such as H8, and
+position, profile, flatness, perpendicularity and the other geometric tolerances with their datums. It finds the faces they belong to, tells
+whether these are openings, cut edges, bends or flat faces, and counts the bends between them, because every bend adds its own error. A note that
+is only drawn as lines is counted, not read. In a file without PMI you enter the tight ones by hand.
+
+**What is held.** What is cut follows the machine that cuts it, what is bent the one that bends it. Values in mm are plus or minus, flatness is
+the height of the zone over 100 mm. In one stroke: a die that cuts the hole and the outline together.
+
+<!-- held -->
+| Between | Die | Die, one stroke | Fine blanking | Punching machine | Laser | Press brake |
+|---|--:|--:|--:|--:|--:|--:|
+| Size of an opening | ±0.05 mm | ±0.05 mm | ±0.02 mm | ±0.05 mm | ±0.1 mm | – |
+| Two holes on one flat face | ±0.05 mm | ±0.05 mm | ±0.03 mm | ±0.1 mm | ±0.1 mm | – |
+| Hole to a cut edge, or two cut edges, of one flat face | ±0.1 mm | ±0.05 mm | ±0.05 mm | ±0.15 mm | ±0.1 mm | – |
+| Hole to the outside of a bend | ±0.15 mm | – | – | – | – | ±0.3 mm |
+| Two holes or edges with one bend between them | ±0.2 mm | – | – | – | – | ±0.4 mm |
+| Two holes, edges or flanges with two bends between them | ±0.3 mm | – | – | – | – | ±0.6 mm |
+| Edge of a flange to the bend | ±0.2 mm | – | – | – | – | ±0.3 mm |
+| Angle of a bend | ±1° | – | – | – | – | ±1° |
+| Flatness over 100 mm | 0.2 mm | – | – | – | 0.3 mm | 0.3 mm |
+<!-- end held -->
+
+Above 3 mm of sheet the values grow by 10 % for every mm. For bent sizes in advanced high-strength steel they are half as much again. Over more
+than two bends they grow by (bends + 1) / 3. An angle is held as closely as the springback of the grade varies, or as closely as your own test
+strips vary, and never closer than 1°. All of them are starting values of this app. Those for laser and press brake lie close to the published ones of a
+sheet metal shop. Your shop's own measurements count more.
+
+**When that is not enough,** the app names what would hold it and what that costs, tries it on the part, and lets you agree it as a change. The
+other change is always the wider tolerance.
+
+<!-- ways -->
+| Way out | For | Then holds | Starting value |
+|---|---|--:|--:|
+| A shaving station | Size of an opening | ±0.02 mm | $2,800 |
+| Reaming it after the press | Size of an opening | ±0.02 mm | $0.15 a part |
+| Piercing both with one punch holder | Two holes on one flat face | ±0.03 mm | care in the die |
+| Cutting both in one station | Hole to a cut edge, or two cut edges, of one flat face | ±0.05 mm | care in the die |
+| A station that pierces it after the bend | Hole to the outside of a bend; two holes or edges with one bend between them; two holes, edges or flanges with two bends between them | ±0.1 mm | $2,010 |
+| Trimming the flange after the bend | Edge of a flange to the bend | ±0.1 mm | $7,610 |
+| A restrike station | Angle of a bend | ±0.5° | $3,020 |
+| A flattening station | Flatness over 100 mm | 0.1 mm | $3,360 |
+| Drilling it after bending | Hole to the outside of a bend; two holes or edges with one bend between them; two holes, edges or flanges with two bends between them | ±0.1 mm | $0.15 a part |
+| A press brake that measures the angle | Angle of a bend | ±0.5° | ask the shop |
+<!-- end ways -->
+
+The price of a restrike is for one bend of 50 mm. An opening on a bent flange needs a side cam as well.
+
+* A tolerance to one side, such as +0.1 / 0, counts as half of its width, because the tool can aim at its middle.
+* A round position zone of Ø0.4 mm lets the hole be off by 0.14 mm in both directions at once: 0.4 / 2 / √2.
+* Perpendicularity of a flange is turned into an angle over its height, and shared by the bends between the two faces.
+* A tolerance that asks several questions, such as a position to a bend and to an edge, gets the answer to the hardest one.
+* The thickness of the sheet, the depth of a countersink and a position without a datum get no answer, but the reason why.
+
+**A dimension that differs from the model** is a finding of its own. The tool is made from the model, the part is measured against the dimension.
+
+**The title block.** Most drawings carry a line such as ISO 2768-m, and it counts for every size over a bend too. The app works out what it asks of
+each opening, angle, flange and width of the part, with the tables of ISO 2768-1:1989, and compares that with what is held. If a class is too close, it
+names the one that is held: for the whole part, or only for sizes over a bend, as the Japanese standard for press-worked parts does it. ISO 2768:2026
+took the place of the 1989 edition in November 2026. It covers sizes only and no longer says that a part outside the general tolerance is not rejected by
+itself, so agree on what counts.
+
+**Tried on** 15 public AP242 files of NIST. Its sheet metal plate STC-09 has two pockets that stop half way, so the answer is *Ask tooling*. Once it
+is agreed to mill them after the press, 41 of its 47 tolerances get an answer and six a reason. With a blanking die 38 of the 41 are held.
+
+## 13. For the meeting
+
+* **Tolerances**, as in [section 12](#12-tolerances): which are held, which need an extra step, and what the title block asks.
+* **Two versions of a part.** The app finds where the new file lies, pairs bends, openings, shapes, reliefs, outlines and the places that no press
+  makes, and lists what changed as dimensions. Click a change to see it on the part. Every agreed change is checked against the new file. An
+  agreed step that no model shows, such as a hole that is made after bending, is carried over, as long as the same finding stands at the same
+  place. What the new version means for a die that exists, or is on its way, is worked out as described below.
 * **The page to sign** carries the answer, the price range, what was agreed, what is open and what was not checked.
 
-## 13. Grades
+**The new version in the old die.** The old die counts as made for the old version with the changes that were agreed for it. If it was made for the old
+file as drawn, one click compares with that die instead, and the difference can be large: on the sample bracket about $3,500 against $28,000, because one
+agreed change makes the pitch longer. A change is cheap as long as the die can stay, so the new version is laid into the old die first:
+
+1. It gets the same layout, the same pitch and the same side up, the part and its tabs lie where the old die has them, and every tool keeps its station
+   wherever the rules of the strip still allow it. Only when no strip works that way does it get its own best layout, and then the answer is another die.
+2. Both strips are compared tool by tool. A tool stays when it has the same outline, or the same radius, angle and length, at the same place in the
+   same station. Often there are two ways to see a change: one hole moves, or the hole stays and everything else moves. The app tries the shifts that most
+   tools share and takes the cheapest one.
+3. Every station that changes gets its reason and what it needs:
+
+   | Needs | When |
+   |---|---|
+   | A tool comes out | A punch, a bending tool or a pilot is not needed any more. The plates stay |
+   | Steel is taken away | The new opening swallows the old one, or lies where the plate is still whole. A pocket gets deeper or wider |
+   | New inserts | Part of the old opening would stay open beside the new one, so steel is missing. That place is cut out and filled in the die plate, the stripper and the punch plate |
+
+   A pilot stands in every station after the one that makes its hole, so a pilot hole that moves opens nearly the whole die. The pocket under a flange or
+   a formed shape is also needed in every later station.
+4. When the pitch changes, the die needs more stations, or the part lies differently in the strip, all stations change. The answer then counts
+   the tools that keep their shape.
+
+**What the change costs, by how far the die is.** The amounts are made of the same prices as a new die, in [section 11](#11-ways-of-making-and-their-price), so your own
+prices count here too:
+
+| Stage | What is counted |
+|---|---|
+| Before the design: nothing is drawn yet | The difference between the prices of the two dies |
+| Before heat treatment: the plates are machined but still soft, no punch is made | The same difference, the design that is lost for the stations that change, and an insert for each station where steel is missing |
+| After the steel is cut: punches, openings and plates are finished | New tools with their openings, openings that are cut again for tools that move, design, inserts and assembly of these stations, the stock guides when the strip gets wider, trying it out, and new samples. Never more than a new die |
+
+When all stations change, all plates count instead of the inserts. Two shares are values of this app: cutting an opening again costs half as much as its tool, and a
+station in which only a pilot, a pocket or a removed tool changes counts as a quarter of a station. The order of the work, with design, machining, heat
+treatment and finishing, is described by *The Fabricator* ([references](references.md)). No public source was found that gives amounts by stage, so ask your
+toolmaker and compare. What it leaves out: openings that are welded up instead of filled with an insert, empty stations that were kept free for changes, and
+the time in which the die makes no parts.
+
+## 14. Grades
 
 Typical values from handbooks, standards and mill data sheets. They are good enough to compare designs and ways of making. For a decision, use the values of your
 mill certificate: enter the grade under **Your shop data**.
@@ -472,23 +614,126 @@ mill certificate: enter the grade under **Your shop data**.
 `R / V` is the inside radius that air bending gives, as a share of the V-die opening. The springback band is the starting value; see
 [section 8](#8-bending-radius-springback-force).
 
-## 14. How it was tested
+## 15. Your own numbers
+
+Every shop builds on numbers of its own, and most limits of this app are starting values. **Your shop data** replaces them. An own number counts at
+once in the findings, in the suggested changes, in the strip and the die, in the price and in the rule book. The finding then says "Your shop asks for"
+instead of naming a public source, and the full report lists every own number beside the one it replaces. What is left empty keeps the starting value.
+
+* **Money**: currency and exchange rate, the years over which a tool is paid off, the cost of an hour, and every price that a die is built from. The
+  range of the price gets narrower with every one of the ten main prices that is your own, because it then no longer covers the difference between shops.
+* **Presses**: force, table, height, stroke, speed and rate. The die is laid out for the cheapest one that passes every test.
+* **Grades**: a grade that behaves like a known one, with the values of your certificate, the hole expansion among them, your price, your cutting
+  clearance and the thicknesses you have in stock. A part in another thickness then gets the question whether to buy the sheet or to take the next one from stock.
+* **Measured springback**: it replaces the band of the grade, as described in [section 8](#8-bending-radius-springback-force).
+* **Limits**, two for most of them: below the first the part has to change, below the second the app only advises it. When only one of the two is
+  given, the other one follows, so that the first is never stricter than the second.
+* **Punches and V-dies in stock**: a hole in a size you have needs no special punch, and a bend on the press brake uses a V-die you have. When the widest
+  of them is narrower than 6 times the sheet, the press brake is ruled out.
+* **Tolerances you hold**: for every machine what it holds in series, in place of the table in [section 12](#12-tolerances).
+
+The page keeps all of it in the browser. "Save to a file" writes a small JSON file for colleagues, for Python (`shop="shop.json"`) and for the command line
+(`--shop shop.json`). It can also be written by hand. Prices and rates in it are in US dollars; a number that makes no sense is left out.
+
+```json
+{
+  "currency": "EUR", "fx": 0.92, "years": 5,
+  "rates": {"laser": 95, "brake": 60},
+  "prices": {"punch": 600, "tryout": 0.15},
+  "limits": {"holeEdge": {"must": 1.5, "better": 3}, "steel": {"must": 8}},
+  "sizes": {"punch": [3, 4, 5, 6.6], "vdie": [8, 12, 16]},
+  "hold": {"hole": {"die": 0.03}, "angle": {"brake": 1.5}},
+  "materials": [{"id": "own-a", "like": "dc01", "short": "DC01 mill A", "Rm": 320, "clear": 0.08, "stock": [1, 1.5, 2]}]
+}
+```
+
+**Limits**
+
+<!-- ownlimits -->
+| Limit | Key | Starting value | Where it counts |
+|---|---|---|---|
+| Opening to a bend, at least. Round holes. All others get 0.5 t + R more | `holeBend` | 1.5 t, better 2 t | Finding and suggested change |
+| Opening to an edge, at least | `holeEdge` | 1 t, better 2 t | Finding and suggested change |
+| Opening to the next opening, at least | `holeHole` | 1 t, better 2 t | Finding and suggested change |
+| Narrowest strip of the part, at least | `web` | 1 t, better 1.5 t | Finding and suggested change |
+| Flange in a die, at least | `flangeDie` | 3 t + R | Finding and suggested change |
+| Flange on a press brake, at least. V: opening of the V-die. Never below 4 t | `flangeBrake` | 0.7 × V | Finding and suggested change |
+| Formed shape to an edge or a bend, at least. Also to an opening. A lanced tab gets two thirds of it, and so does a half shear to an edge or an opening | `shape` | 1.5 t, better 3 t | Finding and suggested change |
+| Depth of an emboss, soft grades, at most | `emboss` | 3 t | Finding and suggested change |
+| Depth of an emboss, other grades, at most | `embossHard` | 2 t | Finding and suggested change |
+| Height of a collar, at most | `collar` | 2 t | Finding and suggested change |
+| Height of a louvre, at most | `louvre` | 5 t | Finding and suggested change |
+| Width of a lanced tab, at least | `lance` | 3 t | Finding and suggested change |
+| Height of a half shear, at most | `half` | 0.6 t | Finding and suggested change |
+| Die steel between two openings, at least. A precision die for thin, small parts keeps its own | `steel` | 3 t + 2 mm, at least 5 mm | Strip, die and press |
+| Smallest pilot, at least. Never below 2 t. A precision die keeps its own | `pilot` | 4, 6 or 8 mm, by size and sheet | Strip, die and press |
+| Narrowest punch with a spring pin, at least. The pin pushes the slug off the punch. Below 6 mm there is no room for one | `slug` | 6 mm | Strip, die and press |
+| Highest lift of the strip, at most | `lift` | 50 mm | Strip, die and press |
+| Longest blank cut in one die, at most | `blank` | 800 mm | Ways of making it |
+| Share of the press force in use, at most | `load` | 80 % | Strip, die and press |
+<!-- end ownlimits -->
+
+**Prices of a die**
+
+<!-- ownprices -->
+| Price | Key | Starting value |
+|---|---|--:|
+| Design, once | `design0` | $1,800 |
+| Design, every station | `designSt` | $700 |
+| Assembly, every station | `station` | $900 |
+| Bought parts, once | `steel0` | $1,500 |
+| Plates, every kg | `kg` | $9 |
+| Sensors for the strip | `sensors` | $1,200 |
+| Stock guides and stop for the first strip | `entry` | $400 |
+| Try-out, added on top | `tryout` | 12 %, as 0.12 |
+| Checking gauge | `gauge` | $2,000 |
+| First samples | `samples` | $800 |
+| Punch with its opening | `punch` | $450 |
+| Every mm of cutting edge | `wire` | $3 |
+| Spring pin that pushes a slug off | `pin` | $40 |
+| Spare punches | `spare` | 5 %, as 0.05 |
+| Sharpening the die once | `grind` | $400 |
+| Strokes between sharpenings | `grindEvery` | 60,000 |
+| Bending tool | `bend` | $1,200 |
+| Every mm of its bend | `bendMm` | $12 |
+| Drawing tool | `draw` | $3,000 |
+| Every mm of its diameter | `drawMm` | $35 |
+| Side cam | `cam` | $5,000 |
+| Tool for a collar | `collar` | $2,400 |
+| Tool for an emboss | `emboss` | $1,900 |
+| Tool for a louvre | `louvre` | $2,200 |
+| Tool for a bridge | `bridge` | $2,200 |
+| Tool for a lanced tab | `lance` | $2,100 |
+| Tool for a half shear | `half` | $900 |
+| Tool for a countersink | `sink` | $1,300 |
+| Shaving a hole to size | `shave` | $2,500 |
+| Pressing a bent part to size | `sizing` | $2,500 |
+| Flattening station | `flatten` | $3,000 |
+| Drilling or tapping one hole | `drill` | $0.15 |
+| Milling one place, and again for every cm³ | `mill` | $0.8 |
+| Welding on one pin or block | `attach` | $0.5 |
+<!-- end ownprices -->
+
+The keys for the tolerances are those of the command line: `hole`, `hole-hole`, `hole-edge`, `hole-bend`, `hole-hole-1`, `hole-hole-2`, `edge-bend`, `angle` and
+`flat`, each with `die`, `compound` (hole and outline in one stroke), `fine`, `turret`, `laser` or `brake`.
+
+## 16. How it was tested
 
 | Test | What it shows |
 |---|---|
-| `node tests/js/run.mjs` | About 9,600 checks on 7 sample parts and 68 test parts: every answer, finding and price range is the expected one, every rule of the rule book is reached by a part with a known fault, every suggested change works, every strip and die passes its own checks, and every saved file can be read back |
+| `node tests/js/run.mjs` | About 13,000 checks on 7 sample parts and 81 test parts, and on 38 changed files of them (new versions, and faces cut in pieces): every answer, finding and price range is the expected one, every rule of the rule book is reached by a part with a known fault, every suggested change works, every strip and die passes its own checks, and every saved file can be read back |
 | `pytest` in `python/` | The page's engine from Python, and the readable Python modules for reading, unfolding and material physics against it, part by part |
-| OpenCascade | 73 strips and 73 die sets of 45 parts in eight grades, opened in a real CAD kernel: all solids valid, no two parts overlap |
+| OpenCascade | 76 strips and 76 die sets of 47 parts in eight grades, opened in a real CAD kernel: all solids valid, no two parts overlap |
 | Fold-back proof | Every flat pattern folded into the part again and compared with the model, on every file you open |
 
 The app was also reviewed twice, by AI agents in the role of a toolmaker with 20 to 30 years in the trade and of a designer in their first two years. Version 2.0 is built on
 their 70 points. That is no replacement for a real toolmaker: no strip or die from this app has been built and run yet, and the prices were not compared with quotes.
 
-## 15. What it leaves out
+## 17. What it leaves out
 
 * **Strength in use.** Only the making is judged.
 * **Forming simulation.** Drawing is judged with formulas for round cups. Wrinkles, tears and exact thinning need a simulation.
-* **Tolerances and surface** are not read from the file. You enter what matters.
-* **Flatness, burr side, marks, coating, threads**: named in the list of what was not checked.
+* **Surface finish** is not read from the file, and tolerances only from AP242 files with PMI. Enter the tight ones of other drawings.
+* **Burr side, marks, coating, threads**: named in the list of what was not checked, as is flatness without a tolerance for it.
 * **Coils.** Grades vary from coil to coil, most of all in springback.
 * **Prices** are estimates to compare ways of making, not quotes.

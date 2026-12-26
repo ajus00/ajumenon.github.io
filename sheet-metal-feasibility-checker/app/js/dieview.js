@@ -9,7 +9,7 @@ const GROUP = { lower: 'lower', eject: 'lower', lift: 'lower', liftspring: 'lowe
 export const GROUPS = [['upper', 'Upper half'], ['stripper', 'Stripper'], ['strip', 'Strip'], ['lower', 'Lower half']];
 // layer in the taken-apart view, counted from the die plate
 function layer(c) {
-  const k = c.key || '', n = c.name;
+  const k = c.key || '', n = c.name; if (k.startsWith('sg')) return { upper: 4.1, stripper: 2.6 }[c.grp] ?? 0; // spring pins stay in their punch or plate
   switch (c.grp) {
     case 'lower': return k === 'riser' ? -1.9 : c.role === 'screw' || /cap|housing/i.test(n) || c.role === 'spring' ? -2.6 : /shoe/i.test(n) || k === 'post' ? -1.25 : c.role === 'bend' || c.role === 'draw' ? 0.55 : 0;
     case 'liftspring': return -0.7; case 'lift': return 0.75; case 'eject': return c.role === 'spring' ? -1.9 : 0.95;

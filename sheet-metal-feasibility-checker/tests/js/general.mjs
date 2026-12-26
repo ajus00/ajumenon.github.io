@@ -10,7 +10,6 @@ import { anchors, column, crossings, places } from '../../app/js/names.js';
 import { WORDS } from '../../app/js/glossary.js';
 import { DRAWN, howItWorks, wordPic } from '../../app/js/wordpics.js';
 import { wordsHtml } from '../../app/js/export.js';
-import { judge, points, tolerances } from '../../app/js/meeting.js';
 
 const T = new Report('general'), near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
 // the same bracket in three other files
@@ -56,13 +55,6 @@ for (const m of Mt.MATERIALS) { const r = run(l, setOf(m.id, 2e4)), broken = tex
   const p = open('tests/parts', '14-good-bracket'), at = (mat, more) => run(p, setOf(mat, 1e5, more)), idea = r => cheaper(r).find(q => q.kind === 'angle'), u = r => r.res.rec.chosen.o.unit(1e5), tight = at('s355mc'), calm = at('s355mc', { own: { s355mc: [{ t: 2, R: 2, angle: 90, vals: [1, 1.2] }] } }), w = idea(tight);
   T.ok('a wider tolerance of the angle saves the restrike', w && w.label === '±1° on the angles instead of ±0.5°' && w.save > 0 && w.save < u(tight) - u(calm), `${JSON.stringify(w)}, really ${u(tight) - u(calm)}`); T.ok('the finding says it too', tight.res.issues.find(i => i.code === 'springback').detail.includes('If ±1° is enough on the drawing, the bend needs no second hit'));
   T.ok('not when the drawing needs the angle', !idea(at('s355mc', { tol: [{ kind: 'angle', tol: 0.5 }] }))); T.ok('not without a restrike', !idea(at('dc01')) && !idea(calm)); const c = run(open('samples', 'u-channel'), setOf('al6061t6', 2e4)); T.ok('not for a radius that has to change first', !idea(c) && !c.res.issues.find(i => i.code === 'springback').detail.includes('is enough on the drawing'));
-}
-// a tolerance is judged for the part as it is now: only what the user entered is kept
-{
-  const p = open('tests/parts', '14-good-bracket'), asked = [{ kind: 'angle', tol: 0.5 }, { kind: 'hole-bend', tol: 0.2 }], at = (mat, V, more) => { const r = run(p, setOf(mat, V, { tol: asked, q: {}, ...more })); return { res: r.res, set: r.set, kept: {}, alts: [] }; }, say = a => tolerances(a).map(x => (x.ok ? 'yes' : x.can ? 'with more' : 'no'));
-  T.same('tolerances in mild steel, a strip', say(at('dc01', 1e5)), ['with more', 'yes']); T.same('S355MC is hit twice anyway', say(at('s355mc', 1e5)), ['yes', 'yes']); T.same('DP600 varies more, and a second hit is planned already', say(at('dp600', 1e5)), ['no', 'with more']); T.same('without a die', say(at('dc01', 200)), ['no', 'no']);
-  const a = at('dc01', 1e5), t = judge(a.res, asked[0]); T.ok('the answer names amounts with their unit', t.title.startsWith('Not as planned: about ±1°. ±0.5° needs a restrike station, about $') && !/\d °/.test(t.title), t.title); T.ok('what cannot be held as planned is a point of the meeting', points(a).some(x => x.text === 'Angle of a bend: ±0.5°' && x.why === t.title), points(a).map(x => x.text).join('; '));
-  const b = at('dc01', 1e5, { mods: [{ type: 'material', id: 's355mc' }] }); T.same('another grade changes the answer of the same list', say(b), ['yes', 'yes']);
 }
 // how much lower a cup has to be to save a draw: the metal of its wall is what the blank gets smaller by
 for (const [dir, n, m] of [['tests/parts', '05-cup', 'dc01'], ['samples', 'drawn-cup', 'dc04'], ['tests/parts', 's13-thin-cup', 'dc01']]) {

@@ -1,9 +1,9 @@
 """The reader in plain Python: STEP file in, thickness, bends and flat pattern out.
 
 This is the readable twin of the first half of the app's engine, for learning and for use without Node.js. It handles
-flat and bent parts and finds the walls of a round cup. Threaded collars, embosses, louvres, lanced tabs and drawn pans
-are read by the app's engine alone: use :func:`~sheetmetal_checker.engine.check` for them, and for every answer about
-making the part.
+flat and bent parts and finds the walls of a round cup. Threaded collars, embosses, half shears, louvres, lanced tabs,
+drawn pans and models with rounded or chamfered edges are read by the app's engine alone: use
+:func:`~sheetmetal_checker.engine.check` for them, and for every answer about making the part.
 
 >>> from sheetmetal_checker import load_part
 >>> part = load_part("samples/tray.step")

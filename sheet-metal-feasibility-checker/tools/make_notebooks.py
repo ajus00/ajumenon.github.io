@@ -155,7 +155,8 @@ for f in better.save(tempfile.mkdtemp()):
 ## Compare two versions
 
 After CAD has changed the part, the new file can be compared with the old one: what is different, which of the changes
-the old file needed are done, and which stations of an existing die have to be opened.
+the old file needed are done, which stations of an existing die have to be opened, and what that costs. The later the
+change, the dearer it is.
 """),
     code('''V = ROOT / "tests" / "parts"
 q = compare(V / "02-bracket-slots.step", V / "20-bracket-holes-moved-4.5.step")
@@ -163,9 +164,12 @@ for c in q["changes"]:
     print(f"{c['what']}: {c['was']} to {c['now']} {c['unit']}")
 for c in q["agreed_changes"]:
     print(f"{c['state']}: {c['change']}")
-print(q["existing_die"]["answer"])'''),
+die = q["existing_die"]
+print(die["answer"])
+for s in die["cost_of_the_change"]:
+    print(f"{s['stage']}: about ${s['amount']:,.0f}")'''),
     md("""
-## All seven samples
+## All seven sample parts
 """),
     code('''MATS = {"faulty": "dc01", "tray": "dc01", "l-bracket": "dc01", "z-bracket": "dc01", "u-channel": "al6061t6",
         "flat-plate": "dc01", "drawn-cup": "dc04"}
@@ -189,7 +193,7 @@ follows the model through the four steps that turn it into a flat pattern the ru
 3. **Recognise sheet metal**: thickness, the two skins, bends and their radii.
 4. **Unfold**: bend allowance with the DIN 6935 K-factor, faces laid flat into one outline.
 
-The code here is the plain Python twin of the app's reader. The tests compare both on 41 parts. Threaded collars,
+The code here is the plain Python twin of the app's reader. The tests compare both on 60 parts. Threaded collars,
 embosses, louvres, lanced tabs and drawn pans are read by the app's engine alone.
 """),
     code(SETUP),

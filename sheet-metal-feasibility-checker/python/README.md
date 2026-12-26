@@ -36,7 +36,7 @@ better.save("faulty-checked")                # report, page to sign, data, DXF, 
 better.at_volume(500_000).strip["layout"]    # the same part at another volume
 better.cheaper                               # what would make it cheaper, and by how much
 check("part.step", material={"like": "dc01", "short": "Our DC01", "Rm": 310}, shop="shop.json")   # your own data
-compare("part-A.step", "part-B.step")        # what changed between two versions
+compare("part-A.step", "part-B.step")        # what changed, and what that costs in a die for the old version
 
 part = load_part("../samples/u-channel.step")  # the Python reader: part.bends, part.flat, part.mesh, part.model
 ```
@@ -45,7 +45,8 @@ part = load_part("../samples/u-channel.step")  # the Python reader: part.bends, 
 
 ```bash
 python -m sheetmetal_checker ../samples/tray.step -m dc04 -v 50000 --accept-all --out tray-checked --plots figures
-python -m sheetmetal_checker new.step --old old.step
+python -m sheetmetal_checker new.step --old old.step      # what changed between two versions, and what it means for the die
+                                                          # --old-changed: a die for the old version with the changes it needed
 sheetmetal-check ../samples/tray.step --rules        # every rule with formula, numbers and source
 sheetmetal-check --materials
 ```
@@ -71,7 +72,7 @@ folder, seven worked examples in [notebooks](notebooks).
 pytest
 ```
 
-`tests/reference` holds what the engine says about 53 parts and 21 grades (`npm run reference` in `tests/js` writes it);
+`tests/reference` holds what the engine says about 60 parts and 21 grades (`npm run reference` in `tests/js` writes it);
 the Python modules have to agree. With CadQuery installed, the solids of strip and die are also opened in OpenCascade.
 `test_docs.py` runs the Python examples of the guides.
 

@@ -3,11 +3,11 @@
 //   node tests/js/rules.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { evaluate, planTooling } from '../../tools/engine.mjs';
+import { acceptAll, evaluate, planTooling } from '../../tools/engine.mjs';
 import { check } from '../../tools/check.mjs';
 import { RULES, RULEBOOK, ruleOf, sourceOf } from '../../app/js/rulebook.js';
 import { PARTS, RULE_PARTS, SAMPLES } from './cases.mjs';
-import { Report, open, read, root, run, setOf } from './lib.mjs';
+import { Report, names, open, read, root, run, setOf } from './lib.mjs';
 
 const T = new Report('rules'), files = new Map(), part = (dir, name) => files.get(name) || files.set(name, open(dir, name)).get(name), seen = new Map();
 const look = (dir, name, mat, volume, more) => { const p = part(dir, name), r = evaluate(p.an, p.base, setOf(mat, volume, more)); for (const i of r.issues) { if (!seen.has(i.code)) seen.set(i.code, new Set()); seen.get(i.code).add(i.src); } return r; };
@@ -28,6 +28,30 @@ for (const c of RULE_PARTS) { const res = look('tests/parts', c.name, c.mat, c.v
   const p = part('tests/parts', 'r15-small-hole'), base = look('tests/parts', 'r15-small-hole', 'dc01', 1e5), big = base.meas.holes.filter(h => h.w > 5), [a, b] = big, to = (h, q) => ({ mods: [{ type: 'moveHole', hole: h.id, dx: q[0] - h.c[0], dy: q[1] - h.c[1] }] });
   T.same('r15: two holes of 8 mm', big.length, 2); const over = look('tests/parts', 'r15-small-hole', 'dc01', 1e5, to(a, [b.c[0] + 3, b.c[1]])), out = look('tests/parts', 'r15-small-hole', 'dc01', 1e5, to(a, [a.c[0], a.c[1] + 19])); T.ok('r15: a hole moved onto the other one', over.issues.some(i => i.code === 'hole-overlap' && i.sev === 'critical')); T.ok('r15: a hole moved over the edge', out.issues.some(i => i.code === 'hole-out' && i.sev === 'critical'));
   T.ok('r15: the command line tool sees it too', has(move(0, 19, a.id), 'hole-out') && !has(move(0, 0, a.id), 'hole-out')); T.ok('r15: read once', p.an.t === 2);
+}
+
+// ---------- the flat part of a model with half shears, marks or broken edges ----------
+// a pin leaves the outline as it is, a mark is no opening, and an edge that is rounded or chamfered counts as square
+for (const [name, w, l, holes, shapes] of [['r25-half-shears', 60, 100, [8, 8], 2], ['r26-half-shears-wrong', 60, 100, [8, 8], 3], ['r29-marks-and-counterbore', 40, 80, [6.6, 8], 0], ['r30-rounded-edges', 50, 73.98, [6.6, 6.6], 0], ['r31-chamfered-edges', 50, 80, [8, 8], 0]]) {
+  const p = part('tests/parts', name), res = evaluate(p.an, p.base, setOf('dc01', 1e5)), q = p.an.flat.minRect, got = [Math.min(q.w, q.h), Math.max(q.w, q.h)], size = got.map(v => v.toFixed(2)).join(' × '); T.ok(`${name}: the flat part is ${w} × ${l} mm`, Math.abs(got[0] - w) < 0.02 && Math.abs(got[1] - l) < 0.02, size);
+  T.same(`${name}: its holes`, res.meas.holes.map(h => +h.d.toFixed(2)).sort((a, b) => a - b), holes); T.same(`${name}: its formed shapes`, res.meas.features.length, shapes);
+}
+
+// ---------- places that are made after the press ----------
+// a blind hole, a thinner area and a pin on top stop the answer until it is agreed how they are made. Then the sheet is judged
+// without them, and every way of making it costs the same amount more
+for (const [name, how, title, cm3] of [['r12-milled-pocket', 'mill', 'Pocket 20 × 30 is milled after the press', 0.6], ['r28-pin-on-top', 'attach', 'Pin Ø6 is added after the press', null], ['r32-milled-edge', 'mill', 'The area that is only 1.2 mm thick is milled after the press', 0.48]]) {
+  const p = part('tests/parts', name), was = evaluate(p.an, p.base, setOf('dc01', 1e5)), i = was.issues.find(x => x.stop), f = i && (i.fixes || [])[0]; if (!T.ok(`${name}: the finding offers a way out`, f && f.mod.type === how, i && i.title)) continue;
+  T.ok(`${name}: nobody accepts it by accident`, f.opt && evaluate(p.an, p.base, setOf('dc01', 1e5, { mods: acceptAll(p.an, p.base, setOf('dc01', 1e5)).changes.map(c => c.mod) })).stop); const r = run(p, setOf('dc01', 1e5, { mods: [f.mod] })), said = r.res.issues.find(x => x.code === i.code), more = how === 'mill' ? 0.8 * (1 + cm3) : 0.5;
+  T.ok(`${name}: agreed, it is only good to know`, said && said.sev === 'info' && said.title === title, said && said.title); T.ok(`${name}: it is in the price`, f.note.includes(`$${more.toFixed(2)}`) && said.detail.includes(`$${more.toFixed(2)}`) && r.res.opts.list.every(o => o.extra >= more - 1e-6 && o.extra < more + 0.6), `${more.toFixed(2)}: ${r.res.opts.list.map(o => `${o.id} ${o.extra.toFixed(2)}`).join(', ')}`);
+  T.ok(`${name}: the answer names the step`, r.res.answer.key === 'yes' && r.res.answer.adds.some(x => x.id === how), r.res.answer.line); T.ok(`${name}: the strip and the die are those of the sheet`, r.plan && r.plan.win && r.die && r.die.checks.every(c => c.st !== 'bad') && r.res.meas.holes.length === was.meas.holes.length, r.plan && r.plan.fail);
+}
+
+// ---------- round faces in two halves ----------
+// SolidWorks writes a full cylinder as two half cylinders. The part is the same, so the findings are the same.
+for (const name of names('tests/parts/split')) {
+  const look = p => { const r = evaluate(p.an, p.base, setOf('dc01', 1e5)); return { answer: r.answer.key, thick: +p.an.t.toFixed(3), shapes: (p.an.features || []).map(x => x.kind), flat: p.an.flat ? +p.an.flat.area.toFixed(0) : null, issues: r.issues.map(i => `${i.code} ${i.sev} ${i.title}`).sort() }; }, whole = part('tests/parts', name), halves = open('tests/parts/split', name);
+  T.ok(`split/${name}: more faces in the file`, (halves.text.match(/ADVANCED_FACE/g) || []).length > (whole.text.match(/ADVANCED_FACE/g) || []).length); T.same(`split/${name}: the same answer as in one piece`, look(halves), look(whole));
 }
 
 // ---------- openings beside a formed shape ----------
@@ -57,8 +81,8 @@ for (const [name, lo, hi] of [['s07-hem-open', 12, 20], ['s07b-hem-closed', 25, 
 
 // ---------- the rule book is complete ----------
 // codes in the source: written out, passed on by the reader, and those of a formed shape beside something
-const src = ['checks.js', 'drawn.js'].map(f => fs.readFileSync(path.join(root, 'app/js', f), 'utf8')).join('\n'), reader = fs.readFileSync(path.join(root, 'app/js/sheet.js'), 'utf8'), codes = new Set([...[...src.matchAll(/code: '([a-z-]+)'/g)].map(m => m[1]), ...[...src.matchAll(/code: hb\.crosses \? '([a-z-]+)' : '([a-z-]+)'/g)].flatMap(m => [m[1], m[2]]), ...[...reader.matchAll(/warnings\.push\(\{ code: '([a-z-]+)'/g)].map(m => m[1])]);
-for (const kind of [...src.matchAll(/near\(\d, '([a-z]+)'/g)].map(m => m[1])) for (const [, end] of src.matchAll(/code: code \+ '(-[a-z]+)'/g)) if (!(kind === 'lance' && end === '-hole')) codes.add(kind + end); codes.delete('springback-'); 
+const src = ['checks.js', 'drawn.js', 'tolerance.js'].map(f => fs.readFileSync(path.join(root, 'app/js', f), 'utf8')).join('\n'), reader = fs.readFileSync(path.join(root, 'app/js/sheet.js'), 'utf8'), codes = new Set([...[...src.matchAll(/code: '([a-z-]+)'/g)].map(m => m[1]), ...[...src.matchAll(/code: hb\.crosses \? '([a-z-]+)' : '([a-z-]+)'/g)].flatMap(m => [m[1], m[2]]), ...[...reader.matchAll(/warnings\.push\(\{ code: '([a-z-]+)'/g)].map(m => m[1])]);
+for (const kind of [...src.matchAll(/near\('([a-z]+)'/g)].map(m => m[1])) for (const [, end] of src.matchAll(/code: code \+ '(-[a-z]+)'/g)) if (!(kind === 'lance' && end === '-hole')) codes.add(kind + end); codes.delete('springback-'); 
 for (const c of codes) T.ok(`${c} is in the rule book`, ruleOf(c)); const listed = RULES.flatMap(r => r.codes); for (const c of listed) T.ok(`the rule book's ${c} exists in the engine`, codes.has(c)); T.same('no code is listed twice', listed.length, new Set(listed).size);
 for (const r of RULES) T.ok(`${r.name} has a limit, a consequence and a source`, r.limit && r.broken && sourceOf(r)); T.ok('every group says what it is about', RULEBOOK.every(g => g.group && g.say && g.rules.length));
 
@@ -66,7 +90,9 @@ for (const r of RULES) T.ok(`${r.name} has a limit, a consequence and a source`,
 for (const c of [...PARTS, ...SAMPLES]) for (const [mat, V] of [[c.mat, c.volume], [c.mat, 200], ['dp800', 1e5], ['s700mc', 1e5], ['ss4310', 1e5]]) look(c.dir, c.name, mat, V);
 // a strip that is worked out can leave a bend along the grain
 for (const i of run(part('samples', 'tray'), setOf('ss304', 1e5)).res.issues) if (!seen.has(i.code)) seen.set(i.code, new Set([i.src]));
+// a tolerance and a dimension that is not in the model, and a title block
+look('tests/parts', 't02-bracket-too-tight', 'dc01', 5e4); look('tests/parts', '14-good-bracket', 'dc01', 5e4, { general: 'm' });
 const reached = r => r.codes.some(c => seen.has(c)); for (const r of RULES) T.ok(`${r.name} (${r.codes.join(', ')}) is reached by a part`, reached(r));
 // the source beside a finding is the source in the rule book
-for (const [code, L] of seen) { const r = ruleOf(code); if (r) for (const s of L) T.ok(`${code} names the source of its rule`, sourceOf(r) === s || sourceOf(r).includes(s), s); }
+for (const [code, L] of seen) { const r = ruleOf(code); if (r) for (const s of L) T.ok(`${code} names the source of its rule`, s.split('. ').every(q => sourceOf(r).includes(q)), s); }
 console.log(`${RULES.length} rules with ${listed.length} findings, ${seen.size} of them reached`); T.end();

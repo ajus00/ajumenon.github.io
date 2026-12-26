@@ -101,6 +101,19 @@ def test_what_would_make_it_cheaper():
     assert cover.best["id"] != "prog" and cover.accept(idea["idea"]).best["id"] == "prog"
 
 
+def test_own_numbers():
+    """Prices, limits and tolerances of a shop count, and the data file says what they replace."""
+    shop = {"limits": {"holeEdge": {"must": 1.5, "better": 3}}, "prices": {"punch": 900}, "hold": {"hole": {"die": 0.02}}}
+    plain, own = check(FAULTY, tolerances={"hole": 0.03}), check(FAULTY, tolerances={"hole": 0.03}, shop=shop)
+    numbers = {x["name"]: x for x in own.data["own_numbers"]}
+    assert plain.data["own_numbers"] == [] and len(numbers) == 3
+    assert (numbers["Punch with its opening"]["value"], numbers["Punch with its opening"]["instead_of"]) == ("$900", "$450")
+    before, after = (next(f for f in x.data["findings"] if "from the edge" in f["title"]) for x in (plain, own))
+    assert after["rule"].startswith("Your shop data") and not before["rule"].startswith("Your shop data")
+    assert after["dimension"]["needed_mm"] > before["dimension"]["needed_mm"]
+    assert (plain.data["tolerances"][0]["can_be_held"], own.data["tolerances"][0]["can_be_held"]) == (False, True)
+
+
 def test_own_grade_and_shop():
     soft, strong = (check(FAULTY, m).strip["forces_kN"]["cutting"]
                     for m in ("dc01", {"like": "dc01", "short": "Strong", "Rm": 660}))
@@ -109,6 +122,25 @@ def test_own_grade_and_shop():
     assert dear > 1.2 * plain
     with pytest.raises(EngineError, match="not E"):
         check(FAULTY, {"like": "dc01", "E": 200})
+
+
+def test_tolerances():
+    parts = ROOT / "tests" / "parts"
+    res = check(parts / "t01-bracket-tolerances.step", general="ISO 2768-mK", tolerances={"hole-edge": 0.05})
+    asked = {t["between"]: t for t in res.tolerances}
+    assert len(asked) == 9 and len(res.data["tolerances_not_judged"]) == 2          # 10 in the file and one from here
+    angle = asked["Angle at bend 1"]
+    assert (angle["asked"], angle["plus_minus"], angle["can_be_held"]) == ("90 ±0.5°", 0.5, False)
+    assert angle["held_to"] == 1 and angle["ways"][0]["once"] > 0
+    assert asked["Hole Ø6.5 to hole Ø6.5"]["can_be_held"] and all(t["because"] for t in res.data["tolerances_not_judged"])
+    assert res.data["general_tolerance"]["entered"] == "ISO 2768-m"
+    assert check(FAULTY).data["general_tolerance"] is None and check(FAULTY).tolerances == []
+    typed = check(SAMPLES / "l-bracket.step", tolerances=[("angle", 0.5), ("hole", 0.1)]).tolerances
+    assert [t["can_be_held"] for t in typed] == [False, True] and typed[0]["from"] == "entered"
+    with pytest.raises(EngineError, match="Kinds: "):
+        check(FAULTY, tolerances={"hole-to-bend": 0.2})
+    with pytest.raises(EngineError, match="ISO 2768-f"):
+        check(FAULTY, general="fine")
 
 
 def test_part_and_check_agree():
@@ -123,6 +155,8 @@ def test_two_versions():
     cmp = compare(parts / "02-bracket-slots.step", parts / "20-bracket-holes-moved-4.5.step")
     assert [(c["was"], c["now"]) for c in cmp["changes"]] == [(6, 10.5)]
     assert [c["state"] for c in cmp["agreed_changes"]] == ["done", "open"]
+    die = [compare(FAULTY, SAMPLES / "faulty-2.step", old_changed=x)["existing_die"] for x in (True, False)]
+    assert [(d["old_version"], d["every_station"]) for d in die] == [("with its agreed changes", False), ("as drawn", True)]
 
 
 def test_errors_say_what_to_do(monkeypatch):
@@ -142,6 +176,8 @@ def test_command_line(tmp_path, capsys):
     assert "Yes, it can be made" in capsys.readouterr().out and len(list(tmp_path.iterdir())) == 10
     assert main([str(ROOT / "tests" / "parts" / "s07b-hem-closed.step"), "-m", "dp600", "--json"]) == 2
     assert json.loads(capsys.readouterr().out)["answer"]["result"] == "no"
+    assert main([str(FAULTY), "--tol", "angle=0.5", "--general", "m"]) == 0
+    assert "Angle of a bend" in (told := capsys.readouterr().out) and "ISO 2768-m" in told
     assert main([str(FAULTY), "-m", "unobtainium"]) == 1
     assert main(["--materials"]) == 0
 

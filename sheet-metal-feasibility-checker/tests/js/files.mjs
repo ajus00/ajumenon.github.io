@@ -2,22 +2,13 @@
 // the right size, pages and lists without a broken word, and no price where there must be none.
 //   node tests/js/files.mjs [part,part]
 import { PARTS, SAMPLES } from './cases.mjs';
-import { BROKEN, Report, accepted, cheaper, only, open, run, setOf } from './lib.mjs';
+import { BROKEN, EMPTY, Report, accepted, broken, cheaper, nothing, nulls, only, open, run, setOf, unbalanced, visible } from './lib.mjs';
 import { files, loadStep } from '../../tools/engine.mjs';
 import { NO_PRICE } from '../../app/js/answer.js';
 import { flatSpot, pinned } from '../../app/js/pins.js';
 
-const T = new Report('files'), pick = only(), VOID = new Set(['meta', 'br', 'img', 'hr', 'input', 'link', 'col', '?xml', '!doctype']);
+const T = new Report('files'), pick = only();
 
-// tags that are not closed, or closed in the wrong order
-function unbalanced(s) {
-  const open = []; for (const m of s.replace(/<style[\s\S]*?<\/style>/g, '').matchAll(/<(\/?)([!?a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)) { const tag = m[2].toLowerCase(); if (VOID.has(tag) || m[3].trim().endsWith('/')) continue; if (!m[1]) { open.push(tag); continue; } if (open.pop() !== tag) return `</${tag}> at ${m.index}`; }
-  return open.length ? `<${open.pop()}> stays open` : '';
-}
-const visible = s => s.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&');
-// an amount that is there but is written as nothing: a part of 0.1 g has no mass of 0 g
-const nothing = s => { const m = /(^|[^\d.,–-])\$?0(\.0+)?\s(g|kg|kN)\b(?! a)|\$0(\.0+)?(?![\d.,])/.exec(s); return m ? s.slice(Math.max(0, m.index - 60), m.index + 40).replace(/\s+/g, ' ') : ''; };
-const broken = s => { const m = BROKEN.exec(s); return m ? s.slice(Math.max(0, m.index - 60), m.index + 40).replace(/\s+/g, ' ') : ''; };
 // the entities of an R12 file, each as its group codes
 function entities(dxf) { const L = dxf.split('\r\n'), out = []; let now = null, on = false; for (let i = 0; i + 1 < L.length; i += 2) { const k = +L[i], v = L[i + 1]; if (k === 2 && v === 'ENTITIES') on = true; if (!on) continue; if (k === 0) { if (now) out.push(now); now = { type: v }; } else if (now) now[k] = [1, 2, 3, 6, 8].includes(k) ? v : +v; } return out.filter(e => ['LINE', 'ARC', 'CIRCLE', 'TEXT'].includes(e.type)); }
 // joins lines and arcs to outlines, in the order in which they are written; gives the area of every closed one and the number of open ones
@@ -31,10 +22,7 @@ function outlines(E) {
   }
   return { areas: areas.sort((x, y) => y - x), loose: loose + (now.length ? 1 : 0) };
 }
-const rows = s => s.replace(/^\ufeff/, '').trim().split('\r\n').map(l => [...l.matchAll(/"((?:[^"]|"")*)"/g)].map(m => m[1])), nulls = (x, at = '', out = []) => { if (x === null) out.push(at.replace(/\.\d+/g, '')); else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) nulls(v, at ? `${at}.${k}` : k, out); return out; };
-// what may be empty in the data file: a note that is not there, a dimension that a finding does not have, ideas that
-// nobody has calculated
-const EMPTY = /(^|\.)(cheaper|thickness_mm|detail|dimension|now_mm|need_mm|needed_mm|note|hardness|standard|die_set|strip_layout|compared_with|springback_deg|question_for_tooling|marked|drawn|drawn\.flange_diameter_mm|drawn\.upper_radius_mm|processes|cheapest_by_volume(\.to)?)$/;
+const rows = s => s.replace(/^\ufeff/, '').trim().split('\r\n').map(l => [...l.matchAll(/"((?:[^"]|"")*)"/g)].map(m => m[1]));
 
 for (const c of [...SAMPLES, ...PARTS]) {
   if (pick && !pick.includes(c.name)) continue; const p = open(c.dir, c.name), first = run(p, setOf(c.mat, c.volume));

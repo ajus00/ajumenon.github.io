@@ -14,6 +14,7 @@ export const WORDBOOK = [
     W('hem', 'Hem', 'An edge folded back on itself by 180°, for a safe or stiff edge.', 'hem', 'hems'),
     W('offset', 'Offset', 'Two opposite bends so close together that one tool makes both in one hit. Also called a Z or a joggle.', 'offset', 'offsets'),
     W('emboss', 'Emboss', 'A shallow shape pressed into the sheet without cutting it, for example a raised pad or a stiffening rib.', 'emboss', 'embosses'),
+    W('half', 'Half shear', 'A pin that a punch pushes about half out of the sheet. It stays joined to the sheet and locates another part, for example before welding. Also called a semi-pierced pin.', 'half shear', 'half shears', 'half-shear'),
     W('louvre', 'Louvre', 'A slit with one lip pushed up, for air. One punch cuts and forms it.', 'louvre', 'louvres'),
     W('collar', 'Collar', 'The rim of a hole pulled up into a short tube, usually to get enough length for a thread. Also called an extruded hole.', 'collar', 'collars'),
     W('lance', 'Lanced tab', 'A tab cut on three sides and bent on the fourth in the same hit.', 'lanced tab', 'lanced tabs'),
@@ -68,6 +69,7 @@ export const WORDBOOK = [
   ['The die', [
     W('punch', 'Punch', 'The moving tool that cuts or forms. Its counterpart is the opening or block in the die plate.', 'punch', 'punches'),
     W('dieplate', 'Die plate', 'The hardened plate in the lower half that carries the openings for the punches.', 'die plate'),
+    W('insert', 'Insert', 'A piece of hard steel that sits in a pocket of a larger plate. When it wears, or when an opening has to move, only this piece is made again.', 'insert', 'inserts'),
     W('stripper', 'Stripper', 'A spring-loaded plate that holds the strip down, guides the punches and pushes the strip off them.', 'stripper'),
     W('stripping', 'Stripping force', 'What it takes to pull the punches back out of the sheet, which grips them: 15 to 25 % of the cutting force.', 'stripping force', 'stripping'),
     W('pplate', 'Punch plate', 'The plate that holds the punches in the upper half.', 'punch plate'),
@@ -126,7 +128,7 @@ export function markWords(root, skip = []) {
   const seen = new Set(skip), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: x => (x.parentElement.closest('button,a,summary,h1,h2,h3,h4,svg,select,textarea,label,th,.w,.num,.nowords,output') ? NodeFilter.FILTER_REJECT : /\p{L}{2}|\d t|^1\.\d{4}$/u.test(x.data.trim()) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) }), todo = []; while (walk.nextNode()) todo.push(walk.currentNode);
   for (const node of todo) {
     RX.lastIndex = 0; let m, at = 0, out = null; const s = node.data;
-    while ((m = RX.exec(s))) { const w = byForm.get(m[1].toLowerCase()); if (!w || seen.has(w.id)) continue; seen.add(w.id); out = out || document.createDocumentFragment(); out.append(s.slice(at, m.index)); const b = document.createElement('button'); b.type = 'button'; b.className = 'w'; b.dataset.w = w.id; b.textContent = m[1]; b.setAttribute('aria-expanded', 'false'); out.append(b); at = m.index + m[1].length; }
+    while ((m = RX.exec(s))) { const w = byForm.get(m[1].toLowerCase()); if (!w || seen.has(w.id)) continue; seen.add(w.id); out = out || document.createDocumentFragment(); out.append(s.slice(at, m.index)); const b = document.createElement('button'); b.type = 'button'; b.className = 'w'; b.dataset.w = w.id; b.textContent = m[1]; b.setAttribute('aria-expanded', 'false'); at = m.index + m[1].length; const mark = /^[,.;:!?)]+/.exec(s.slice(at)); if (!mark) { out.append(b); continue; } const pair = document.createElement('span'); pair.className = 'wq'; pair.append(b, mark[0]); out.append(pair); at += mark[0].length; }
     if (out) { out.append(s.slice(at)); node.replaceWith(out); }
   }
 }

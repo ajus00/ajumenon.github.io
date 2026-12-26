@@ -1,6 +1,7 @@
 // Presses: which one takes the die? Force alone does not decide it. The die has to fit on the table and under the ram,
 // the stroke has to leave time for feeding, and a draw needs its force high above the bottom of the stroke.
 import { say, fmtN as f } from './tooling.js';
+import { lim, most } from './limits.js';
 
 // AIDA NC1 gap frame presses (maker's table): t rated tonnes, L × W table, H die height, S stroke, spm strokes a minute,
 // d height above the bottom where the full force starts. Two versions of every size: short and long stroke.
@@ -21,7 +22,7 @@ export const feedWindow = (h, S) => (h >= S ? 0 : 360 - 2 * crank(h, S) * 180 / 
 // the stroke that leaves this much of a turn
 export const strokeFor = (h, win) => 2 * h / (1 - Math.cos((360 - win) / 2 * Math.PI / 180));
 export const forceAt = (p, h) => p.t * 9.81 * (h <= p.d ? 1 : Math.sin(crank(p.d, p.S)) / Math.max(1e-6, Math.sin(Math.min(Math.PI / 2, crank(h, p.S)))));
-export const FEED = 180, LEAST = 150; const LOAD = 0.8, FAST = { lift: 12, t: 1.5, spm: 400, at: 5 }; // half a turn for feeding is comfortable, 150° is the least
+export const FEED = 180, LEAST = 150; const FAST = { lift: 12, t: 1.5, spm: 400, at: 5 }, load = () => most('load') / 100; // half a turn for feeding is comfortable, 150° is the least; load: the share of its force a press may use
 // a high-speed press may throw the strip up 5 mm at 400 strokes a minute; the same acceleration at a higher lift means
 // fewer strokes, with the square root of the lift
 const spmOf = (p, need) => Math.max(5, Math.min(0.85 * p.spm[1], (p.fast ? 24000 : 9000) / (need.p + 50) * (need.form ? 0.8 : 1), p.fast ? FAST.spm * Math.sqrt(FAST.at / Math.max(FAST.at, need.lift || 0)) : Infinity));
@@ -29,12 +30,12 @@ const spmOf = (p, need) => Math.max(5, Math.min(0.85 * p.spm[1], (p.fast ? 24000
 // need: { kN, L, W, H (shut height), free (height above which the strip can feed), at: [{ h, kN }] (draws), kJ, p }
 export function fitPress(p, need) {
   const win = feedWindow(need.free, p.S), T = [], add = (id, name, v, lim, unit, ok, how, why, st = ok ? 'good' : 'bad') => T.push({ id, name, v, lim, unit, ok, st, how, why, needs: id === 'feed' ? lim : v, has: id === 'feed' ? v : lim });
-  add('force', 'Force', need.kN, p.t * 9.81 * LOAD, 'kN', need.kN <= p.t * 9.81 * LOAD, `at most 80 % of ${p.t} t`, 'The reserve covers dull punches and thicker sheet.');
+  add('force', 'Force', need.kN, p.t * 9.81 * load(), 'kN', need.kN <= p.t * 9.81 * load(), `at most ${most('load')} % of ${p.t} t${lim('load').own ? ', the limit of your shop' : ''}`, 'The reserve covers dull punches and thicker sheet.');
   add('length', 'Table, along the strip', need.L, p.L, 'mm', need.L <= p.L, `die ${f(need.L, 0)} mm, table ${p.L} mm`, 'The die has to be clamped on the table.');
   add('width', 'Table, front to back', need.W, p.W, 'mm', need.W <= p.W, `die ${f(need.W, 0)} mm, table ${p.W} mm`, 'The die has to be clamped on the table.');
   add('height', 'Height of the closed die', need.H, p.H, 'mm', need.H <= p.H, `die ${f(need.H, 0)} mm, press ${p.H} mm`, 'A lower die gets a plate underneath, a higher one does not fit.');
   add('feed', 'Time to feed', win, LEAST, '°', win >= LEAST, `the strip is free ${f(need.free, 0)} mm above the bottom; stroke ${p.S} mm${win >= LEAST && win < FEED ? `; ${FEED}° is comfortable` : ''}`, `Half a turn is comfortable. Below ${LEAST}° the strip is still moving when the pilots come down.`, win < LEAST ? 'bad' : win < FEED - 1e-6 ? 'warn' : 'good');
-  for (const q of need.at || []) { const have = forceAt(p, q.h) * LOAD; if (q.kN) add('draw', `Force ${f(q.h, 0)} mm above the bottom`, q.kN, have, 'kN', q.kN <= have, `F · sin(α rated) / sin(α), 80 % of it`, 'A crank press only has its full force just above the bottom, but a draw needs it earlier.'); }
+  for (const q of need.at || []) { const have = forceAt(p, q.h) * load(); if (q.kN) add('draw', `Force ${f(q.h, 0)} mm above the bottom`, q.kN, have, 'kN', q.kN <= have, `F · sin(α rated) / sin(α), ${most('load')} % of it`, 'A crank press only has its full force just above the bottom, but a draw needs it earlier.'); }
   if (p.fast) { add('lift', 'Strip lift at this speed', need.lift || 0, FAST.lift, 'mm', (need.lift || 0) <= FAST.lift, `lift ${f(need.lift || 0)} mm`, 'At several hundred strokes a minute a strip that jumps higher starts to bounce.'); add('thick', 'Sheet at this speed', need.t || 0, FAST.t, 'mm', (need.t || 0) <= FAST.t, `${f(need.t || 0, 2)} mm sheet`, 'Thicker sheet makes the press ring and wears it out.'); }
   if (need.kJ) { const E = p.t * 9.81 * p.d / 1000; add('work', 'Work in one stroke', need.kJ, E, 'kJ', need.kJ <= E, `rated force × ${p.d} mm`, 'The flywheel gives this much energy per stroke. With less, the press stalls.'); }
   const spm = spmOf(p, need); return { press: p, tests: T, ok: T.every(x => x.ok), fails: T.filter(x => !x.ok), win, spm, late: spm < p.spm[0] };
@@ -47,9 +48,9 @@ const LACK = {
 };
 export const lacks = fails => { const L = fails.map(x => LACK[x.id](x)); return L.length > 1 ? `${L.slice(0, -1).join(', ')}, and ${L[L.length - 1]}` : L[0] || ''; };
 // the same tests without words, for ranking hundreds of layouts
-const passes = (p, q) => (!p.fast || ((q.lift || 0) <= FAST.lift && (q.t || 0) <= FAST.t)) && q.kN <= p.t * 9.81 * LOAD && q.L <= p.L && q.W <= p.W && q.H <= p.H && feedWindow(q.free, p.S) >= LEAST && (q.at || []).every(z => z.kN <= forceAt(p, z.h) * LOAD) && (!q.kJ || q.kJ <= p.t * 9.81 * p.d / 1000);
+const passes = (p, q) => (!p.fast || ((q.lift || 0) <= FAST.lift && (q.t || 0) <= FAST.t)) && q.kN <= p.t * 9.81 * load() && q.L <= p.L && q.W <= p.W && q.H <= p.H && feedWindow(q.free, p.S) >= LEAST && (q.at || []).every(z => z.kN <= forceAt(p, z.h) * load()) && (!q.kJ || q.kJ <= p.t * 9.81 * p.d / 1000);
 export function quickPress(need, list = null, scale = 1) {
-  let best = null, strong = null; for (const p of list && list.length ? list : PRESSES) { const rate = pressRate(p, scale), spm = spmOf(p, need), q = { press: p, rate, spm }; if (need.kN <= p.t * 9.81 * LOAD && (!strong || p.t < strong.press.t)) strong = q; if (passes(p, need) && (!best || rate / spm < best.rate / best.spm)) best = q; } return { ok: !!best, ...(best || strong || { press: null, rate: 280 * scale, spm: 10 }) };
+  let best = null, strong = null; for (const p of list && list.length ? list : PRESSES) { const rate = pressRate(p, scale), spm = spmOf(p, need), q = { press: p, rate, spm }; if (need.kN <= p.t * 9.81 * load() && (!strong || p.t < strong.press.t)) strong = q; if (passes(p, need) && (!best || rate / spm < best.rate / best.spm)) best = q; } return { ok: !!best, ...(best || strong || { press: null, rate: 280 * scale, spm: 10 }) };
 }
 // the cheapest press that passes every test, and why the smaller ones do not
 export function choosePress(need, list = null, scale = 1) { // rate: dollars an hour

@@ -44,6 +44,38 @@
    "cut": 633.2683387287904
   }
  },
+ "samples/faulty-2.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 32,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 96,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   },
+   {
+    "id": 1,
+    "Ri": 2,
+    "angle": 90,
+    "length": 30,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 7,
+   "area": 9499.346940737507,
+   "cut": 648.747845285524
+  }
+ },
  "samples/flat-plate.step": {
   "isSheet": true,
   "t": 1.5,
@@ -1031,6 +1063,45 @@
    "cut": 240
   }
  },
+ "tests/parts/r28-pin-on-top.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 10,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 2,
+   "area": 3099.704351058682,
+   "cut": 290.2360524538697
+  }
+ },
+ "tests/parts/r29-marks-and-counterbore.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 17,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 2,
+   "area": 3115.7203124989983,
+   "cut": 285.8403978641561
+  }
+ },
+ "tests/parts/r32-milled-edge.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 10,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 2,
+   "area": 3099.7043510586823,
+   "cut": 290.2360524538697
+  }
+ },
  "tests/parts/s01-dp600-hat.step": {
   "isSheet": true,
   "t": 2,
@@ -1415,6 +1486,75 @@
    "inner": 2,
    "area": 6863.789421867569,
    "cut": 474.83892456699414
+  }
+ },
+ "tests/parts/t01-bracket-tolerances.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 13,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 3360.704617209992,
+   "cut": 308.8407795426161
+  }
+ },
+ "tests/parts/t02-bracket-too-tight.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 13,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 3360.704617209992,
+   "cut": 308.8407795426161
+  }
+ },
+ "tests/parts/t03-bracket-next-version.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 13,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 3360.704617209992,
+   "cut": 308.8407795426161
   }
  }
 }

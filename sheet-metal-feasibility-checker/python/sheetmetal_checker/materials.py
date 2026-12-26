@@ -230,7 +230,7 @@ def spring_band(m, t, R, angle, own=None):
         lo, hi = (c - w) * k, (c + w) * k
     mid, half = (lo + hi) / 2, (hi - lo) / 2
     return Rec(lo=lo, hi=hi, mid=mid, half=half, own=n, strike=mid > 2.0001 or bool(m.get("dual")),
-               free=max(1, math.ceil(half * 2) / 2), held=1 if m["group"] in ("ahss", "titanium") else 0.5)
+               free=max(1, math.ceil(half * 2 - 1e-6) / 2), held=1 if m["group"] in ("ahss", "titanium") else 0.5)
 
 
 def bend_force(m, t, L, W, kind="v"):

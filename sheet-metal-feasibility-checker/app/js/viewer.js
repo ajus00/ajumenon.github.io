@@ -81,8 +81,9 @@ export class Viewer {
     this.lam = 1; this.paint(); geo.computeBoundingSphere(); geo.computeBoundingBox(); this.R = geo.boundingSphere.radius; if (!keep) { this.orient(an); this.touched = false; this.fit(); } this.request();
   }
   orient(an) {
-    // camera up = base face normal, so the part sits on its base
-    const bf = an.baseFrame;
+    // camera up = base face normal, so the part sits on its base. A pocket or a pin that no press makes is shown from its side
+    const b0 = an.baseFrame, odd = b0 && b0.n ? (an.warnings || []).filter(w => w.code === 'blind' || w.code === 'boss').flatMap(w => w.faces).map(i => an.faces[i]).filter(f => f && f.kind === 'plane').reduce((s, f) => s + V.dot(f.n, b0.n) * (f.area || 0), 0) : 0;
+    const bf = odd < -1e-6 ? { ...b0, v: V.mul(b0.v, -1), n: V.mul(b0.n, -1) } : b0;
     if (bf && bf.n) { this.camera.up.set(bf.n[0], bf.n[1], bf.n[2]); this.frame = bf; } else { this.camera.up.set(0, 0, 1); this.frame = { u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] }; }
   }
   // the whole part fills the picture; the view turns back to the standard corner unless turn is false

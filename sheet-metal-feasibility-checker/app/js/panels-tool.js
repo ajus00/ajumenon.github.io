@@ -2,7 +2,8 @@
 import { lineChart, dataTable } from './charts.js';
 import { TYPES, typeName } from './layout.js';
 import { fmtN as f } from './tooling.js';
-import { an, cap, dot, val, mass, force, checkVal, STATE, partsOf, stationOf, dropped, searchSteps, proofLine, proofOf, leftOver, loadLine, costNote, redrawn, COST_HEAD, costRows, added, checkLine, drivers, yearsOf, feedChart, SENSOR_NOTE } from './explain.js';
+import { an, cap, dot, val, mass, force, checkVal, STATE, partsOf, stationOf, dropped, searchSteps, proofLine, proofOf, leftOver, loadLine, costNote, redrawn, COST_HEAD, costRows, added, checkLine, drivers, yearsOf, feedChart, stationNote, startFor, startRows, START_HEAD } from './explain.js';
+import { startSay, START_WHY } from './start.js';
 import { cash, roughly, money, toShop } from './money.js';
 import { weeks } from './cost.js';
 import { pressRate } from './press.js';
@@ -29,6 +30,10 @@ function station(a, tools) {
 const bars = L => { const mx = Math.max(...L.list.map(c => c.score)); return L.list.map(c => { const on = c === L.win; return `<button type="button" class="pick${on ? ' on' : ''}" data-act="layout" data-v="${c.type}" aria-pressed="${on}"><span class="nm">${clean(typeName(c))}${c === L.auto ? '<em>Best</em>' : ''}</span><b>${cash(c.cost.total)}</b><i style="--v:${(c.cost.total / mx * 100).toFixed(1)}%;--x:${((c.score - c.cost.total) / mx * 100).toFixed(1)}%"></i><span class="sub">${c.nSt} stations, ${f(c.util * 100, 0)}${NB}% of the strip used${c.out > 1 ? `, ${c.out} parts a stroke` : ''}${c.cautions.length ? `. Ranked with ${clean(added(c))}` : ''}</span></button>`; }).join(''); };
 const rejected = L => { const no = dropped(L); return no.length ? `<ul class="no">${no.map(c => `<li><b>${clean(c.name)}</b> cannot be built: ${clean(c.why)}.</li>`).join('')}</ul>` : ''; };
 
+// where the front edge of a new strip has to stand, and what it crosses on its way through the die
+function starting(L) {
+  const S = startFor(L), w = startSay(S), rows = startRows(S); return `<h3>How to start a new strip</h3><p>Put its front edge <b>${clean(w.place)}</b>. ${clean(w.cross)}</p><p>${clean(`${w.stop} ${w.good}`.trim())}</p>${rows.length ? fold('Tools that the front edge crosses', `${dataTable(START_HEAD, rows)}<p class="src" style="margin-top:8px">${clean(START_WHY)}</p>`, 'start') : ''}`;
+}
 export function stripPanel(a) {
   const r = a.res, L = r.plan; if (!r.ok || r.stop) return `${head('No strip yet', 'A strip only makes sense once the part itself can be made.')}<div class="actions">${btn('step', 'What to change', { v: 'findings' })}</div>`; if (!a.ready) return waiting('Designing the strip', 'Every way of carrying the part is tried at every angle.');
   if (!L || !L.win) return `${head('No strip for this part', L ? clean(cap(dot(L.fail))) : '')}${L ? rejected(L) : ''}${next(a, 'strip')}`;
@@ -37,10 +42,11 @@ export function stripPanel(a) {
   ${figures([[f(D.p, 1), 'mm', 'Pitch, how far the strip moves'], [f(D.W, 1), 'mm', 'Strip width'], [f(w.util * 100, 0), '%', `Of the strip becomes part, ${mass(c.gross - c.net)} is scrap`], [num(Math.round(c.spm * w.out)), 'a minute', `Parts${w.out > 1 ? `, ${w.out} at every stroke` : ''}`]])}
   <h3>Why this strip</h3>${whyHtml(L.reasons)}
   ${left.length || adds.length ? `<h3>Where your design costs a step</h3>${lines([...adds.map(x => `<li><b>${clean(x.text)}</b><br>${clean(x.why)}</li>`), ...left.map(x => `<li>${clean(x)}</li>`)])}` : ''}
+  ${starting(L)}
   <h3>What drives the price</h3><table><thead><tr><th>One more or one less</th><th class="r">Per part</th><th class="r">Per year</th></tr></thead><tbody>${ds.map(d => `<tr><td>${clean(d[0])}<br><span class="src">${clean(cap(d[2]))}</span></td><td class="r">${cash(d[1])}</td><td class="r">${roughly(d[1] * V)}</td></tr>`).join('')}</tbody></table>
   <h3>Other ways to carry the part</h3><p>Choose one to see it. The dies are estimated for this list.${redrawn(L)}</p><div class="picks">${bars(L)}</div>${rejected(L)}
   <h3>How it was worked out</h3><p class="note">${clean(proofLine(L))}</p>
-  ${fold(`The ${proofOf(L).length} points of this proof`, `<ul class="rules">${proofOf(L).map(x => `<li class="rule"><div><b>${clean(x.name)}</b>${icon('tick', 20, 'var(--good)')}</div><p>${clean(dot(cap(x.v)))} ${clean(x.how)}</p></li>`).join('')}</ul>`, 'proof')}  ${fold('How the layout was found', `<ol class="plainl">${searchSteps(L).map(([h, t]) => `<li><b>${clean(h)}</b><br>${clean(t)}</li>`).join('')}</ol>`, 'found')}${fold('Price against the angle of the part', '<div class="chart" id="ch-angle"></div><p class="small">Before the stations are worked out. A gap is an angle that breaks a rule.</p>', 'angle')}${fold('Price of every layout', `${dataTable(COST_HEAD, costRows(L))}<p class="src" style="margin-top:8px">${clean(costNote(L, a.set))}</p>`, 'prices')}${fold(`The ${Object.keys(D.rules).length} rules used for the strip`, `<ul class="rules">${Object.values(D.rules).map(ruleHtml).join('')}</ul>`, 'rules')}<p class="src" style="margin-top:14px">${clean(loadLine(L))} ${clean(SENSOR_NOTE)}</p>
+  ${fold(`The ${proofOf(L).length} points of this proof`, `<ul class="rules">${proofOf(L).map(x => `<li class="rule"><div><b>${clean(x.name)}</b>${icon('tick', 20, 'var(--good)')}</div><p>${clean(dot(cap(x.v)))} ${clean(x.how)}</p></li>`).join('')}</ul>`, 'proof')}  ${fold('How the layout was found', `<ol class="plainl">${searchSteps(L).map(([h, t]) => `<li><b>${clean(h)}</b><br>${clean(t)}</li>`).join('')}</ol>`, 'found')}${fold('Price against the angle of the part', '<div class="chart" id="ch-angle"></div><p class="small">Before the stations are worked out. A gap is an angle that breaks a rule.</p>', 'angle')}${fold('Price of every layout', `${dataTable(COST_HEAD, costRows(L))}<p class="src" style="margin-top:8px">${clean(costNote(L, a.set))}</p>`, 'prices')}${fold(`The ${Object.keys(D.rules).length} rules used for the strip`, `<ul class="rules">${Object.values(D.rules).map(ruleHtml).join('')}</ul>`, 'rules')}<p class="src" style="margin-top:14px">${clean(loadLine(L))} ${clean(stationNote(L))}</p>
   ${files(a, [['strip', 'Strip (STEP)'], ['stripsvg', 'Drawing (SVG)']])}${next(a, 'strip')}`;
 }
 // price against the angle of the part in the strip, one line for every way of carrying it

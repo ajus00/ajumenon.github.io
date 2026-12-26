@@ -41,6 +41,10 @@ export const GAS = [{ n: 350, F: 3.6, D: 32, add: 30, rod: 18 }, { n: 500, F: 4.
 export const GAS_LIFT = { n: 170, F: 1.7, Fmax: 2.92, D: 19, add: 35, rod: 11, full: 180, fill: 50 };
 export const GAS_S = [16, 19, 25, 32, 38, 50, 63, 75, 80, 100, 125];
 
+// spring plungers with a bolt, GN 616 in steel: thread: Ø of the bolt, length, how far the bolt goes in, force at the start and
+// at the end in N
+export const PLUNGER = { 3: { d: 1, L: 12, w: 1, F: [2, 4] }, 4: { d: 1.5, L: 15, w: 1.5, F: [4.5, 16] }, 5: { d: 2.4, L: 18, w: 2.3, F: [6, 19] }, 6: { d: 2.7, L: 20, w: 2.5, F: [6, 19] }, 8: { d: 3.5, L: 22, w: 3, F: [10, 39] } };
+
 // smallest set of springs that gives the force F (kN) over the travel (mm): { n, ... } or null
 // the force counts after the punches have left the sheet: `slack` mm of the travel is then already given back
 export function pickSprings(F, travel, slack, { counts = [4, 6, 8, 10, 12, 14, 16], Dmax = 40, Lmax = 203, Dmin = 0, Dgas = 80 } = {}) {
@@ -67,9 +71,11 @@ export const gasRod = (g, L) => { const b = g.rod / 2; return revolve(WORLD, pro
 export const post = (d, L) => { const r = d / 2; return revolve(WORLD, profile([[0, 0], [r - 1.5, 0], [r, 3], [r, L - 6], [r - 2.5, L], [0, L]])); };
 // bush with a flange at the bottom: bore d, body Ø Do, flange Ø Df
 export const bush = (d, Do, L, Df = 0, hf = 0) => revolve(WORLD, profile(Df ? [[d / 2, 0], [Df / 2, 0], [Df / 2, hf], [Do / 2, hf], [Do / 2, L - 1], [Do / 2 - 1, L], [d / 2, L]] : [[d / 2, 0], [Do / 2 - 1, 0], [Do / 2, 1], [Do / 2, L], [d / 2, L]], true));
-// punch with a round tip: tip at z0, shank from zs, head under the top z1
-export function roundPunch({ d, D, K, z0, zs, z1, head = HEAD }) {
-  const P = [[0, z0], [d / 2, z0]]; if (D > d + 1e-6) P.push([d / 2, zs - (D - d) / 2], [D / 2, zs]); P.push([D / 2, z1 - head], [K / 2, z1 - head], [K / 2, z1], [0, z1]); return revolve(WORLD, profile(P));
+// spring plunger: the mouth of its thread at z = 0, the bolt stands out by `out` below it
+export const springPlunger = (M, out = 0) => { const q = PLUNGER[M], b = q.d / 2; return revolve(WORLD, profile([[0, -out], [b, -out], [b, 0], [M / 2, 0], [M / 2, q.L], [0, q.L]])); };
+// punch with a round tip: tip at z0, shank from zs, head under the top z1. pin: { r, depth } of a hole in the axis of its face
+export function roundPunch({ d, D, K, z0, zs, z1, head = HEAD, pin = null }) {
+  const P = pin ? [[0, z0 + pin.depth], [pin.r, z0 + pin.depth], [pin.r, z0], [d / 2, z0]] : [[0, z0], [d / 2, z0]]; if (D > d + 1e-6) P.push([d / 2, zs - (D - d) / 2], [D / 2, zs]); P.push([D / 2, z1 - head], [K / 2, z1 - head], [K / 2, z1], [0, z1]); return revolve(WORLD, profile(P));
 }
 // pilot: cone with a rounded end below z0 + nose, then the same shank and head as a punch
 export function pilotPin({ d, D, K, z0, nose, zs, z1, head = HEAD }) {

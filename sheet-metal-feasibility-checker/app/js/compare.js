@@ -1,11 +1,11 @@
-// Two versions of the same part: what is different, whether every agreed change is in the new file, and what that
-// means for a die that already exists. Positions are compared in the space of the STEP files, so it does not matter
-// how the flat pattern is turned or which face it starts from. The part itself may also be turned or shifted.
+// Two versions of the same part: what is different, and whether every agreed change is in the new file. Positions are
+// compared in the space of the STEP files, so it does not matter how the flat pattern is turned or which face it starts
+// from. The part itself may also be turned or shifted. What it means for an existing die is in rework.js.
 import { G } from './geom2d.js';
 import { V } from './step.js';
 import { measure } from './rules.js';
-import { kindOf, flatMods, notInCad } from './pipeline.js';
-import { drawSetup } from './drawn.js';
+import { change, evaluate, flatMods, kindOf, notInCad } from './pipeline.js';
+import { drawSetup, onCup } from './drawn.js';
 import { isHem } from './sheet.js';
 import { holeLabel } from './checks.js';
 import { byId } from './materials.js';
@@ -13,7 +13,7 @@ import { fmtN as f } from './tooling.js';
 import { low } from './explain.js';
 
 const D2R = Math.PI / 180, dot2 = (a, b) => a[0] * b[0] + a[1] * b[1], sub2 = (a, b) => [a[0] - b[0], a[1] - b[1]], mid2 = L => [(L[0][0] + L[1][0]) / 2, (L[0][1] + L[1][1]) / 2], go = (p, u, k) => [p[0] + u[0] * k, p[1] + u[1] * k];
-const TOL = 0.02; // mm: smaller differences come from writing the file
+const TOL = 0.02, AREA = 2e-4; // mm: smaller differences come from writing the file. Share of the surface, the same
 const list = L => (L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}`);
 
 // distance of an opening from the outside of a bend, measured on the face it lies on
@@ -21,9 +21,11 @@ const rel = (h, b) => (h.face === b.b.childFace ? V.dot(V.sub(h.p, b.outerC), b.
 
 // ---------- one part, seen for a comparison: every bend, opening and shape with its place in space ----------
 export function view({ an, base }) {
-  const t = an.t, kind = kindOf(an), out = { an, base, t, kind, corners: [], holes: [], bends: [], features: [], cup: null }, seen = new Set();
+  const t = an.t, kind = kindOf(an), out = { an, base, t, kind, corners: [], holes: [], bends: [], features: [], places: [], cup: null }, seen = new Set();
   for (const e of an.edges) for (const p of [e.pts[0], e.pts[e.pts.length - 1]]) { const k = p.map(x => Math.round(x * 1e3)).join(); if (!seen.has(k)) { seen.add(k); out.corners.push(p); } }
-  if (kind === 'cup') { const s = drawSetup(an, byId('dc04')); if (s) out.cup = { d: s.d, h: s.h, flangeD: s.flangeD, punchR: s.punchR, dieR: s.dieR, holes: s.holes.map(h => ({ loc: h.loc, d: h.d, rho: h.rho })) }; return out; }
+  // blind holes and pockets, pins on top and thinner areas, and how far the cut edges are broken
+  const E = an.broken; out.places = (an.warnings || []).filter(w => (w.code === 'blind' || w.code === 'boss') && w.p); out.edges = E && Math.max(E.round, E.chamfer) > 0.02 ? { v: Math.max(E.round, E.chamfer), cut: E.chamfer > E.round } : { v: 0 }; out.thin = (an.warnings || []).find(w => w.code === 'var-thickness') || null;
+  if (kind === 'cup') { const s = drawSetup(an, byId('dc04')); if (s) out.cup = { d: s.d, H: s.H, flangeD: s.flangeD, punchR: s.punchR, dieR: s.dieR, place: { d: onCup(s, 'wall'), H: onCup(s, 'wall'), flangeD: onCup(s, 'flange'), punchR: onCup(s, 'punch'), dieR: onCup(s, 'die') }, holes: s.holes.map(h => ({ id: h.id, loc: h.loc, d: h.d, rho: h.rho, phi: h.phi, up: h.up, wallFaces: h.wallFaces })) }; return out; }
   if (!base) return out;
   const m = (out.m = measure(base, { t })), at = (face, p, h = -t / 2) => an.unflat(face, p, h), dir = (face, p, u) => V.norm(V.sub(at(face, go(p, u, 1)), at(face, p)));
   for (const b of base.bends) {
@@ -69,16 +71,38 @@ export function findPose(A, B) {
 // pairs of two lists, the cheapest first; cost returns null when the two cannot belong together
 function pairUp(LA, LB, cost) { const all = []; for (const a of LA) for (const b of LB) { const c = cost(a, b); if (c != null) all.push([c, a, b]); } all.sort((x, y) => x[0] - y[0]); const out = new Map(), used = new Set(); for (const [, a, b] of all) if (!out.has(a) && !used.has(b)) { out.set(a, b); used.add(b); } return out; }
 
+// openings of two cups. A cup can be turned about its axis, so first comes the turn that most of them agree on
+const WHERE = { bottom: 'in the bottom', flange: 'in the flange', wall: 'in the wall' };
+function cupHoles(P, Q, out, add) {
+  const off = (x, y, m, s) => { const g = y.phi - m * x.phi - s; return x.loc === 'wall' ? Math.hypot(2 * y.rho * Math.sin(g / 2), y.up - x.up) : Math.hypot(y.rho * Math.cos(g) - x.rho, y.rho * Math.sin(g)); }, tries = [[1, 0]]; let best = null;
+  for (const x of P.holes) for (const y of Q.holes) if (x.loc === y.loc && x.rho > 0.5 && y.rho > 0.5) for (const m of [1, -1]) tries.push([m, y.phi - m * x.phi]);
+  for (const [m, s] of tries) { const n = P.holes.reduce((q, x) => q + (Q.holes.some(y => y.loc === x.loc && off(x, y, m, s) < 0.05) ? 1 : 0), 0); if (!best || n > best.n) best = { m, s, n }; } out.spin = best;
+  const pairs = pairUp(P.holes, Q.holes, (x, y) => { const d = x.loc === y.loc ? off(x, y, best.m, best.s) : 1e9; return d < Math.max(10, 0.3 * P.d) ? d + Math.abs(x.d - y.d) / 2 : null; }), name = h => `Hole Ø${f(h.d, 2)} ${WHERE[h.loc]}`;
+  for (const [x, y] of pairs) { out.holes.set(x.id, y.id); const by = off(x, y, best.m, best.s), id = { hole: [x.id, y.id], name: name(x) }; if (Math.abs(x.d - y.d) > 0.03) add({ code: 'hole-size', ...id, title: `${name(x)} is now Ø${f(y.d, 2)}`, what: 'Diameter', was: x.d, now: y.d, unit: 'mm' }); if (by > 0.05) add({ code: 'hole-moved', ...id, title: `${name(x)} moved ${f(by, 2)} mm`, what: x.loc === 'wall' ? 'Height above the bottom' : 'Distance from the axis', was: x.loc === 'wall' ? x.up : x.rho, now: y.loc === 'wall' ? y.up : y.rho, unit: 'mm' }); }
+  const got = new Set(out.holes.values()); for (const x of P.holes) if (!out.holes.has(x.id)) add({ code: 'hole-gone', hole: [x.id, null], title: `${name(x)} removed` }); for (const y of Q.holes) if (!got.has(y.id)) add({ code: 'hole-new', hole: [null, y.id], title: `${name(y)} added` });
+}
+
+// what no press makes: a blind hole or pocket, a pin on top and a thinner area, and cut edges that are rounded or chamfered
+function odds(A, B, M, out, add) {
+  const size = x => (x.round ? `Ø${f(x.w, 2)}` : `${f(x.w)} × ${f(x.l)}`), name = x => `${x.code === 'boss' ? (x.round ? 'Pin' : 'Block') : x.round ? 'Blind hole' : 'Pocket'} ${size(x)}`, deep = x => `${f(x.h, 2)} mm ${x.code === 'boss' ? 'high' : 'deep'}`, off = (x, y) => { const d = V.sub(y.p, put(M, x.p)); return V.len(V.sub(d, V.mul(y.n, V.dot(d, y.n)))); };
+  const pairs = pairUp(A.places, B.places, (x, y) => (x.code === y.code && x.round === y.round && V.dot(rot(M, x.n), y.n) > 0.7 && off(x, y) < Math.max(20, x.l) ? off(x, y) + Math.abs(x.w - y.w) / 2 : null)), got = new Set(pairs.values());
+  for (const [x, y] of pairs) { out.places.set(x.id, y.id); const id = { place: [x.id, y.id], mark: { old: put(M, x.p), new: y.p } }, by = off(x, y), was = size(x), now = size(y); if (Math.max(Math.abs(x.w - y.w), Math.abs(x.l - y.l)) > 0.03) add({ code: 'place', ...id, title: `${name(x)} is now ${now}`, what: x.round ? 'Diameter' : was.split(' × ')[0] === now.split(' × ')[0] ? 'Length' : 'Width', ...(x.round || Math.abs(x.w - y.w) > 0.03 ? { was: x.w, now: y.w } : { was: x.l, now: y.l }), unit: 'mm' }); if (Math.abs(x.h - y.h) > TOL) add({ code: 'place', ...id, title: `${name(y)} is ${y.h > x.h ? (y.code === 'boss' ? 'higher' : 'deeper') : y.code === 'boss' ? 'lower' : 'less deep'}`, what: y.code === 'boss' ? 'Height' : 'Depth', was: x.h, now: y.h, unit: 'mm' }); if (by > 0.05) add({ code: 'place', ...id, title: `${name(y)} moved ${f(by, 2)} mm`, unit: 'mm' }); }
+  for (const x of A.places) if (!pairs.has(x)) add({ code: 'place-gone', place: [x.id, null], mark: { old: put(M, x.p) }, title: `${name(x)}, ${deep(x)}, is gone` }); for (const y of B.places) if (!got.has(y)) add({ code: 'place-new', place: [null, y.id], mark: { new: y.p }, title: `${name(y)}, ${deep(y)}, is new` });
+  const p = A.thin, q = B.thin; if (p && q) out.places.set(p.id, q.id); if (p && q ? Math.abs(p.t - q.t) > 0.005 || Math.abs(p.vol / q.vol - 1) > 0.02 : p || q) add({ code: q ? (p ? 'place' : 'place-new') : 'place-gone', place: [p && p.id, q && q.id], title: !q ? `The area that was only ${f(p.t, 2)} mm thick is gone` : p ? 'The area that is thinner changed' : `Part of the sheet is only ${f(q.t, 2)} mm thick now`, what: 'Thickness there', was: p ? p.t : null, now: q ? q.t : null, unit: 'mm' });
+  const u = A.edges, v = B.edges; if (Math.abs(u.v - v.v) > 0.02 || (u.v && v.v && u.cut !== v.cut)) add({ code: 'edges', title: !v.v ? 'The cut edges are square now' : `The cut edges are ${v.cut ? 'chamfered' : 'rounded'}${u.v && u.cut === v.cut ? (v.v > u.v ? ' more' : ' less') : ' now'}`, what: (v.v ? v.cut : u.cut) ? 'Chamfer along the edges' : 'Radius along the edges', was: u.v, now: v.v, unit: 'mm' });
+}
+
 // ---------- the comparison ----------
 // A, B: { an, base } of the two files. Every change: { code, title, what, was, now, unit, hole|bend|feature (ids in the
 // old and new file), mark: { old, new } places in space }
 export function compareParts(a, b) {
-  const A = a.corners ? a : view(a), B = b.corners ? b : view(b), changes = [], add = c => changes.push(c), out = { A, B, changes, holes: new Map(), bends: new Map(), features: new Map(), faces: new Map(), sides: new Map() }, name = { none: 'not a sheet metal part', drawn: 'a pressed shape', cup: 'a drawn cup', bent: 'a bent part', flat: 'a flat part' };
+  const A = a.corners ? a : view(a), B = b.corners ? b : view(b), changes = [], add = c => changes.push(c), rest = () => { const x = A.an.totalArea, y = B.an.totalArea; if (!changes.length && x > 0 && y > 0 && Math.abs(y / x - 1) > AREA) add({ code: 'other', title: 'Something else changed. This app cannot say what', what: 'Surface of the part', was: x, now: y, unit: 'mm²' }); }, out = { A, B, changes, holes: new Map(), bends: new Map(), features: new Map(), places: new Map(), faces: new Map(), sides: new Map() }, name = { none: 'not a sheet metal part', drawn: 'a pressed shape', cup: 'a drawn cup', bent: 'a bent part', flat: 'a flat part' };
   const pose = (out.pose = findPose(A, B)), M = pose.M; out.alike = pose.share;
   if (A.kind !== B.kind && !(A.base && B.base)) { add({ code: 'kind', title: `The old file is ${name[A.kind]}, the new one ${name[B.kind]}` }); out.same = false; return out; }
   if (Math.abs(A.t - B.t) > 0.005) add({ code: 'thickness', title: `The sheet is ${B.t > A.t ? 'thicker' : 'thinner'}`, what: 'Thickness', was: A.t, now: B.t, unit: 'mm' });
-  if (A.cup && B.cup) { for (const [k, what] of [['d', 'Inside diameter'], ['h', 'Height'], ['flangeD', 'Flange diameter'], ['punchR', 'Bottom radius'], ['dieR', 'Upper radius']]) { const x = A.cup[k], y = B.cup[k]; if ((x == null) !== (y == null)) add({ code: 'cup', key: k, title: `${what}: ${y == null ? 'removed' : 'new'}`, what, was: x, now: y, unit: 'mm' }); else if (x != null && Math.abs(x - y) > TOL) add({ code: 'cup', key: k, title: `${what} changed`, what, was: x, now: y, unit: 'mm' }); } const n = A.cup.holes.length, q = B.cup.holes.length; if (n !== q) add({ code: 'cup', key: 'holes', title: `${Math.abs(n - q)} hole${Math.abs(n - q) > 1 ? 's' : ''} ${q > n ? 'added' : 'removed'}`, what: 'Holes', was: n, now: q, unit: '' }); }
-  if (!A.base || !B.base) { out.same = !changes.length; return out; }
+  odds(A, B, M, out, add);
+  if (A.cup && B.cup) { for (const [k, what] of [['d', 'Inside diameter'], ['H', 'Depth of the cup'], ['flangeD', 'Flange diameter'], ['punchR', 'Bottom radius'], ['dieR', 'Upper radius']]) { const x = A.cup[k], y = B.cup[k]; if ((x == null) !== (y == null)) add({ code: 'cup', key: k, title: `${what}: ${y == null ? 'removed' : 'new'}`, what, was: x, now: y, unit: 'mm' }); else if (x != null && Math.abs(x - y) > TOL) add({ code: 'cup', key: k, title: `${what} changed`, what, was: x, now: y, unit: 'mm' }); } cupHoles(A.cup, B.cup, out, add); }
+  if (!A.base || !B.base) { rest(); out.same = !changes.length; return out; }
   const all = V.sub(A.corners.reduce((s, p) => s.map((v, i) => Math.max(v, p[i])), [-1e9, -1e9, -1e9]), A.corners.reduce((s, p) => s.map((v, i) => Math.min(v, p[i])), [1e9, 1e9, 1e9])), far = Math.max(20, 0.15 * V.len(all)), P = p => put(M, p), N = d => rot(M, d);
 
   // bends: the same axis direction, then the nearest corner line
@@ -122,8 +146,8 @@ export function compareParts(a, b) {
   lone(A.holes.filter(x => !out.holes.has(x.id)), 'hole-gone', 'removed'); lone(B.holes.filter(y => !taken2.has(y.id)), 'hole-new', 'added');
 
   // formed shapes
-  const shapes = pairUp(A.features, B.features, (x, y) => (x.q.kind === y.q.kind && side(x, y) && gap(x, y) < far ? gap(x, y) : null)), WORD = { collar: 'Collar', emboss: 'Emboss', louvre: 'Louvre', bridge: 'Bridge', lance: 'Tab' }, DIM = [['d', 'Inside diameter'], ['H', 'Total height'], ['h', 'Height'], ['w', 'Width'], ['l', 'Length'], ['wall', 'Wall thickness']], got = new Set();
-  for (const [x, y] of shapes) { out.features.set(x.id, y.id); got.add(y.id); const id = { feature: [x.id, y.id], mark: { old: x.p, new: y.p } }, w = WORD[x.q.kind] || 'Shape', g = gap(x, y), d = V.sub(y.p, P(x.p)), s = V.len(V.sub(d, V.mul(y.n, V.dot(d, y.n)))); for (const [k, what] of DIM) if (x.q[k] != null && y.q[k] != null && Math.abs(x.q[k] - y.q[k]) > 0.05 && !(k !== 'H' && k !== 'd' && x.q.kind === 'collar' && k !== 'wall')) add({ code: 'shape', key: k, ...id, title: `${w} ${+y.id.slice(1) + 1}: ${what.toLowerCase()}`, what, was: x.q[k], now: y.q[k], unit: 'mm' }); if (g > 0.05 && s > 0.05) add({ code: 'shape', key: 'at', ...id, title: `${w} ${+y.id.slice(1) + 1} moved ${f(s, 2)} mm`, unit: 'mm' }); }
+  const shapes = pairUp(A.features, B.features, (x, y) => (x.q.kind === y.q.kind && side(x, y) && gap(x, y) < far ? gap(x, y) : null)), WORD = { collar: 'Collar', emboss: 'Emboss', louvre: 'Louvre', bridge: 'Bridge', lance: 'Tab', half: 'Half shear' }, DIM = [['d', 'Inside diameter'], ['H', 'Total height'], ['h', 'Height'], ['w', 'Width'], ['l', 'Length'], ['wall', 'Wall thickness']], got = new Set();
+  for (const [x, y] of shapes) { out.features.set(x.id, y.id); got.add(y.id); const id = { feature: [x.id, y.id], mark: { old: x.p, new: y.p } }, w = WORD[x.q.kind] || 'Shape', g = gap(x, y), d = V.sub(y.p, P(x.p)), s = V.len(V.sub(d, V.mul(y.n, V.dot(d, y.n)))); for (const [k, what] of DIM) if (x.q[k] != null && y.q[k] != null && Math.abs(x.q[k] - y.q[k]) > 0.05 && !(k !== 'H' && k !== 'd' && x.q.kind === 'collar' && k !== 'wall')) add({ code: 'shape', key: k, ...id, title: `${w} ${+y.id.slice(1) + 1}: ${(k === 'd' && x.q.kind !== 'collar' ? 'Diameter' : what).toLowerCase()}`, what: k === 'd' && x.q.kind !== 'collar' ? 'Diameter' : what, was: x.q[k], now: y.q[k], unit: 'mm' }); if (g > 0.05 && s > 0.05) add({ code: 'shape', key: 'at', ...id, title: `${w} ${+y.id.slice(1) + 1} moved ${f(s, 2)} mm`, unit: 'mm' }); }
   for (const x of A.features) if (!out.features.has(x.id)) add({ code: 'shape-gone', feature: [x.id, null], mark: { old: x.p }, title: `${WORD[x.q.kind] || 'Shape'} ${+x.id.slice(1) + 1} of the old file is gone` }); for (const y of B.features) if (!got.has(y.id)) add({ code: 'shape-new', feature: [null, y.id], mark: { new: y.p }, title: `${WORD[y.q.kind] || 'Shape'} ${+y.id.slice(1) + 1} is new` });
 
   // reliefs at the bend ends
@@ -146,9 +170,19 @@ export function compareParts(a, b) {
     // corners that belong to a bend line, to an opening or to a relief: those are listed on their own
     const rim = (v, pts) => pts.map(p => v.m.holes.some(h => h.bends.some(b => b.crosses) && G.distToPoly(p, h.pts) < 0.05)), ra = rim(A, pa.pts), rb = rim(B, pb.pts), skip = p => near.some(([la, lb, x]) => [la, lb].some(L => G.segDist(p, L[0], L[1]) < 0.3 + Math.abs(x.sb - A.m.setback.get(x.id)) || [0, 1].some(i => odd.has(`${x.id}|${i}`) && Math.hypot(p[0] - L[i][0], p[1] - L[i][1]) < 5 * A.t + 6)));
     const worst = (P1, P2, sign) => { let w = { d: 0, p: null, k: -1 }; P1.forEach((p, k) => { if ((sign > 0 ? ra : rb)[k] || skip(p)) return; let d = Infinity; for (const v of free) { d = Math.min(d, G.distToPoly([p[0] + sign * v[0], p[1] + sign * v[1]], P2)); if (d < TOL) break; } if (d > w.d) w = { d, p, k }; }); return w; }, wa = worst(QA, QB, 1), wb = worst(QB, QA, -1), w = wa.d > wb.d ? wa : wb;
-    if (w.d > 0.05) add({ code: 'outline', face: [fa, fb], bend: x0 ? [x0.id, y0.id] : null, title: `Outline of the ${x0 ? (B.base.bends.some(b => b.childFace === fb) && !B.base.bends.some(b => b.parentFace === fb) ? `flange at bend ${y0.id + 1}` : `face beside bend ${y0.id + 1}`) : 'part'} changed`, what: 'Largest difference', was: null, now: w.d, unit: 'mm', mark: w === wb ? { new: B.an.unflat(fb, pb.pts[w.k], 0) } : { new: P(A.an.unflat(fa, pa.pts[w.k], 0)) } });
+    if (w.d > 0.05 + 1.5 * Math.abs(A.edges.v - B.edges.v)) add({ code: 'outline', face: [fa, fb], bend: x0 ? [x0.id, y0.id] : null, title: `Outline of the ${x0 ? (B.base.bends.some(b => b.childFace === fb) && !B.base.bends.some(b => b.parentFace === fb) ? `flange at bend ${y0.id + 1}` : `face beside bend ${y0.id + 1}`) : 'part'} changed`, what: 'Largest difference', was: null, now: w.d, unit: 'mm', mark: w === wb ? { new: B.an.unflat(fb, pb.pts[w.k], 0) } : { new: P(A.an.unflat(fa, pa.pts[w.k], 0)) } });
   }
-  const order = ['thickness', 'bend-gone', 'bend-new', 'span', 'flange', 'width', 'angle', 'radius', 'even', 'hole-moved', 'hole-size', 'hole-corner', 'hole-sink', 'hole-gone', 'hole-new', 'shape', 'shape-gone', 'shape-new', 'relief', 'outline']; changes.sort((x, y) => order.indexOf(x.code) - order.indexOf(y.code)); out.same = !changes.length; return out;
+  const order = ['thickness', 'bend-gone', 'bend-new', 'span', 'flange', 'width', 'angle', 'radius', 'even', 'hole-moved', 'hole-size', 'hole-corner', 'hole-sink', 'hole-gone', 'hole-new', 'shape', 'shape-gone', 'shape-new', 'place', 'place-gone', 'place-new', 'relief', 'outline', 'edges', 'other']; rest(); changes.sort((x, y) => order.indexOf(x.code) - order.indexOf(y.code)); out.same = !changes.length; return out;
+}
+
+// where a change is on the new part, for its mark in the picture: the opening, the shape, the face or the bend. Empty when
+// the thing is gone, or when it has no place of its own, like the thickness. A size of a cup is its wall, flange or radius
+export function placesOf(c, { B }) {
+  const own = (q, k) => (q[k] && q[k][1] != null ? q[k][1] : null), one = q => {
+    const h = own(q, 'hole'), s = own(q, 'feature'), face = own(q, 'face'), b = own(q, 'bend'), x = h != null && (B.cup ? B.cup.holes : B.holes.map(y => y.h)).find(y => y.id === h), f = s != null && B.features.find(y => y.id === s), r = q.end && B.m.reliefs.find(y => y.bend === b && y.end === q.end[1]);
+    return x ? { hole: x.id, ...(x.c ? { p2: x.c } : {}), faces3: x.wallFaces || [] } : f ? { feature: f.id, p2: f.q.c, faces3: [...(f.q.faces || []), ...(f.q.facesB || [])] } : face != null ? { faces3: [face] } : b != null ? { bend: b, ...(r && r.at ? { p2: r.at } : {}) } : null;
+  };
+  if (c.code === 'cup') return c.now != null && B.cup.place[c.key] ? [B.cup.place[c.key]] : []; if (c.place) { const x = c.place[1] != null && [...B.places, B.thin].find(y => y && y.id === c.place[1]); return x ? [{ faces3: x.faces }] : []; } return (c.list || [c]).map(one).filter(Boolean);
 }
 
 // ---------- the corrected file against the list of agreed changes ----------
@@ -156,13 +190,38 @@ export function compareParts(a, b) {
 function valueOf(code, v, { hole, bend, feature, side }) {
   const h = hole != null ? v.holes.find(x => x.id === hole) : null, b = bend != null ? v.bends.find(x => x.id === bend) : null, q = feature != null ? v.features.find(x => x.id === feature) : null;
   if (h && b && /^hole-(bend|crosses-bend)$/.test(code)) return rel(h, b); if (h && code === 'hole-edge') return h.h.edge.d + h.h.w / 2; if (h && code === 'hole-small') return h.h.w; if (h && code === 'sharp-corner') return h.h.rc; if (h && code === 'sink') { const k = h.h.sink || h.h.bore; return k ? k.depth : 0; }
-  if (b && /^bend-(crack|sharp)$/.test(code)) return b.b.R; if (b && code === 'uneven') return b.b.even === false ? b.b.rOut : b.b.R + v.t; if (b && code === 'flange-short') { const L = v.m.flanges.find(x => x.bend === bend); return L ? Math.min(...['child', 'parent'].filter(s => !side || s === side).map(s => (L[s] && L[s].med != null ? L[s].med + b.sb : Infinity))) : null; } if (q) return code === 'collar' ? q.q.H : code === 'emboss' ? q.q.h : null; return null;
+  if (b && /^bend-(crack|sharp)$/.test(code)) return b.b.R; if (b && code === 'uneven') return b.b.even === false ? b.b.rOut : b.b.R + v.t; if (b && code === 'flange-short') { const L = v.m.flanges.find(x => x.bend === bend); return L ? Math.min(...['child', 'parent'].filter(s => !side || s === side).map(s => (L[s] && L[s].med != null ? L[s].med + b.sb : Infinity))) : null; } if (q) return /^collar(-rim)?$/.test(code) ? q.q.H : code === 'emboss' ? q.q.h : null; return null;
 }
-export function checkChanges(agreed, cmp, res) {
+// a tolerance that was agreed wider: what the new file asks for between the same features. Null when it holds none
+function widerNow(mods, cmp) {
+  const { A, B } = cmp, L = (B.an.pmi && B.an.pmi.list) || [], M = mods.filter(m => m.type === 'tolerance' && A.an.pmi && A.an.pmi.list.some(x => x.id === m.id)); if (!L.length || !M.length) return null;
+  const key = (x, h, b) => x.checks.map(c => `${c.kind}|${[...new Set([...c.holes, ...c.mates].map(h))].sort((p, q) => p - q)}|${[...new Set(c.bends.map(b))].sort((p, q) => p - q)}`).sort().join('/'), same = v => v, tight = [], lost = [];
+  for (const m of M) { const x = A.an.pmi.list.find(q => q.id === m.id), k = key(x, h => cmp.holes.get(h), b => cmp.bends.get(b)), y = L.filter(q => q.checks.length && !!q.zone === !!x.zone && key(q, same, same) === k).sort((p, q) => p.value - q.value)[0]; if (!y) lost.push(x); else if (y.value < x.value * m.by - 1e-6) tight.push(y); }
+  return tight.length ? { state: 'open', note: `The new file still asks for ${tight[0].text}.` } : lost.length ? { state: 'gone', note: 'The new file has no tolerance there, so the general tolerance counts.' } : { state: 'done', note: 'The new file has the wider tolerance.' };
+}
+// Some agreed changes never show in a model: a hole that is made after bending, a pocket that is milled after the press. They count for
+// the new file too, as long as the same finding stands at the same place there. list: what the new file starts with, by: whether
+// an agreed change was taken over (true) or is not needed any more (false)
+export function carryOver(agreed, cmp, now, set) {
+  const to = { hole: cmp.holes, bend: cmp.bends, place: cmp.places }, list = [], by = new Map(), take = (g, m) => { if (m) list.push(m); by.set(g, !!m); }, types = L => [...new Set(L.map(m => m.type))].sort().join();
+  const spots = L => L.filter(Boolean).flatMap(m => [...Object.keys(to).filter(k => m[k] != null).map(k => `${k}|${m[k]}`), ...(m.bends || []).map(b => `bend|${b}`)]), there = s => { const [k, id] = s.split('|'); for (const [x, y] of to[k]) if (String(x) === id) return `${k}|${y}`; return null; };
+  for (const g of agreed) {
+    const M = flatMods(g.mod), kind = M.length && M[0].type; if (!notInCad(M)) continue;
+    // the grade, the title block and a tolerance that was typed in stay as they were agreed; one of the file is looked up in the new file
+    if (kind === 'material' || kind === 'general') { take(g, g); continue; } if (kind === 'tolerance') { if (!M.some(m => cmp.A.an.pmi && cmp.A.an.pmi.list.some(x => x.id === m.id))) take(g, g); continue; }
+    const own = spots(M), at = own.length ? own : spots([g.where]), mine = new Set(at.map(there).filter(Boolean)), hit = L => spots(L).some(s => mine.has(s)), issues = evaluate(now.an, now.base, { ...set, mods: list.map(m => m.mod) }).issues || [];
+    const [found] = issues.filter(i => i.code === g.code).flatMap(i => (i.fixes || []).filter(f => f.mod && types(flatMods(f.mod)) === types(M) && (own.length ? hit(flatMods(f.mod)) : at.length ? hit(i.wheres || [i.where]) : i.title === g.title)).map(f => [i, f])); if (!found) { take(g, null); continue; }
+    // a finding can name more places than were agreed; only those that were agreed count
+    const mod = !own.length ? found[1].mod : flatMods(found[1].mod).filter(m => ['hole', 'place'].every(k => m[k] == null || mine.has(`${k}|${m[k]}`))).map(m => (m.bends ? { ...m, bends: m.bends.filter(b => mine.has(`bend|${b}`)) } : m)); take(g, { ...change(...found), mod });
+  }
+  return { list, by };
+}
+// kept: what carryOver took over
+export function checkChanges(agreed, cmp, res, kept = null) {
   const { A, B } = cmp, issues = res.issues || [], mine = new Set(), items = [];
   for (const g of agreed) {
     const mods = flatMods(g.mod), holes = [...new Set(mods.map(m => m.hole).filter(x => x != null))], bends = [...new Set(mods.map(m => m.bend).filter(x => x != null))], shapes = [...new Set(mods.filter(m => m.type === 'feature').map(m => m.id))], it = { ...g, state: 'done', was: g.cad ? g.cad.now : null, need: g.cad ? g.cad.need : null, now: null, note: '' }; items.push(it);
-    const free = notInCad(mods); if (free) { Object.assign(it, { state: 'none', note: free }); continue; }
+    const free = notInCad(mods), wide = free && widerNow(mods, cmp); if (free) { Object.assign(it, wide || { state: 'none', note: !kept || !kept.by.has(g) ? free : kept.by.get(g) ? `${free} It counts for the new file too.` : 'Not needed any more: the new file has nothing left to solve there.' }); continue; }
     const nh = holes.map(h => cmp.holes.get(h)), nb = bends.map(b => cmp.bends.get(b)), nf = shapes.map(s => cmp.features.get(s)); for (const c of cmp.changes) { const L = c.list || [c]; if (L.some(q => (q.hole && holes.includes(q.hole[0]) && /^hole-/.test(c.code)) || (q.feature && shapes.includes(q.feature[0])) || (q.bend && bends.includes(q.bend[0]) && (mods.some(m => m.type === 'relief') ? c.code === 'relief' : mods.some(m => m.type === 'extendFlange') ? ['flange', 'span'].includes(c.code) : mods.some(m => m.type === 'stopShort') ? ['width', 'relief'].includes(c.code) : mods.some(m => m.type === 'even') ? c.code === 'even' || c.code === 'radius' : c.code === 'radius' || c.code === 'even')))) mine.add(c); }
     const lost = [...nh, ...nb, ...nf].filter(x => x == null).length; if (lost && lost === nh.length + nb.length + nf.length) { Object.assign(it, { state: 'gone', note: 'This feature is not in the new file.' }); continue; }
     // the rule itself, at the same place of the new part
@@ -173,25 +232,4 @@ export function checkChanges(agreed, cmp, res) {
     if (still) { it.state = 'open'; it.note = still.because; if (still.cad && still.cad.now != null) it.now = still.cad.now; } else if (it.state === 'done' && it.now != null && it.was != null && Math.abs(it.now - it.was) < TOL) { it.state = left.length ? 'open' : 'done'; it.note = left.length ? left[0].because : 'The dimension is the same as before, but the rule is kept now.'; }
   }
   const extra = cmp.changes.filter(c => !mine.has(c)), done = items.filter(i => i.state === 'done' || i.state === 'none').length; return { items, extra, done, open: items.filter(i => i.state === 'open' || i.state === 'gone').length };
-}
-
-// ---------- what an existing die needs ----------
-// Two designed strips are compared punch by punch: the same outline can be used again, a new place needs new plates.
-const print = P => { const r = G.minRect(P); return [Math.abs(G.area(P)), G.perimeter(P), Math.max(r.w, r.h), Math.min(r.w, r.h)]; }, like = (x, y) => x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) < 0.03 + 5e-4 * Math.abs(v));
-function toolsOf(L) {
-  const D = L.win.detail, out = []; for (const o of D.ops) { if (o.kind === 'pilot') continue; const at = o.at || [0, 0], base = { op: o, st: o.st + 1, at }; if (o.items && o.items.length) for (const i of o.items) out.push({ ...base, group: 'bend', name: `bending tool, bend ${i.bend + 1}`, sig: [i.R, i.ang, i.len], at: i.p || at }); else for (const p of o.polys.length ? o.polys : []) out.push({ ...base, group: 'cut', name: o.name.toLowerCase(), sig: print(p), at: G.centroid(p) }); if (['shape', 'draw'].includes(o.kind)) out.push({ ...base, group: 'form', name: o.name.toLowerCase(), sig: [o.kind.length, o.Fform] }); } return { D, out, w: L.win };
-}
-// LB must be the strip of the new part in the layout of the old one: planTooling(..., sameLayout(cmp, LA))
-export function sameLayout(cmp, LA) {
-  if (!LA || !LA.win) return null; const w = LA.win, turn = w.type === 'one' || w.type === 'pair' ? 360 : 180, [i, j] = [...cmp.bends][0] || [], ang = (v, id) => { const d = v.base.bends.find(b => b.id === id).dir; return Math.atan2(d[1], d[0]) / D2R; }, back = i != null && V.dot(rot(cmp.pose.M, cmp.A.bends.find(b => b.id === i).d), cmp.B.bends.find(b => b.id === j).d) < 0 ? 180 : 0;
-  const a = i != null ? ang(cmp.A, i) - ang(cmp.B, j) - back : ((cmp.A.m ? cmp.A.m.minRect.ang : 0) - (cmp.B.m ? cmp.B.m.minRect.ang : 0)) / D2R; return { type: w.type, deg: ((Math.round((w.deg + a) / 2) * 2) % turn + turn) % turn };
-}
-export function dieChanges(LA, LB, lay = null) {
-  if (!LA || !LB || !LA.win || !LB.win) return null; const A = toolsOf(LA), B = toolsOf(LB), used = new Set(), keep = [], fresh = [], stations = new Set(), row = (name, was, now, unit = 'mm', d = 0.01) => ({ name, was, now, unit, diff: Math.abs(was - now) > d }), strip = [row('Strip width', A.D.W, B.D.W), row('Pitch', A.D.p, B.D.p), row('Stations', A.D.N, B.D.N, '', 0.5)], fits = LA.win.type === LB.win.type, lost = fits ? null : LB.best[LA.win.type], lies = fits && (!lay || Math.abs(LB.win.deg - lay.deg) < 0.01), same = lies && !strip[1].diff && !strip[2].diff;
-  const pairs = []; for (const b of B.out) { const a = A.out.filter(x => !used.has(x) && x.group === b.group && like(x.sig, b.sig)).sort((x, y) => Math.abs(x.st - b.st) * 1e3 + Math.hypot(...sub2(x.at, b.at)) - Math.abs(y.st - b.st) * 1e3 - Math.hypot(...sub2(y.at, b.at)))[0]; if (a) { used.add(a); keep.push(b); pairs.push([a, b, sub2(b.at, a.at)]); } else { fresh.push(b); stations.add(b.st); } }
-  // the shift most punches share is only the new zero point of the drawing
-  const votes = new Map(); for (const [, , d] of pairs) { const k = d.map(x => Math.round(x * 20)).join(), v = votes.get(k) || { n: 0, d }; v.n++; votes.set(k, v); } const off = [...votes.values()].sort((x, y) => y.n - x.n)[0]?.d || [0, 0]; for (const [a, b, d] of pairs) if (a.st !== b.st || Math.hypot(...sub2(d, off)) > 0.06) { stations.add(b.st); b.moved = true; }
-  const gone = A.out.filter(x => !used.has(x)); for (const g of gone) stations.add(g.st);
-  const L = [...stations].sort((x, y) => x - y), plates = !fits ? `The old layout does not work for the new part${lost && lost.why ? `: ${lost.why}` : ''}. It needs another die.` : same ? (L.length ? `Only station${L.length > 1 ? 's' : ''} ${list(L)} ${L.length > 1 ? 'change' : 'changes'}: new die insert, stripper insert and punch holder there.${strip[0].diff ? ' The strip gets another width, so the stock guides move too.' : ''}` : `All plates stay.${strip[0].diff ? ' Only the strip width and the stock guides change.' : ''}`) : `Every station moves, because ${lies ? strip.slice(1).filter(r => r.diff).map(r => (r.name === 'Stations' ? 'the number of stations changes' : 'the pitch changes')).join(' and ') : 'the part lies differently in the strip'}. All plates are new; punches with the same outline can be used again.`;
-  return { same, fits, strip, keep, fresh, gone, stations: L, plates, tool: [LA.cost.tool, LB.cost.tool] };
 }

@@ -47,6 +47,14 @@ def _plots(res, folder: str, path: str) -> None:
         plt.close(ax.figure)
 
 
+def _pair(text: str) -> tuple[str, float]:
+    kind, _, value = text.partition("=")
+    try:
+        return kind, float(value)
+    except ValueError:
+        raise ValueError(f"A tolerance reads KIND=X, for example hole-bend=0.2, not {text}.") from None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m sheetmetal_checker",
                                  description="Can a sheet metal part (STEP) be made, what has to change, at what price, "
@@ -60,9 +68,14 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--out", metavar="DIR", help="save the report, the page to sign, flat pattern, strip and die "
                                                        "(STEP), parts list and all data in DIR")
     ap.add_argument("--old", metavar="FILE", help="compare with an older STEP file of the part")
+    ap.add_argument("--old-changed", action="store_true",
+                    help="its die is made for the old version with the changes it needed, not for the file as drawn")
     ap.add_argument("--process", metavar="ID", help="plan this way of making it instead of the cheapest")
     ap.add_argument("-l", "--layout", metavar="ID", help="carry the part through the die this way")
-    ap.add_argument("--shop", metavar="FILE", help="your own rates, presses, grades and springback, as saved by the app")
+    ap.add_argument("--tol", action="append", default=[], metavar="KIND=X",
+                    help="also judge this tolerance, plus or minus X, for example hole-bend=0.2; may be given more than once")
+    ap.add_argument("--general", metavar="M", help="the general tolerance of the title block: f, m, c or v of ISO 2768")
+    ap.add_argument("--shop", metavar="FILE", help="your own numbers (rates, prices, presses, grades, limits, sizes, tolerances), as saved by the app")
     ap.add_argument("-k", "--k-factor", type=float, default=None, help="use this K-factor instead of DIN 6935")
     ap.add_argument("--inch", action="store_true", help="the numbers in the file are inches")
     ap.add_argument("--rules", action="store_true", help="also list every rule with formula, numbers and source")
@@ -81,12 +94,13 @@ def main(argv=None) -> int:
         ap.error("give a STEP file (or --materials)")
     try:
         res = check(a.step, a.material, a.volume, accept=a.accept, accept_all=a.accept_all, process=a.process,
-                    layout=a.layout, shop=a.shop, old=a.old, k_factor=a.k_factor, inch=a.inch)
+                    layout=a.layout, tolerances=[_pair(x) for x in a.tol], general=a.general, shop=a.shop, old=a.old,
+                    old_changed=a.old_changed, k_factor=a.k_factor, inch=a.inch)
         print(json.dumps(res.data, ensure_ascii=False, indent=1) if a.json else res.text(a.rules))
         saved = res.save(a.out) if a.out else []
         if a.plots:
             _plots(res, a.plots, a.step)
-    except (EngineError, OSError) as e:
+    except (EngineError, OSError, ValueError) as e:
         print(e, file=sys.stderr)
         return 1
     if saved and not a.json:

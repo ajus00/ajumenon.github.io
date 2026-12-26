@@ -63,9 +63,12 @@ where it came from.
 * **Which bends can be made.** Straight tools make the bends: a punch wipes the flange over a block with the inside radius, down into the die or up
   into the stripper. Bends past 95° are closed in later stations, hems are flattened in one more. Two bends close together, one up and one down,
   are pressed in one hit as an offset.
-* **Formed shapes.** Collars, embosses, ribs, louvres, bridges, lanced tabs and countersinks get a hit of their own. A collar starts from a smaller
+* **Formed shapes.** Collars, embosses, ribs, half shears, louvres, bridges, lanced tabs and countersinks get a hit of their own. A collar starts from a smaller
   hole, a countersink gets its hole cut to size after the metal has been pressed. A shape beside a bend is formed after that bend, because its
   pocket would weaken the bending block.
+* **The burr of a collar.** Its small hole is cut from above, so the burr lies underneath. A collar that goes up is pulled by a punch from below, which
+  runs over the burr. One that goes down has the burr on the outside of its rim, where the metal stretches most. In tests on DP590 punched holes
+  stretched up to 20 % further with the burr towards the punch. The app says which case it is; the turn of the part follows the bends.
 
 ## 3. Ways of carrying the part
 
@@ -212,6 +215,30 @@ This order agrees with the rules of Yang and Hinduja (2023) for bent parts: pilo
 feed before those along it, and two steps for bends past 90°. It is listed with the other work on nesting and sequencing in
 [references.md](references.md#strip-layout-and-progressive-dies).
 
+### Where a new strip starts
+
+The front edge of a new strip runs through the whole die once, one pitch further on at every stroke. A tool that it crosses finds metal on one side
+only and is pushed to the other side. The punch then bends and rubs on the die. The front edge stands at the same place of every station, so one place
+is good or bad for all of them, and the first stroke decides it. `start.js` looks for that place from the station plan alone:
+
+```
+force on one side of a punch            F = cutting force / length of its cut · length of the front edge inside the punch
+force on one side of a forming tool     F = forming force / width of the tool · length of the front edge on it
+```
+
+1. **Where may it stand?** Behind the pilot holes of station 1, so that the pilots hold the strip from the second stroke on, and in front of the next
+   pilot, which would otherwise come down on a strip without a hole. It must not cut a pilot hole open.
+2. **What does it cross?** Every place in that range is tried, in steps of a tenth of a millimetre or a little more. The forces on one side of all
+   tools are added up. A tool that would find less than half of its length counts double. The front edge may miss its place by 0.3 mm, so the worst
+   value within 0.3 mm counts.
+3. **Which place is taken?** Among all that are as good as the best one, within 10 % of it and 5 % of the worst, the one with the most room on both
+   sides.
+
+The app shows the place, every tool that the front edge crosses with its stroke and force, the worst place for comparison, and the stroke that gives
+the first good part. The strip drawing shows it as a dashed line, and the die gets a stop pin there. Where the openings leave no steel for the pin, it
+stands one pitch further back and the strip is fed by one pitch before the first stroke. That a strip has to start at a fixed place, and why, is in
+The Fabricator (*first-hit line*); how the place is found is this app's own method.
+
 ## 7. The strip is proved
 
 The planner decides where every punch goes. A second piece of code (`proof.js`) then checks the finished strip as if somebody else had drawn it. A strip
@@ -241,6 +268,7 @@ questions with the numbers of your part:
 | Why this angle? | The cheapest of all angles tried, and how the bends lie to the grain. |
 | Why this pitch? | The length of the part and the gap that the slot punch needs. |
 | Why this order of stations? | The reasons of [section 6](#6-the-stations), as far as they count for this part. |
+| Where is the burr of a collar? | Inside when the collar goes up, outside on its rim when it goes down, and what to do when that rim cracks. |
 | Where are the pilots? | In the carrier, in the skeleton, or in holes of the part. |
 | Why so many slots? | Only for cups: they let the blank shrink and keep the strip straight. |
 
@@ -254,6 +282,7 @@ drawing     F = π · d · t · Rm · (β − 0.7)             β = draw ratio o
 sizing      F = 0.6 · π · d · t · Rm
 collar      F = 1.1 · π · t · Rp · (dm − d₀)           dm = mean diameter of the collar, d₀ = hole before forming
 emboss      F = 0.7 · L · t · Rm                       L = length of its edge; the same for a rib
+half shear  F = τ · L · t · 1.1                        as for a hole: the force peaks before the punch is half way through
 louvre      F = shearing the slit + 0.3 · L · t · Rm   the same for a bridge
 lanced tab  F = shearing three sides + the bend
 countersink F = 3 · Rm × pressed area
@@ -287,12 +316,15 @@ app. The whole list is in [method.md](method.md#11-ways-of-making-and-their-pric
 The die is designed from the strip outwards. It is drawn closed, with the strip on the die face.
 
 1. **Punches and openings** follow the cut outlines. A hole gets its size from the punch, a blank from the die; the clearance per side is 5 to 11 % of
-   the thickness, depending on the metal. Below a straight land the opening is wider, so slugs fall freely.
+   the thickness, depending on the metal. Below a straight land the opening is wider, so slugs fall freely. A slug can still come up again with its
+   punch, because the air trapped under the punch makes a vacuum. So every punch that is at least 6 mm wide and has room for it gets a spring pin that
+   pushes the slug off (`slugs.js`): the largest of M3 to M8 that is at most half as wide as the punch and whose bolt meets metal, two for a slug
+   longer than 60 mm. A punch that would be pressed with more than 1200 MPa with a hole in it stays whole, and the check says what helps instead.
 2. **Bending tools**: a block with the inside radius of the bend, a punch that wipes the flange down, and a pocket with room for the flange in this and
    all later stations. The wall of the block leans back by the upper end of the springback band, so the flange can be pressed past its angle. Upward
    bends turn this round: the block stands on the die and the radius sits in the stripper.
-3. **Forming tools** for collars, embosses, ribs, louvres, bridges, lanced tabs and countersinks: a punch and an insert, each in its own pocket, on the
-   side from which the shape is pressed.
+3. **Forming tools** for collars, embosses, ribs, half shears, louvres, bridges, lanced tabs and countersinks: a punch and an insert, each in its own pocket, on the
+   side from which the shape is pressed. A spring pin in the floor of its pocket pushes a half shear out again.
 4. **Drawing tools**: a ring, a punch with a vent, an ejector and a blank holder with springs of its own for every draw.
 5. **Plates** follow from the cutting force and from the deepest tool. The lower shoe is made thicker until it sags less than half the cutting
    clearance.
@@ -300,8 +332,10 @@ The die is designed from the strip outwards. It is drawn closed, with the strip 
    would not fit.
 7. **Lifters** raise the strip clear of everything that hangs down. Those at the strip edges have a groove that guides the strip.
 8. **Pilots** stand in every station that cuts or forms, where there is room for them.
-9. **Posts, pins, screws and dowels** follow from the size of the plates.
-10. **The press data**: load, shut height, stroke, the angle left for feeding, and the size of the shoes.
+9. **The entry**: two stock guides lead the strip into station 1 and hold both of its edges, and a stop pin sets the place in which
+   [a new strip starts](#where-a-new-strip-starts).
+10. **Posts, pins, screws and dowels** follow from the size of the plates.
+11. **The press data**: load, shut height, stroke, the angle left for feeding, and the size of the shoes.
 
 Every part carries the rule that sized it. Click a part in the 3D view, or read the parts list. The questions that the page answers for the die are
 these:
@@ -316,6 +350,7 @@ these:
 | How does it bend upwards? | The stripper presses the strip down over a block that stands up, so its springs do the bending. |
 | Why these springs? / Why gas springs? | Number, size and force against what has to be stripped, held and bent. |
 | Why does each draw have its own holder? | The first draw needs far more holding force than the next. |
+| How is a new strip started? | Against the stop pin, in the place where the front edge crosses the least of every tool. |
 | Why this press? | The cheapest one that takes the die, and what the smaller ones lack. |
 
 ## 10. The checks of the finished die
@@ -340,11 +375,13 @@ the limit and the formula.
 | Punches stay in the stripper | at least 5 mm | stripper + sheet + punch entry − travel |
 | Overlap of posts and bushes | stripper travel + strip lift + 15 mm | measured with the die open |
 | Strip lift | the deepest shape + 2 mm, and at most 30 mm to run fast | stroke of the lifters |
-| Strip guided at its edges | both edges | lifters with a groove |
+| Strip guided at its edges | at least one edge inside the die, and both in front of it | stock guides at the entry, and lifters with a groove at every straight part of the edge |
 | Strip carried in every station | all of them | a lifter in the station or within half a pitch of it |
 | Pilots in the working stations | all of them | stations 2 and later that cut or form |
 | Two pilots in a wide strip | all of them when the strip is wider than 60 mm | two pilots stop the strip from turning |
 | Bends that cannot be hit again | none | bends made in the stroke that cuts the part free, in a metal that needs a restrike |
+| Slugs pushed off the punches | all punches that are at least 6 mm wide | those with a spring pin are counted, and why the others have none |
+| Stop for a new strip | the room of the best place | cutting and forming force on one side only, [as described above](#where-a-new-strip-starts) |
 | Load centre off the die centre | 10 % of the die, or room to move the die on the table | average of all forces |
 | Load on the press | 80 % | cutting + forming + stripping + holding |
 | Die in the press | table, height, force and work | every test of [section 8](#8-forces-and-the-press) |
@@ -379,8 +416,8 @@ Screw threads are plain cylinders and die springs are tubes. SOLIDWORKS, Invento
 | `python tools/check_step.py FOLDER` | the saved STEP files in OpenCascade, the kernel behind FreeCAD and CadQuery: every solid is valid and no two parts overlap |
 | `pytest` in `python/` | the Python package gives the same strips and dies |
 
-The last run in OpenCascade, on 26 December 2026: 73 strips and 73 die sets of 45 parts in eight grades, as drawn and with the changes accepted. They hold
-9,600 placed parts. None is invalid, and none of the 24,674 pairs that lie next to each other overlaps.
+The last run in OpenCascade, on 26 December 2026: 76 strips and 76 die sets of 47 parts in eight grades, as drawn and with the changes accepted. They hold
+11,159 placed parts. None is invalid, and none of the 28,367 pairs that lie next to each other overlaps.
 
 The strips and dies have not been compared with tools that were built and run. The strip has not been simulated.
 
@@ -435,6 +472,7 @@ standard first. The sources are listed in [references.md](references.md#strip-la
 | Free tip | Short enough to be 3 times safe against buckling, with at least 2.5 mm of it in the stripper | A punch that is thin for its sheet has its shank in the stripper as well, so only this short tip is free. | MISUMI, *own rule* |
 | Held by | Screws from the backing plate where they fit, otherwise a head 1.5 to 2 mm wide; bending blocks sit tight in their pocket | When the die opens, the strip pulls on the punch. A bend pushes its block sideways, and the wall of the pocket takes that force, not the screws. | *own rule* |
 | Punch screw | The largest that leaves 2.5 mm of punch around it | Holds the punch against the stripping force. Its head is sunk in the backing plate. | ISO, *own rule* |
+| Pin that pushes the slug off | In every punch at least 6 mm wide; the largest of M3 to M8 that is at most half as wide as the punch. Its bolt stands out 1.5 mm, 1 mm for M3, and its hole is 5 mm deeper than the pin | Air trapped under the punch can pull the slug up again. Then it lies on the die when the next stroke comes. With the deeper hole the punch can be ground. | The Fabricator (*slug control*), Ganter, *own rule* |
 | Pressed in | A pilot sits 20 mm deep in the blanking punch | It enters the hole of the part before the punch cuts, so the outline is cut in the right place around it. | *own rule* |
 
 ### Bending
@@ -453,8 +491,10 @@ standard first. The sources are listed in [references.md](references.md#strip-la
 | Rule | How it is found | Why | Source |
 |---|---|---|---|
 | Forming force | By the kind of shape, as in [section 8](#8-forces-and-the-press) | The punch is ground to its final length in the try-out, because the metal stretches a little differently in every die. | *own rule* |
-| Hole before forming | d₀ = √(D² − V / (π/4·t)): the volume of the sheet does not change | The metal for a collar comes out of the hole, so a higher collar needs a smaller hole and tears earlier. | *own rule* |
+| Hole before forming | d₀ = √(D² − V / (π/4·t)): the volume of the sheet does not change | The metal for a collar comes out of the hole. A higher collar needs a smaller hole, so its edge is stretched further and cracks first. | *own rule*; [MachineMFG](https://machinemfg.com/hole-flanging-coefficients) |
 | Depth of the shape | From the model | The pocket in the die plate is exactly this deep, so the shape is pressed against its floor. | *own rule* |
+| Outline of the pin | Sheared half way through; 2 % of the thickness as clearance per side, at least 0.02 mm | The punch of a half shear has sharp edges and very little clearance, so the pin gets a straight side. It stops half way, so the pin stays joined to the sheet. | *own rule* |
+| Pin that pushes the half shear out | The largest up to M6 that fits the floor of the pocket | The pin of a half shear fits its pocket without play and sticks in it. The bolt is pressed in while the die is closed and pushes the metal out when it opens. | *own rule*, Ganter |
 | Slit | Length that is sheared in the same hit | The edge of the punch along the slit is sharp and cuts; the other sides are rounded and stretch the metal. | *own rule* |
 | Pressed area | Ring between the hole and the outside of the countersink | The metal has to flow into the hole, so the hole is cut to size only afterwards. | *own rule* |
 | Cut on the floor of the emboss | Depth of the emboss | Pressing the emboss would pull a finished hole out of round, so it is cut afterwards. The emboss rests on the cutting edge. | *own rule* |
@@ -492,6 +532,12 @@ standard first. The sources are listed in [references.md](references.md#strip-la
 | Stripper force | 1.5 × stripping force, + the forming force when the stripper holds the part | The sheet grips the punches with 15 to 25 % of the cutting force. The stripper pushes it off. | 4Ming, Jundi & Alaiwi |
 | Force of the springs | Number × rate × (preload + travel left when the punches leave the sheet) | Pressed by 20 to 30 % of their free length, which gives a normal service life. | STEINEL, HPC |
 | Force of the gas springs | Number × initial force | Steel springs with this force would need more room than there is beside the strip. | MISUMI gas springs |
+| Room between the stock guides | Strip width + 2 × 0.25 mm | They lead the strip straight into station 1 and hold both of its edges, also where a notch cuts them away further on. A wide lead at the front end lets the strip in; it is not drawn. | The Fabricator (*smooth feeding*), *own rule* |
+| Height under the lip | Strip lift + sheet + 1 mm | The strip can rise to its full lift, but it cannot jump out. | *own rule* |
+| Screw of a stock guide | Two M6 for each guide | It comes from below, so nothing stands in the way of the strip. | *own rule* |
+| Front edge of a new strip | The place in one pitch where the front edge leaves the least cutting and forming force on one side only | A tool that finds metal on one side only is pushed to the other side, so the punch bends and rubs on the die. | The Fabricator (*first-hit line*), *own rule* |
+| Stroke of the pin | Strip lift + sheet + 1.5 mm above it + 0.5 mm below the die face | It stops the front edge at the height at which the strip feeds. While the die runs it stays pushed down. If the press runs while it is up, the stripper pushes it down, so nothing breaks. | The Fabricator (*first-hit line*), *own rule* |
+| Spring of the stop pin | Twice the stroke + 20 mm, next 5 mm | It only has to lift the pin, so a light one is enough. | *own rule* |
 | Shoulder length | Next standard length that leaves 6 mm of punch plate under the head | Hangs the stripper from the upper half, lets it move, and carries the preload of the springs. | ISO |
 | Plate screws | M8 below 250 cm² of plate, M10 below 600 cm², M12 above | Hold the plates together. They are not meant to take side forces; the dowels do that. | Naranje & Kumar, ISO |
 | Dowel pins | Same diameter as the screws, two per plate at opposite corners | Two pins fix the position of a plate, so it goes back to the same place after grinding. | punch and die notes, ISO |
@@ -500,8 +546,8 @@ standard first. The sources are listed in [references.md](references.md#strip-la
 
 The die is a first design for discussion, not a released drawing.
 
-* **Not in the model:** stock guides in front of the die, sensors, slug chutes, side cams, spring pins that push slugs off, lubrication, safety guards,
-  fits, tolerances and surface finishes. The feed sensor, the part-out sensor and side cams are in the price.
+* **Not in the model:** sensors, slug chutes, side cams, lubrication, safety guards, fits, tolerances and surface finishes. The wide lead of the stock
+  guides and the cross pin that locks the stop pin are not drawn either. The sensors for feed, part-out and stripper and the side cams are in the price.
 * **Springback** is given as a band and the bending blocks leave room to overbend, but the final angle is set in the try-out.
 * **Drawn parts** are round cups with a flange. Rectangular boxes and stepped cups are not planned.
 * **Purchased parts** follow the standard named in the parts list. Check them against your supplier.

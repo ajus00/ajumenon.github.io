@@ -78,18 +78,36 @@ Choose one of them to see its strip and its die. The points of the proof say whe
 **Cut across** show the inside, and **Run two strokes** moves it and says what happens in each step. The large plates carry their names. The checks of
 the finished die, the press that takes it and the reasons for its shape are listed beside it.
 
-**For the meeting.** What has to be decided, the eight questions that tooling always asks, a test whether a tolerance can be held, and the comparison of
-two versions of the part.
+**For the meeting.** What has to be decided, the eight questions that tooling always asks, the tolerances, and the comparison of two versions of the part.
 
-**Your shop data.** Replace the starting values with your own: currency, machine rates, presses, grades and their prices, and springback measured on your
-own test strips. Everything stays in this browser. Save it to a file to share it with colleagues, or to use it in Python and on the command line.
+**Tolerances** come with a STEP AP242 file that holds PMI: the app lists every one, says whether it is held, and shows its faces on the part when you open
+it. For other files, enter the tight ones. Choose the line of your title block, for example ISO 2768-m, and the app says which sizes it asks too much of.
+"Process and price" says how many of them each way of making the part holds.
+
+**Your shop data.** Replace the starting values with your own: currency, machine rates, the prices behind a die, presses, grades with their price, clearance,
+hole expansion and thicknesses in stock, measured springback, limits, punches and V-dies, and the tolerances your machines hold. A grey number is the starting value. A
+finding that rests on your number says "Your shop asks for", and the full report lists all of them beside the ones they replace. Everything stays in this
+browser. Save it to a file to share it with colleagues, or to use it in Python and on the command line. What each number does is in
+[method.md, section 15](method.md#15-your-own-numbers).
 
 **How it works.** The method in short, the whole rule book with the rules that say something about your part, the sources, and the words of the press shop.
 
 ### Comparing two versions
 
-Open the old version, then choose **Open the new version** under "For the meeting". The app lists what changed, checks every change that was agreed for
-the old version, and says which stations of an existing die have to be opened.
+Open the old version and accept the changes that were agreed for it, then choose **Open the new version** under "For the meeting". The app lists
+what changed and nothing else; click a change to see it on the part. It checks every change that was agreed for the old version. Then it lays the new
+version into the die of the old one and says
+
+* which stations have to be opened, and whether a tool only comes out, steel is taken away or new inserts are needed,
+* which tools are new and which can be used again,
+* what the change costs before the design, before heat treatment and after the steel is cut, beside the price of a new die, with every line of it.
+
+The old die counts as made for the old version *with the agreed changes*. Choose **As drawn** if it was made for the old file itself. An agreed step that no
+model shows, such as a hole that is made after bending, counts for the new file too, as long as the same finding stands at the same place.
+
+No second file at hand? Open the sample *Bracket with mistakes* and choose **Try it with version 2** under "For the meeting".
+
+The report, the data file and the command line carry the same. How it is worked out is in [method.md, section 13](method.md#13-for-the-meeting).
 
 ### Files
 
@@ -195,8 +213,16 @@ better.save("faulty-checked")             # report, page to sign, data, DXF, str
 ```python
 from sheetmetal_checker import compare
 
-print(compare("part-A.step", "part-B.step"))
+v = compare("part-A.step", "part-B.step", material="dc01", volume=50000)
+for c in v["changes"]:
+    print(c["what"], c["was"], c["now"])
+die = v["existing_die"]                   # what the new version means for a die of the old one
+print(die["answer"])
+for s in die["cost_of_the_change"]:       # before the design, before heat treatment, after the steel is cut
+    print(s["stage"], round(s["amount"]))
 ```
+
+The die is one for the old file as it was drawn. With `old_changed=True` it is one for the old version with every change that it needed.
 
 ### Check a folder
 
@@ -221,7 +247,8 @@ node tools/check.mjs part.step                          # the answer, the findin
 node tools/check.mjs part.step -m ss304 -v 50000        # another grade and volume; --materials lists the grades
 node tools/check.mjs part.step -a -o part-checked       # accept every change, save all files in a folder
 node tools/check.mjs part.step --rules                  # every rule of strip and die with formula, numbers and source
-node tools/check.mjs new.step --old old.step            # what changed between two versions
+node tools/check.mjs new.step --old old.step            # what changed, which stations of the die have to be opened, what it costs
+node tools/check.mjs new.step --old old.step --old-changed   # the die was made for the old version with the changes it needed
 node tools/check.mjs part.step --shop shop.json --json  # your own data; the result as JSON
 ```
 
@@ -260,7 +287,12 @@ jupyter lab python/notebooks
 * Export the **formed part**, not the flat pattern. The checker unfolds it itself.
 * Model bends as **real radii**, inside and outside. A sharp corner is reported, and nothing is priced until it has a radius, because the flat pattern
   depends on it.
-* Model **formed shapes** as they will be: collars, embosses, louvres, lanced tabs and countersinks are recognised as shapes of their own.
+* Model **formed shapes** as they will be: collars, embosses, half shears, louvres, lanced tabs and countersinks are recognised as shapes of their own.
+* Draw a **half shear** (a locating pin that is pushed half out of the sheet) with both of its ends: the pin on one side, and a recess of the same
+  size and depth on the other. A recess alone is a milled pocket, and a pin alone is metal that no press can add.
+  Both can be made after the press: accept that in the finding, and the rest of the part gets its answer and its price.
+* Leave cut edges **square** and write "deburred" on the drawing. A radius or chamfer along the edges is left out of the flat pattern, and more than
+  0.3 mm gets a remark.
 * One part per file works best. From an assembly, choose the body on the first step.
 * Units are read from the file (millimetres, metres or inches).
 * Typical exports: *Save As → STEP AP214* (SOLIDWORKS, Inventor, Fusion), *Export → STEP AP214 or AP242* (Creo, NX, CATIA, Onshape).
@@ -280,4 +312,4 @@ jupyter lab python/notebooks
 | Prices look off | They are starting values. Enter your own under **Your shop data**. |
 | Windows stops `SheetMetalChecker.exe` | The file is not signed. Choose **More info**, then **Run anyway**, or use the web app. |
 
-What the app leaves out is listed in [method.md](method.md#15-what-it-leaves-out).
+What the app leaves out is listed in [method.md](method.md#17-what-it-leaves-out).

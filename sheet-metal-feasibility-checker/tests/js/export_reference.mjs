@@ -8,8 +8,9 @@ import { names, read, root } from './lib.mjs';
 
 const out = path.join(root, 'python/tests/reference'), save = (name, data) => fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(data, null, 1) + '\n'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
 
-// parts with formed shapes (collars, embosses, louvres, lanced tabs), closed corners and drawn pans are read by the app alone
-const plain = an => !(an.features || []).length && !(an.sharpBends || []).some(x => x.closed) && !(an.model && /^(pan|drawn)$/.test(an.model.kind)), parts = {}, left = [];
+// parts with formed shapes (collars, embosses, half shears, louvres, lanced tabs), broken edges, closed corners and drawn pans
+// are read by the app alone
+const plain = an => !(an.features || []).length && !(an.broken && (an.broken.round || an.broken.chamfer)) && !(an.sharpBends || []).some(x => x.closed) && !(an.model && /^(pan|drawn)$/.test(an.model.kind)), parts = {}, left = [];
 for (const dir of ['samples', 'tests/parts']) for (const n of names(dir)) {
   let an; try { an = analyseText(read(dir, `${n}.step`)).an; } catch { continue; } if (!plain(an)) { left.push(n); continue; } const F = an.flat;
   parts[`${dir}/${n}.step`] = { isSheet: !!an.isSheet, t: an.t ?? null, faces: an.faces.length, bends: (an.bends || []).map(({ id, Ri, angle, length, direction, Kf, BA }) => ({ id, Ri, angle, length, direction, Kf, BA })), drawnWalls: (an.drawnWalls || []).length, flat: F && an.isSheet ? { outer: F.outer.length, inner: F.inner.length, area: F.area ?? null, cut: F.cutLength ?? null } : null };
