@@ -1,5 +1,76 @@
 # Changelog
 
+## 2.0.0 (2026-12-26)
+
+Rebuilt after two reviews of version 1.1 by AI agents, one in the role of a toolmaker with 20 to 30 years in the trade, one in
+the role of a designer in their first two years: 70 points in all. The numbers they gave are starting values, not the word of
+a real toolmaker.
+
+**The answer**
+
+* Four answers instead of a score: yes; yes, if you change something; ask tooling first; no. One broken rule stops a part, and
+  the app says so when it does not understand a shape.
+* Every finding names the dimension in the CAD model, its value now and the value it needs, with a picture of the problem and the
+  solution drawn to the part's own numbers. A change is tried on the part before it is suggested.
+* Openings that have to fit another part can be locked. Changes can be accepted, left as drawn or marked for the meeting.
+* What nobody checked is listed, also when the answer is yes.
+
+**The page**
+
+* New layout: the steps on the left, the part in the middle, the open step on the right, answer and price below. On a phone the
+  steps are tabs.
+* Words of the press shop are explained when you tap them, most of them with a small drawing. The list can be printed. Each way of
+  making the part shows how it works.
+* "How it works" holds the whole rule book: all 61 rules with limit, consequence and source, and which of them speak about the
+  open part.
+
+**Shapes and rules**
+
+* Threaded collars, embosses, louvres, lanced tabs, countersinks, hems, closed corners, sharp corners, tubes and sheets with two
+  thicknesses are recognised, and judged by rules of their own.
+* An open hem needs the smallest radius of its grade, as any other bend. The force to close it follows the table of a tool maker.
+* The flat pattern is folded back and compared with the model, for every file.
+* Distances are measured on true arcs. A bend counts as along the rolling direction within 40° of it.
+* Springback is a band that depends on grade, radius and angle. Limiting draw ratios follow the size of the cup.
+* A cup whose bottom corner is stretched too far gets the radius, the grade or the smaller first draw that solves it, and the app says
+  how much lower a cup has to be to save a draw.
+
+**Price and shop data**
+
+* Prices, tooling and weeks are ranges that say what they depend on, and every price opens into its lines. A die is priced from
+  its weight, punches, bends and stations.
+* Your own rates, presses, grades, measured springback and currency, kept in the browser or in a file.
+* The table of grades shows what the part costs in each of them.
+* CO2 of the metal in one part.
+* What would make it cheaper: other grades, thinner sheet of a stronger grade, a wider tolerance of the angles, and flanges that
+  stop short of a closed corner so that a progressive die can make every bend. Each idea has its price, and a change of the part
+  can be tried with one click.
+
+**Strip and die**
+
+* Every strip is proved after it is laid out: the cuts have to go all the way round the part, stay out of it, and free it in the last
+  station. A strip that fails is refused.
+* Stations and tools for formed shapes, hems and cups on rails. A press that takes the die by force, table, height and time to
+  feed.
+* Up to 22 checks on the finished die. One that fails shows up in the answer.
+* Thin punches get a short tip that the stripper guides. The large plates carry their names, and running the strokes says what
+  happens in each step.
+
+**For the meeting**
+
+* The eight questions that tooling asks first, with room for the answers. A page to sign, on one sheet: the part
+  with the numbers of its changes on it, and a drawing beside each change. A new full report.
+* Two versions of a part compared: what changed, which agreed changes are in, which stations of an existing die have to be opened.
+* DXF with true arcs and circles, and cut and bend lines on layers of their own.
+
+**Python, command line, tests**
+
+* One engine. `sheetmetal_checker.check()` and `compare()` run the engine of the page through Node.js and return plain data. The
+  second engine in Python is gone, and with it `evaluate()`, `fix_all()` and `plan_tooling()`: use `check()`, `accept_all()` and
+  `save()`.
+* `tools/check.mjs` checks a part from the command line and replaces `tools/plan_die.mjs`.
+* 68 test parts, a test for every rule, and guides whose tables, numbers and examples are checked against the code.
+
 ## 1.1.0 (2026-12-23)
 
 * **Strip optimiser.** Every way of carrying the part (carrier on one or both sides, two parts on a

@@ -1,26 +1,22 @@
-"""Sheet metal feasibility checker: STEP in, manufacturability verdict, one-click design
-fixes, process and cost by volume, strip layout and forming physics out.
+"""Sheet metal feasibility checker: STEP in; the answer, what has to change, price, strip and die out.
 
 Quick start::
 
-    from sheetmetal_checker import load_part
-    part = load_part("samples/tray.step")
-    res = part.evaluate(material="dc01", volume=20000)
-    print(res.report())
-    plan = res.plan_tooling()              # strip and die set, needs Node.js
-    plan.save("tray-tooling")              # STEP files, parts list, drawing, report
+    from sheetmetal_checker import check
+    res = check("samples/faulty.step", material="dc01", volume=20000)
+    print(res.text())                      # the answer and how it was reached
+    better = res.accept_all()              # with every necessary change
+    better.save("faulty-checked")          # report, page to sign, DXF, STEP files of strip and die
 
-The analysis is a line-by-line port of the browser app in ``app/js`` and gives the same results
-(see ``tests/test_parity.py``). The strip and die planner runs the app's own code.
+``check`` runs the web app's engine with Node.js, so Python and the app always agree. The modules ``step``, ``mesh``,
+``recognition`` and ``materials`` show the reading of the part and the forming physics in plain Python; the tests compare
+them with the engine.
 """
-from . import drawn, geom2d, materials, mesh, pipeline, process, recognition, rules, step, strip, tooling
-from .api import Part, Result, load_part, materials_table, report, summary
+from . import engine, geom2d, materials, mesh, part, recognition, step
+from .engine import Check, EngineError, check, compare
 from .materials import MATERIALS, by_id
-from .pipeline import evaluate, prepare
-from .process import app_rates
-from .tooling import ToolingError, ToolingPlan
+from .part import Part, load_part
 
-__version__ = "1.1.0"
-__all__ = ["Part", "Result", "ToolingError", "ToolingPlan", "load_part", "materials_table", "report", "summary",
-           "MATERIALS", "by_id", "evaluate", "prepare", "app_rates", "drawn", "geom2d", "materials", "mesh",
-           "pipeline", "process", "recognition", "rules", "step", "strip", "tooling"]
+__version__ = "2.0.0"
+__all__ = ["Check", "EngineError", "MATERIALS", "Part", "by_id", "check", "compare", "engine", "geom2d", "load_part",
+           "materials", "mesh", "part", "recognition", "step"]

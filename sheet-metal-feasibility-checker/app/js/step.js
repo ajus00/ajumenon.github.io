@@ -131,7 +131,7 @@ export class StepModel {
   resolveUnits() {
     // find a GLOBAL_UNIT_ASSIGNED_CONTEXT; prefer one used by a B-rep representation
     let ctx = null;
-    for (const [id, en] of this.ents) {
+    for (const en of this.ents.values()) {
       if (en.type === 'COMPLEX' && en.parts.GLOBAL_UNIT_ASSIGNED_CONTEXT) { ctx = en.parts.GLOBAL_UNIT_ASSIGNED_CONTEXT; if (en.parts.GEOMETRIC_REPRESENTATION_CONTEXT) break; }
     }
     this.unitName = 'mm';
@@ -277,6 +277,19 @@ export class StepModel {
     return out;
   }
 
+  // the name of the part a body belongs to: body, its shape representation, the definition of that shape, the product
+  names() {
+    const rep = new Map(), rel = new Map(), out = new Map(), link = (a, b) => { if (!rel.has(a)) rel.set(a, []); rel.get(a).push(b); };
+    for (const [id, en] of this.ents) {
+      if (/SHAPE_REPRESENTATION$/.test(en.type) && Array.isArray(en.args[1])) for (const r of en.args[1]) if (r instanceof Ref) rep.set(r.id, id);
+      const q = en.type === 'COMPLEX' ? en.parts.REPRESENTATION_RELATIONSHIP : en.type === 'SHAPE_REPRESENTATION_RELATIONSHIP' ? en.args : null; if (q && q[2] instanceof Ref && q[3] instanceof Ref && !(en.parts && en.parts.REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION)) { link(q[2].id, q[3].id); link(q[3].id, q[2].id); }
+    }
+    const def = new Map(); for (const en of this.ents.values()) if (en.type === 'SHAPE_DEFINITION_REPRESENTATION') {
+      const shape = this.args(en.args[0]), pd = shape && this.args(shape[2]), form = pd && this.args(pd[2]), prod = form && this.args(form[2]), name = prod && String(prod[1] || prod[0] || '').trim(); if (name && en.args[1] instanceof Ref) def.set(en.args[1].id, name);
+    }
+    for (const [body, r] of rep) { const near = [r, ...(rel.get(r) || [])], hit = near.find(x => def.has(x)); if (hit != null) out.set(body, def.get(hit)); } return out;
+  }
+
   buildBody(body) {
     const faces = [], edges = new Map(), verts = new Map();
     const getVert = r => { if (!verts.has(r.id)) verts.set(r.id, { id: r.id, p: this.vertex(r) }); return verts.get(r.id); };
@@ -329,8 +342,11 @@ export class StepModel {
   }
 }
 
-export function loadStep(text) {
-  const m = new StepModel(text);
-  const bodies = m.bodies().map(b => ({ ...b, brep: m.buildBody(b) })).filter(b => b.brep.faces.length);
+// k: 25.4 for a file whose numbers are inches although it says millimetres
+export function loadStep(text, k = 1) {
+  const m = new StepModel(text); m.lenScale *= k;
+  let names = new Map(); try { names = m.names(); } catch { /* a file without product data */ }
+  const own = b => { const en = m.e(b.id), n = en && typeof en.args[0] === 'string' ? en.args[0].trim() : ''; return n; }, plain = n => !n || /^(open ?cascade|solid|body|part|none|unnamed|manifold|brep)[\s\d._-]*/i.test(n) ? '' : n;
+  const bodies = m.bodies().map(b => ({ ...b, name: plain(own(b)) || plain(names.get(b.id)), brep: m.buildBody(b) })).filter(b => b.brep.faces.length);
   return { model: m, bodies };
 }

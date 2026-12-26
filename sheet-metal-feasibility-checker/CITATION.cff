@@ -2,14 +2,14 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "Sheet Metal Feasibility Checker"
-abstract: "Design-for-manufacturing checker for sheet metal parts: reads a STEP file, recognises thickness, bends, holes and drawn shells, unfolds the part, applies design rules with one-click fixes, selects the cheapest process by annual volume, optimises the strip layout, designs the progressive die set in 3D with the reasoning behind every dimension, writes both as STEP files, and explains the forming physics (forming limits, flow curve, anisotropy, springback, deep drawing). Available as a web app, a Windows app, a Python package, a command-line tool and Jupyter notebooks."
+abstract: "Design-for-manufacturing checker for sheet metal parts. It reads a STEP file, recognises thickness, bends, openings, formed shapes and round cups, unfolds the part and folds it back as a proof, and answers whether the part can be made and which dimensions have to change. It compares ten ways of making the part by yearly volume, searches for the best strip layout and proves it, designs the progressive die set in 3D, writes both as STEP files, and prepares a page for design and tooling to sign. Every result shows its rule, its numbers and its source. Available as a web app, a Windows app, a Python package, a command line tool and Jupyter notebooks."
 authors:
   - family-names: "Menon"
     given-names: "Aju Sukumaran"
     affiliation: "Jönköping University"
     orcid: "https://orcid.org/0000-0002-5480-6048"
-version: "1.1.0"
-date-released: "2026-12-23"
+version: "2.0.0"
+date-released: "2026-12-26"
 license: "MIT"
 repository-code: "https://github.com/ajus00/sheet-metal-feasibility-checker"
 url: "https://ajumenon.com/sheet-metal-feasibility-checker/"

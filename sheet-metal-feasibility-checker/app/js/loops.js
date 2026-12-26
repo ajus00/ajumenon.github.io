@@ -44,6 +44,23 @@ export function mapLoop(L, f, flip = false) { // f: rigid 2D map, flip when it m
 }
 export const moveLoop = (L, dx, dy) => mapLoop(L, p => [p[0] + dx, p[1] + dy]);
 
+// ---------- distance between two outlines on their true arcs ----------
+// the point of a line or an arc that is closest to p
+function closestOn(s, p) {
+  const l = [s.b[0] - s.a[0], s.b[1] - s.a[1]];
+  if (!s.c) { const k = l[0] * l[0] + l[1] * l[1], u = k > 0 ? Math.max(0, Math.min(1, ((p[0] - s.a[0]) * l[0] + (p[1] - s.a[1]) * l[1]) / k)) : 0; return [s.a[0] + u * l[0], s.a[1] + u * l[1]]; }
+  const w = [p[0] - s.c[0], p[1] - s.c[1]], h = Math.hypot(w[0], w[1]); if (h < 1e-9) return s.a;
+  const way = s.ccw ? 1 : -1, from = Math.atan2(s.a[1] - s.c[1], s.a[0] - s.c[0]), arc = q => { const d = (way * (Math.atan2(q[1] - s.c[1], q[0] - s.c[0]) - from)) % (2 * Math.PI); return d < 0 ? d + 2 * Math.PI : d; }, whole = Math.hypot(l[0], l[1]) < 1e-9;
+  if (whole || arc(p) <= arc(s.b) + 1e-9) return [s.c[0] + w[0] / h * s.r, s.c[1] + w[1] / h * s.r]; return Math.hypot(p[0] - s.a[0], p[1] - s.a[1]) < Math.hypot(p[0] - s.b[0], p[1] - s.b[1]) ? s.a : s.b;
+}
+// r: the nearest points { d, a, b } of two outlines drawn with short straight lines. The same on the true arcs, so
+// that a slot drawn 1 mm from the edge is not measured as 1.005 mm.
+export function trueDistance(A, B, r) {
+  if (!A || !B || !(r.d > 1e-6)) return r; const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), near = (L, p) => { let m = null, d = Infinity; for (const s of L) { const g = gap(closestOn(s, p), p); if (g < d) { d = g; m = s; } } return m; };
+  const x = near(A, r.a), y = near(B, r.b); let a = r.a, b = r.b; for (let i = 0; i < 200; i++) { const p = closestOn(x, b), q = closestOn(y, p), still = gap(p, a) + gap(q, b); a = p; b = q; if (still < 1e-9) break; }
+  const d = gap(a, b); return Math.abs(d - r.d) < 0.05 ? { ...r, d, a, b } : r;
+}
+
 // ---------- chords back to lines and arcs ----------
 function circle3(a, b, c) {
   const x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = c[0] - a[0], y2 = c[1] - a[1], d = 2 * (x1 * y2 - y1 * x2);
@@ -64,12 +81,13 @@ export function fitLoop(P0, tol = 1e-4) {
   }
   const n = P.length; if (n < 3) return null;
   const at = i => P[((i % n) + n) % n];
-  // whole circle
-  if (n >= 12) { const f = G.fitCircle(P); if (f && f.err < tol * Math.max(1, f.r) && P.every((p, i) => Math.abs(turn(at(i - 1), p, at(i + 1))) < 0.6)) return circleLoop(f.c[0], f.c[1], f.r, G.area(P) > 0); }
+  // whole circle: the points alone do not prove it, because the corners of a rectangle also lie on one
+  if (n >= 12) { const f = G.fitCircle(P); if (f && f.err < tol * Math.max(1, f.r) && P.every((p, i) => Math.abs(turn(at(i - 1), p, at(i + 1))) < 0.6 && hyp(p, at(i + 1)) < 0.75 * f.r)) return circleLoop(f.c[0], f.c[1], f.r, G.area(P) > 0); }
   // arcs: runs of points on one circle that turn by small steps the same way. A run is measured by its two
   // ends and its middle, never by neighbouring points, because those sit too close together to give a true radius.
   const small = i => { const w = turn(at(i - 1), at(i), at(i + 1)); return Math.abs(w) > 2e-4 && Math.abs(w) < 0.4 ? Math.sign(w) : 0; };
-  let start = 0; for (let i = 0; i < n; i++) if (!small(i)) { start = i; break; }
+  // begin at a corner; a slot has none, so there at its longest side, never in the middle of an arc
+  let start = -1; for (let i = 0; i < n; i++) if (!small(i)) { start = i; break; } if (start < 0) { let far = 0; for (let i = 0; i < n; i++) { const d = hyp(at(i), at(i + 1)); if (d > far + 1e-9) { far = d; start = i; } } }
   const fits = (b, e) => { // circle through points b … e, or null
     const m = (b + e) >> 1, f = circle3(at(b), at(m), at(e)); if (!f || f.r > 5000) return null; const lim = tol * Math.max(1, f.r / 20);
     for (let j = b + 1; j < e; j++) if (Math.abs(hyp(at(j), f.c) - f.r) >= lim) return null; return f;
@@ -83,6 +101,7 @@ export function fitLoop(P0, tol = 1e-4) {
       while (e + 1 <= last && small(e) === way && hyp(at(e), at(e + 1)) < 1.6 * Math.max(...[1, 2].map(k => hyp(at(e - k), at(e - k + 1))))) { const g = (e + 1 - b) < 40 || (e - b) % 8 === 0 || !f || Math.abs(hyp(at(e + 1), f.c) - f.r) >= tol * Math.max(1, f.r / 20) ? fits(b, e + 1) : f; if (!g || (g.ccw ? 1 : -1) !== way) break; f = g; e++; }
       if (!f || e - b < 3) continue; const g = fits(b, e) || f, steps = []; for (let j = b; j < e; j++) steps.push(hyp(at(j), at(j + 1))); const mid = steps.slice().sort((x, y) => x - y)[steps.length >> 1];
       if (steps[0] > 1.6 * mid) continue; // a straight piece
+      if (steps.length < 6 && (steps.some(s => s > 0.45 * g.r) || Math.max(...steps) > 1.25 * Math.min(...steps.slice(1, -1)))) continue; // a few straight sides whose corners happen to lie on a circle
       arc = { b, e, c: g.c, r: g.r, ccw: g.ccw, mid }; break;
     }
     if (!arc) { segs.push({ a: at(i), b: at(i + 1) }); i++; continue; }
@@ -149,10 +168,16 @@ function meet(s, q, p) {
 export function offsetLoop(L, d) {
   if (Math.abs(d) < 1e-12) return L;
   if (L.length === 1 && L[0].c) { const s = L[0]; const r = s.r + (s.ccw ? d : -d); return r > 1e-3 ? circleLoop(s.c[0], s.c[1], r, s.ccw) : null; }
+  // a short side can shrink to nothing: it is then left out and its neighbours meet instead
+  const gone = new Set(); for (let pass = 0; pass <= L.length; pass++) { const back = [], K = joinOffset(L, d, gone, back); if (!back.length) return K; back.forEach(i => gone.add(i)); }
+  return null;
+}
+function joinOffset(L, d, gone, back) {
   const S = [];
-  for (const s of L) {
+  for (const [i, s] of L.entries()) {
+    if (gone.has(i)) continue;
     if (s.c) { const r = s.r + (s.ccw ? d : -d); if (r < 1e-3) { S.push({ dead: true, a: s.a, b: s.b }); continue; } const k = p => [s.c[0] + (p[0] - s.c[0]) * r / s.r, s.c[1] + (p[1] - s.c[1]) * r / s.r]; S.push({ a: k(s.a), b: k(s.b), c: s.c, r, ccw: s.ccw }); }
-    else { const l = hyp(s.a, s.b); if (l < 1e-9) continue; const nx = (s.b[1] - s.a[1]) / l * d, ny = -(s.b[0] - s.a[0]) / l * d; S.push({ a: [s.a[0] + nx, s.a[1] + ny], b: [s.b[0] + nx, s.b[1] + ny] }); }
+    else { const l = hyp(s.a, s.b); if (l < 1e-9) continue; const nx = (s.b[1] - s.a[1]) / l * d, ny = -(s.b[0] - s.a[0]) / l * d; S.push({ a: [s.a[0] + nx, s.a[1] + ny], b: [s.b[0] + nx, s.b[1] + ny], from: i, way: [s.b[0] - s.a[0], s.b[1] - s.a[1]] }); }
     S[S.length - 1].corner = s.b;
   }
   const K = S.filter(s => !s.dead), extra = []; const n = K.length; if (n < 2) return null;
@@ -163,37 +188,60 @@ export function offsetLoop(L, d) {
     // no crossing nearby: round the corner off when the two sides move apart there
     const h0 = heading(s, true), h1 = heading(q, false), left = h0[0] * h1[1] - h0[1] * h1[0] > 0; if (left !== d > 0 || !s.corner || Math.abs(hyp(s.corner, s.b) - Math.abs(d)) > 1e-3 || Math.abs(hyp(s.corner, q.a) - Math.abs(d)) > 1e-3) return null; extra.push([i, { a: s.b, b: q.a, c: s.corner, r: Math.abs(d), ccw: left }]);
   }
-  for (const [i, e] of extra.reverse()) K.splice(i + 1, 0, e); for (const s of K) delete s.corner;
+  for (const s of K) if (s.way && (s.b[0] - s.a[0]) * s.way[0] + (s.b[1] - s.a[1]) * s.way[1] < 0) back.push(s.from); if (back.length) return null;
+  for (const [i, e] of extra.reverse()) K.splice(i + 1, 0, e); for (const s of K) { delete s.corner; delete s.from; delete s.way; }
   // reject an offset that closed up on itself
   const A0 = loopArea(L), A1 = loopArea(K), P = loopLength(L);
   if (A0 * A1 <= 0 || Math.abs(A1 - A0 - d * P) > 0.6 * Math.abs(d) * P + 10 * d * d) return null;
   const M = loopPts(K, 0.2); if (selfCross(M)) return null;
   return tidy(K);
 }
+// crosses itself, or touches itself: two sides on one line enclose no metal
 function selfCross(P) {
-  const n = P.length; if (n > 700) return false;
-  const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; const c = P[j], d = P[(j + 1) % n]; if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0]) || Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.max(c[1], d[1]) < Math.min(a[1], b[1])) continue; if (cr(a, b, c) * cr(a, b, d) < -1e-12 && cr(c, d, a) * cr(c, d, b) < -1e-12) return true; } }
+  const n = P.length, E = 1e-5; if (n > 700) return false;
+  const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), on = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.abs(p[0] - a[0] - k * x) < E && Math.abs(p[1] - a[1] - k * y) < E; };
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[(i + 1) % n];
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue; const c = P[j], d = P[(j + 1) % n];
+      if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) - E || Math.max(c[0], d[0]) < Math.min(a[0], b[0]) - E || Math.max(a[1], b[1]) < Math.min(c[1], d[1]) - E || Math.max(c[1], d[1]) < Math.min(a[1], b[1]) - E) continue;
+      if ((cr(a, b, c) * cr(a, b, d) < -1e-12 && cr(c, d, a) * cr(c, d, b) < -1e-12) || on(c, a, b) || on(d, a, b) || on(a, c, d) || on(b, c, d)) return true;
+    }
+  }
   return false;
 }
 // offset of any size with rounded corners: the outline joined with a round bar along every edge
 export function growPoly(P, d) {
-  const S = G.simplify(P, 1e-4), n = S.length, parts = [[S]]; const K = 24;
-  const disc = c => Array.from({ length: K }, (_, i) => [c[0] + d * Math.cos(TAU * i / K), c[1] + d * Math.sin(TAU * i / K)]);
-  for (let i = 0; i < n; i++) { const a = S[i], b = S[(i + 1) % n], l = hyp(a, b); if (l < 1e-6) continue; const nx = (b[1] - a[1]) / l * d, ny = -(b[0] - a[0]) / l * d; parts.push([[[a[0] + nx, a[1] + ny], [a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny]]]); parts.push([disc(a)]); }
+  let S = G.simplify(P, 1e-4); if (G.area(S) < 0) S = S.slice().reverse(); const n = S.length, parts = [[S]], nor = S.map((a, i) => { const b = S[(i + 1) % n], l = hyp(a, b) || 1; return [(b[1] - a[1]) / l * d, -(b[0] - a[0]) / l * d]; });
+  // a strip along every side, and a rounded corner between two strips where the outline turns outwards
+  for (let i = 0; i < n; i++) {
+    const a = S[i], b = S[(i + 1) % n], q = nor[i], r = nor[(i + 1) % n]; if (hyp(a, b) < 1e-6) continue; parts.push([[a, [a[0] + q[0], a[1] + q[1]], [b[0] + q[0], b[1] + q[1]], b]]);
+    const w = Math.atan2(q[0] * r[1] - q[1] * r[0], q[0] * r[0] + q[1] * r[1]); if (w < 1e-4) continue; const m = Math.max(1, Math.ceil(w / (TAU / 24))), a0 = Math.atan2(q[1], q[0]); parts.push([[b, [b[0] + q[0], b[1] + q[1]], ...Array.from({ length: m - 1 }, (_, k) => [b[0] + d * Math.cos(a0 + w * (k + 1) / m), b[1] + d * Math.sin(a0 + w * (k + 1) / m)]), [b[0] + r[0], b[1] + r[1]]]]);
+  }
   const u = union(parts); return u.length ? u.sort((a, b) => Math.abs(G.area(b[0])) - Math.abs(G.area(a[0])))[0][0] : P;
 }
 export function growLoop(L, d) { return offsetLoop(L, d) || fitLoop(growPoly(loopPts(L, 0.15), d), 2e-3); }
 
 // ---------- polygon operations (polygon-clipping) ----------
 const rd = P => P.map(p => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]);
+// a spike goes out and comes back on the same line: it holds no metal, only a corner that no tool could cut
+// also when the way back lies a rounding error beside the way out
+const apart = P => P.filter((p, j) => { const q = P[(j - 1 + P.length) % P.length]; return Math.abs(p[0] - q[0]) > 2e-5 || Math.abs(p[1] - q[1]) > 2e-5; });
+const spikes = P => { let Q = apart(P); for (let k = 0; k < 40 && Q.length > 3; k++) { const n = Q.length, i = Q.findIndex((b, j) => { const a = Q[(j - 1 + n) % n], c = Q[(j + 1) % n], w = Math.abs(turn(a, b, c)); return w > Math.PI - 2e-3; }); if (i < 0) break; Q = apart(Q.filter((_, j) => j !== i)); } return Q.length < 3 ? P : Q; };
 const open = r => { const q = r.map(p => [p[0], p[1]]); if (q.length > 1 && q[0][0] === q[q.length - 1][0] && q[0][1] === q[q.length - 1][1]) q.pop(); return q; };
 function run(op, A, B) {
   const pc = globalThis.polygonClipping; const jig = (M, e) => M.map(pg => pg.map(r => r.map((p, i) => [p[0] + e * Math.sin(i * 7.3 + 1), p[1] + e * Math.cos(i * 5.1 + 2)])));
   const a = A.map(pg => pg.map(rd)), b = B.map(pg => pg.map(rd));
-  for (const e of [0, 2e-6, 1e-5]) { try { const res = op === 'union' ? pc.union(...(e ? jig(a, e) : a).map(pg => [pg])) : pc[op](a, e ? jig(b, e) : b); return res.map(pg => pg.map((r, i) => { const q = open(r); if ((G.area(q) > 0) !== (i === 0)) q.reverse(); return q; })); } catch (err) { /* try again with a tiny shift */ } }
+  for (const e of [0, 2e-6, 1e-5]) { try { const res = op === 'union' ? pc.union(...(e ? jig(a, e) : a).map(pg => [pg])) : pc[op](a, e ? jig(b, e) : b); return res.map(pg => pg.map((r, i) => { const q = spikes(open(r)); if ((G.area(q) > 0) !== (i === 0)) q.reverse(); return q; })); } catch (err) { /* try again with a tiny shift */ } }
   return op === 'intersection' ? [] : a;
 }
 export const union = polys => (polys.length ? run('union', polys, []) : []);
 export const difference = (A, B) => (B.length ? run('difference', A, B) : A);
 export const intersection = (A, B) => (A.length && B.length ? run('intersection', A, B) : []);
+
+// outline made smaller all round by d; corners that vanish are cut away
+export function shrink(L, d) {
+  const o = offsetLoop(L, -d); if (o) return o; const P = loopPts(L, 0.1), bars = [], disc = c => Array.from({ length: 16 }, (_, i) => [c[0] + d * Math.cos(TAU * i / 16), c[1] + d * Math.sin(TAU * i / 16)]);
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], l = hyp(a, b); if (l < 1e-7) continue; const nx = (b[1] - a[1]) / l * d, ny = -(b[0] - a[0]) / l * d; bars.push([[[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]], [disc(a)]); }
+  const g = difference([[P]], bars).sort((a, b) => Math.abs(G.area(b[0])) - Math.abs(G.area(a[0])))[0]; return g ? fitLoop(G.area(g[0]) < 0 ? g[0].slice().reverse() : g[0], 1e-3) : null;
+}

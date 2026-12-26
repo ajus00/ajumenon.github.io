@@ -2,6 +2,7 @@
 // comes apart in layers, can be cut through and shows what each part is. Renders only when something changes.
 import { V } from './step.js';
 import { cssVar } from './viewer.js';
+import { Names, anchors, crossings, letter, places, room } from './names.js';
 
 const HATCH = { plate: 1, strip: 0, bend: 1, draw: 1 }; // as in a section drawing, punches, pins, springs and screws stay plain
 const GROUP = { lower: 'lower', eject: 'lower', lift: 'lower', liftspring: 'lower', strip: 'strip', stripper: 'stripper', spring: 'stripper', upper: 'upper' };
@@ -17,6 +18,10 @@ function layer(c) {
     default: return ['cut', 'bend', 'draw', 'pilot'].includes(c.role) || k === 'gpin' ? 4.1 : c.role === 'screw' ? 7.6 : c.role === 'spring' ? 5.9 : /Punch plate/.test(n) ? 5 : /Backing/.test(n) ? 5.7 : 6.5;
   }
 }
+// the parts that carry their name in the view: the big plates and the strip
+const NAMED = c => { const k = c.key || ''; return k === 'riser' ? 'Risers' : k === 'strip0' ? 'Strip' : k.startsWith('pl|') ? c.name.replace(/, section \d+$/, '').replace(', station', '') : null; };
+// where the name of a plate may point at its cut face: close to both ends
+const CUTS = Array.from({ length: 13 }, (_, j) => [0.025 * j, 1 - 0.025 * j]).flat();
 // outward normal of a face at a point; null when the surface has no simple formula
 function normalAt(f, p) {
   const s = f.surf, k = f.sense ? 1 : -1; if (s.type === 'plane') return V.mul(s.ax.z, k); if (!s.ax) return null;
@@ -60,7 +65,7 @@ export class DieView {
   constructor(host, { onPick = null } = {}) {
     const T = window.THREE; this.T = T; this.host = host; this.onPick = onPick; this.items = []; this.hidden = new Set(); this.sel = new Set(); this.s = 0; this.e = 0; this.feed = 0; this.cut = null;
     this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true }); this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.outputEncoding = T.sRGBEncoding; this.renderer.localClippingEnabled = true;
-    const el = this.renderer.domElement; el.setAttribute('role', 'img'); el.setAttribute('aria-label', '3D view of the die set. Drag to rotate, scroll or pinch to zoom, click a part to see what it is.'); host.appendChild(el);
+    const el = this.renderer.domElement; el.setAttribute('role', 'img'); el.setAttribute('aria-label', '3D view of the die set. Drag to rotate, scroll or pinch to zoom, click a part to see what it is.'); host.appendChild(el); this.names = new Names(host);
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(28, 1, 1, 1e5); this.camera.up.set(0, 0, 1);
     this.controls = new T.OrbitControls(this.camera, el); this.controls.enableDamping = true; this.controls.dampingFactor = 0.12; this.controls.addEventListener('change', () => this.request());
     this.scene.environment = this.studio(); this.key = new T.DirectionalLight(0xffffff, 0.55); this.fill = new T.DirectionalLight(0xffffff, 0.15); this.scene.add(this.key, this.fill, this.key.target, this.fill.target);
@@ -82,13 +87,45 @@ export class DieView {
   }
   resize() {
     const w = Math.max(10, this.host.clientWidth), h = Math.max(10, this.host.clientHeight); this.renderer.setSize(w, h, false); const st = this.renderer.domElement.style; st.width = st.height = '100%';
-    const was = this.camera.aspect; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.S && Math.abs(was - w / h) > 0.05) this.fit(true); this.request();
+    const was = this.camera.aspect; this.lens(w, h); if (this.S && Math.abs(was - this.camera.aspect) > 0.05) this.fit(true); this.request();
   }
+  // the names need room at the right, so the die stands in the middle of what is left
+  lens(w, h) { const c = this.camera, k = room(w); this.free = (w - k) / h; c.aspect = (w + k) / h; if (k) c.setViewOffset(w + k, h, k, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); }
   request() { if (!this._raf && !this.asleep) this._raf = requestAnimationFrame(() => { this._raf = 0; this.controls.update(); this.render(); }); }
-  render() {
+  render(h = this.host.clientHeight) {
     const c = this.camera; c.updateMatrixWorld(); this.uni.uM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
     // hatch lines keep about the same distance on the screen, in steps of two
-    const px = 2 * c.position.distanceTo(this.controls.target) * Math.tan(c.fov * Math.PI / 360) / Math.max(1, this.host.clientHeight); this.uni.uS.value = 2 ** Math.round(Math.log2(px * 9)); this.renderer.render(this.scene, c);
+    const px = 2 * c.position.distanceTo(this.controls.target) * Math.tan(c.fov * Math.PI / 360) / Math.max(1, h); this.uni.uS.value = 2 ** Math.round(Math.log2(px * 9)); this.renderer.render(this.scene, c); this.names.place(this.plates(this.host.clientWidth, this.host.clientHeight));
+  }
+  // tells of a place along a cut at d across the axis i, at the height z, whether it is on the metal of this part or in one of its holes
+  metal(q, i, d, z) {
+    const key = [i, d, z].join(); if (q.metal && q.metal.key === key) return q.metal.on; const v = new this.T.Vector3(), P = q.mesh.geometry.attributes.position.array, I = q.mesh.geometry.index.array, X = [], j = 1 - i; d += 1e-4; z += 0.0137;
+    q.W = q.W || q.M.map(M => { const W = new Float32Array(P.length); for (let k = 0; k < P.length; k += 3) { v.set(P[k], P[k + 1], P[k + 2]).applyMatrix4(M); W[k] = v.x; W[k + 1] = v.y; W[k + 2] = v.z; } return W; });
+    // a triangle that goes through the cut leaves a line on it, and that line crosses the height z once at every wall
+    for (const W of q.W) for (let k = 0; k < I.length; k += 3) {
+      const L = []; for (let n = 0; n < 3; n++) { const a = 3 * I[k + n], b = 3 * I[k + (n + 1) % 3], e = W[a + i] - d, f = W[b + i] - d; if (e * f < 0) { const g = e / (e - f); L.push([W[a + j] + g * (W[b + j] - W[a + j]), W[a + 2] + g * (W[b + 2] - W[a + 2]) - z]); } }
+      if (L.length === 2 && L[0][1] * L[1][1] < 0) X.push(L[0][0] + (L[1][0] - L[0][0]) * L[0][1] / (L[0][1] - L[1][1]));
+    }
+    X.sort((a, b) => a - b); const on = x => X.some((a, k) => k % 2 === 0 && x > a - 0.01 && x < X[k + 1] + 0.01); q.metal = { key, on }; return on;
+  }
+  // the named parts that can be seen now, each with the place where the line of its name ends
+  plates(w, h) {
+    const B = [], v = new this.T.Vector3(), e = this.camera.position, c = this.cut; if (!this.S) return B;
+    for (const q of this.items) {
+      const name = NAMED(q.c), b = q.box, dx = q.c.grp === 'strip' ? this.feed : 0, dz = q.dz || 0; if (!name || this.hidden.has(q.grp)) continue; const lo = [b.min.x + dx, b.min.y, (name === 'Strip' ? b.max.z - 1 : b.min.z) + dz], hi = [b.max.x + dx, b.max.y, b.max.z + dz];
+      // the strip has lost its parts and its scrap towards the end, and the risers are two bars: their names point at an edge that is there
+      const P = (name === 'Strip' || name === 'Risers') && q.lines ? q.lines.geometry.attributes.position.array : null, move = p => [p[0] + dx, p[1], p[2] + dz], edges = () => (q.on = q.on || places(P)).map(move); let on = P && !c ? edges() : null;
+      // in a cut die a name points at the cut face, and a plate that the cut misses has none
+      if (c) {
+        const i = c.axis === 'x' ? 0 : 1, d = this.cutAt, a = lo[1 - i], b = hi[1 - i], z = (lo[2] + hi[2]) / 2; if (P) { on = crossings(P, i, d - (i ? 0 : dx)).map(move); if (!on.length) on = edges().filter(p => (i ? p[1] > d : p[0] < d)); }
+        else if (lo[i] < d && hi[i] > d) on = CUTS.map(k => a + (b - a) * k).filter(this.metal(q, i, d, z - dz)).map(x => (i ? [x, d, z] : [d, x, z])); else continue;
+        if (i) lo[1] = Math.max(lo[1], d); else hi[0] = Math.min(hi[0], d);
+      }
+      if (lo[0] < hi[0] && lo[1] < hi[1]) B.push({ name, lo, hi, on });
+    }
+    const L = anchors(B, [e.x, e.y, e.z], p => { v.set(...p).project(this.camera); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; return Math.abs(v.z) < 1 && x > 0 && x < w && y > 0 && y < h ? { x, y } : null; });
+    // on a cut face the names stand in the order of their places, which keeps the lines clear of each other
+    if (c) for (const q of L) q.row = q.y; return L;
   }
   clear() { for (const q of this.items) for (const o of [q.mesh, q.cap, q.lines, q.ghost]) if (o) { this.root.remove(o); o.geometry.dispose(); o.material.dispose(); if (o.dispose) o.dispose(); } this.items = []; this.S = null; this.sel = new Set(); this.ref = null; }
   setDie(S) {
@@ -119,7 +156,7 @@ export class DieView {
   fit(keep, look = [0.62, -1.3, 0.86]) {
     if (!this.S) return; const T = this.T, b = this.bounds(); if (b.isEmpty()) return; const c = b.getCenter(new T.Vector3()), sz = b.getSize(new T.Vector3()), dir = keep && this.dist ? this.camera.position.clone().sub(this.controls.target).normalize() : new T.Vector3(...look).normalize();
     // distance at which every corner of the box lies inside the picture
-    const f = dir.clone().negate(), r = new T.Vector3().crossVectors(f, this.camera.up).normalize(), u = new T.Vector3().crossVectors(r, f), ty = Math.tan(this.camera.fov * Math.PI / 360), tx = ty * this.camera.aspect; let dist = 0;
+    const f = dir.clone().negate(), r = new T.Vector3().crossVectors(f, this.camera.up).normalize(), u = new T.Vector3().crossVectors(r, f), ty = Math.tan(this.camera.fov * Math.PI / 360), tx = ty * this.free; let dist = 0;
     for (let i = 0; i < 8; i++) { const p = new T.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c), z = -p.dot(f); dist = Math.max(dist, Math.abs(p.dot(r)) / tx + z, Math.abs(p.dot(u)) / ty + z); }
     this.dist = dist * 1.07; const rad = sz.length() / 2; this.camera.position.copy(c).addScaledVector(dir, this.dist); this.camera.near = Math.max(0.5, this.dist / 200); this.camera.far = this.dist * 12 + rad * 4; this.camera.updateProjectionMatrix(); this.controls.target.copy(c); this.controls.update(); this.light(b, c, rad); this.ref = { c, d: this.dist }; this.request();
   }
@@ -156,11 +193,17 @@ export class DieView {
     const L = this.items.filter(q => q.mesh.visible).map(q => { q.mesh.material.side = T.DoubleSide; return q.mesh; }), hit = ray.intersectObjects(L, false).find(h => this.plane.distanceToPoint(h.point) >= -1e-6); for (const m of L) m.material.side = T.FrontSide;
     const id = hit ? hit.object.userData.item.c.id : null, next = id == null || (this.sel.size === 1 && this.sel.has(id)) ? null : id; this.select(next); if (this.onPick) this.onPick(next);
   }
-  // strokes of the press: up, feed by one pitch, down. The drawn strip shows every station after its stroke, so when
-  // the tools close on the strip that has moved on, it looks the same again.
-  play(n = 2, done = null) {
-    this.stop(); const S = this.S; if (!S) return; const T1 = 3400, back = this.s, ease = x => x * x * (3 - 2 * x), seg = (x, a, b) => ease(Math.min(1, Math.max(0, (x - a) / (b - a)))); this.size(); const t0 = performance.now(), step = now => {
-      const t = (now - t0) / T1; if (t >= n) { this.stop(); this.s = back; this.place(); if (done) done(); return; } const x = t % 1, up = seg(x, 0.02, 0.36), dn = seg(x, 0.62, 0.96); this.s = this.range * (up - dn); this.feed = dn > 0.985 ? 0 : S.D.p * seg(x, 0.36, 0.62); this.place(); this.play_ = requestAnimationFrame(step); };
+  // strokes of the press, one step after the other so that each can be told: the punches leave the strip (out), the lifters
+  // raise it (lift), it moves on by one pitch (feed), the pilots find their holes (pilot), the stripper clamps the strip
+  // (hold), the tools cut and form (work). The drawn strip shows every station after its stroke, so when the tools close on
+  // the strip that has moved on, it looks the same again.
+  // say(step): called whenever the next one starts
+  play(n = 2, done = null, say = null) {
+    this.stop(); const S = this.S; if (!S) return; let was = ''; const T1 = 10000, back = this.s, H = this.range, tr = Math.max(...S.secs.map(q => q.travel)), ease = x => x * x * (3 - 2 * x), seg = (x, a, b) => ease(Math.min(1, Math.max(0, (x - a) / (b - a)))), NEXT = [['out', 0.16], ['lift', 0.36], ['feed', 0.5], ['pilot', 0.68], ['hold', 0.8], ['work', 2]]; this.size(); const t0 = performance.now();
+    const step = now => {
+      const t = (now - t0) / T1; if (t >= n) { this.stop(); this.s = back; this.place(); if (done) done(); return; } const x = t % 1, down = seg(x, 0.8, 0.96);
+      this.s = tr * (seg(x, 0.02, 0.14) - down) + (H - tr) * (seg(x, 0.16, 0.34) - seg(x, 0.5, 0.67)); this.feed = down > 0.985 ? 0 : S.D.p * seg(x, 0.36, 0.49); this.place(); const ph = NEXT.find(q => x < q[1])[0]; if (say && ph !== was) say((was = ph)); this.play_ = requestAnimationFrame(step);
+    };
     this.whenDone = done; this.play_ = requestAnimationFrame(step);
   }
   stop() { if (this.play_) { cancelAnimationFrame(this.play_); this.play_ = 0; this.feed = 0; if (this.S) this.place(); const d = this.whenDone; this.whenDone = null; if (d) d(); } }
@@ -170,8 +213,8 @@ export class DieView {
     if (!this.S) return []; const c = this.camera, R = this.renderer, pr = R.getPixelRatio(), keep = { s: this.s, e: this.e, cut: this.cut, sel: this.sel, hidden: this.hidden, dark: this.dark, dist: this.dist, ref: this.ref, radius: this.radius, pos: c.position.clone(), tgt: this.controls.target.clone(), near: c.near, far: c.far }, out = []; this.stop();
     const set = q => { this.s = q.s; this.e = q.e; this.section(q.cut ? q.cut.axis : 'y', q.cut ? q.cut.f : null); this.paint(); };
     try {
-      R.setPixelRatio(1); R.setSize(w, h, false); R.setClearColor(0xf4f5f7, 1); c.aspect = w / h; c.updateProjectionMatrix(); this.dark = () => false; this.sel = new Set(); this.hidden = new Set();
-      for (const [q, text] of [[{ s: 0, e: 0.6 }, 'The die set taken apart: upper half, stripper, strip and lower half.'], [{ s: 0, e: 0, cut: { axis: 'y', f: 0.5 }, look: [0.3, -1.4, 0.55] }, 'Closed and cut along the middle of the strip.']]) { set(q); this.fit(false, q.look); this.controls.update(); this.render(); out.push([R.domElement.toDataURL('image/jpeg', 0.86), text]); }
+      R.setPixelRatio(1); R.setSize(w, h, false); R.setClearColor(0xf4f5f7, 1); this.lens(w, h); this.dark = () => false; this.sel = new Set(); this.hidden = new Set();
+      for (const [q, text] of [[{ s: 0, e: 0.6 }, 'The die set taken apart: upper half, stripper, strip and lower half.'], [{ s: 0, e: 0, cut: { axis: 'y', f: 0.5 }, look: [0.3, -1.4, 0.55] }, 'Closed and cut along the middle of the strip.']]) { set(q); this.fit(false, q.look); this.controls.update(); this.render(h); const pic = document.createElement('canvas'), g = pic.getContext('2d'); pic.width = w; pic.height = h; g.drawImage(R.domElement, 0, 0, w, h); letter(g, this.plates(w, h), w, h); out.push([pic.toDataURL('image/jpeg', 0.86), text]); }
     } catch (e) { console.warn('no pictures of the die:', e.message); } finally {
       delete this.dark; R.setClearColor(0x000000, 0); R.setPixelRatio(pr); this.sel = keep.sel; this.hidden = keep.hidden; this.dist = keep.dist; set(keep); this.resize(); c.position.copy(keep.pos); c.near = keep.near; c.far = keep.far; c.updateProjectionMatrix(); this.controls.target.copy(keep.tgt); this.controls.update(); this.ref = keep.ref; this.radius = keep.radius; this.render();
     }

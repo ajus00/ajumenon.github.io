@@ -1,503 +1,223 @@
-// Sheet metal feasibility checker: page controller.
-import { loadStep, V } from './step.js';
-import { analyzeBody, makeFolder } from './sheet.js';
+// Sheet metal check: the page. It keeps the state, runs the calculation, and puts steps, stage, panel and answer together.
+import { complete, openStep, analyseBody, pickBody, refold } from './analyse.js';
+import { evaluate, planTooling, choose, change, acceptAll } from './pipeline.js';
+import { dieSet } from './dieset.js';
+import { ideas, inGrades } from './ideas.js';
+import { compareParts, checkChanges, sameLayout, dieChanges } from './compare.js';
 import * as Mt from './materials.js';
-import { prepare, evaluate, planTooling } from './pipeline.js';
-import { recommend, DEFAULT_RATES } from './process.js';
-import { SRC, STD_T } from './rules.js';
-import { Viewer, fallbackMesh } from './viewer.js';
-import { tessellate } from './tess.js';
-import { lineChart, dataTable, esc } from './charts.js';
-import { drawFlat } from './draw2d.js';
-import { Tooling } from './toolui.js';
-import { TSRC, KIND } from './tooling.js';
+import { Stage } from './stage.js';
+import { STEPS, SAMPLES, partPanel, findingsPanel, materialPanel, processPanel, numbered, physics, costChart, partRange, toolRange, CLS } from './panels.js';
+import { stripPanel, diePanel, angleChart, feedPlot, stripTitle } from './panels-tool.js';
+import { meetingPanel, shopPanel, methodPanel } from './panels-meet.js';
+import { priced } from './answer.js';
+import { SHOP0, readShop, readPress, readGrade, readSpring, useShop, standardPresses, shopFile } from './shop.js';
+import { fromShop, cash } from './money.js';
+import { weeks } from './cost.js';
+import { markWords, wordCard } from './glossary.js';
+import { tieAll } from './words.js';
 import * as Ex from './export.js';
+import { pinned } from './pins.js';
+import { $, $$, NB, list, clean, icon, TONE, numberOf } from './ui.js';
 
-const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
-const nf = d => new Intl.NumberFormat('en', { minimumFractionDigits: d, maximumFractionDigits: d });
-const fmt = (x, d = 0) => nf(d).format(x);
-const r3s = x => { if (!x) return 0; const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 2); return Math.round(x / p) * p; };
-const money = x => (x < 0 ? '−' : '') + '$' + (Math.abs(x) >= 1000 ? fmt(r3s(Math.abs(x)), 0) : fmt(Math.abs(x), 2));
-const toolMoney = x => x < 1 ? 'None' : money(x);
-const NB = ' ';
-const mm = (x, d) => fmt(x, d ?? (Math.abs(x) >= 100 ? 0 : 1)) + NB + 'mm';
-const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const KEY = 'sheet-metal-check-v2', SHOP = 'sheet-metal-shop-v1';
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+const frame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
+const SET0 = () => ({ matId: 'dc01', volume: 20000, sure: false, unitOk: false, locked: [], process: null, q: {}, tol: [] });
+const a = {
+  file: null, body: null, name: '', sample: null, text: '', scale: 1, unit: '', set: SET0(), shop: readShop(load(SHOP)), mods: [], kept: {}, res: null, res0: null, quick: null, marks: [], effects: new Map(), alts: null, ready: false, token: 0,
+  step: 'part', sel: null, view: '3d', was: true, nums: false, st: null, part: null, pick: null, more: false, tol: { kind: 'hole-hole', tol: 0.1 }, sign: {}, cmp: null, draft: { p: {}, g: {}, s: {} }, ask: '', said: '', canAsk: false, asking: false, dieNeeded: true,
+};
+{ const s = load(KEY); if (s) { if (Number.isFinite(s.volume) && s.volume >= 1) a.set.volume = Math.round(s.volume); a.nums = !!s.nums; } }
+const keep = () => store(KEY, { matId: a.set.matId, volume: a.set.volume, nums: a.nums });
+let shop = useShop(a.shop); const full = (x = {}) => ({ ...a.set, rates: shop.rates, presses: shop.presses, own: shop.own, mods: a.mods.map(m => m.mod), ...x });
 
-const SAMPLES = [
-  { id: 'tray', name: 'Tray with four flanges, 1.2 mm', mat: 'dc01' },
-  { id: 'l-bracket', name: 'L-bracket, 2 mm', mat: 'dc01' },
-  { id: 'u-channel', name: 'U-channel, 2 mm 6061-T6', mat: 'al6061t6' },
-  { id: 'z-bracket', name: 'Z-bracket, 1.5 mm', mat: 'dc01' },
-  { id: 'flat-plate', name: 'Flat plate with slot, 1.5 mm', mat: 'dc01' },
-  { id: 'drawn-cup', name: 'Drawn cup with flange, 1 mm', mat: 'dc04' },
-];
-const PROC_COLOR = { laser: 'var(--s1)', turret: 'var(--s2)', compound: 'var(--s3)', line: 'var(--s4)', prog: 'var(--s5)', transfer: 'var(--s6)', fine: 'var(--s7)', 'draw-single': 'var(--s7)', roll: 'var(--s8)', hydro: 'var(--s8)' };
-const SEV = { critical: { label: 'Critical', color: 'var(--st-crit)', icon: '<path d="M8.5 2h7L22 8.5v7L15.5 22h-7L2 15.5v-7z"/><path d="m15 9-6 6M9 9l6 6"/>' }, major: { label: 'Major', color: 'var(--st-serious)', icon: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>' }, minor: { label: 'Minor', color: 'var(--st-warn)', icon: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>' }, info: { label: 'Note', color: 'var(--ink-3)', icon: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>' } };
-const icon = (paths, color, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-const TONE = { good: { color: 'var(--good)', icon: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>' }, warn: { color: 'var(--warn)', icon: SEV.major.icon }, bad: { color: 'var(--bad)', icon: SEV.critical.icon } };
-
-const KEY = 'sheet-metal-check-v1';
-const DEF = { matId: 'dc01', volume: 20000, years: 5, kOverride: null, rates: { laser: 110, brake: 75, press: 120 } };
-const app = { set: { ...DEF, ...load() }, mods: [], res: null, res0: null, sel: null, pick: null, fileName: '', sampleId: null, parsed: null, meshes: null, an: null, base: null, folder: null, altToken: 0 };
-function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
-function keep() { try { localStorage.setItem(KEY, JSON.stringify(app.set)); } catch { } }
-const settings = () => ({ matId: app.set.matId, volume: app.set.volume, kOverride: app.set.kOverride, rates: { ...DEFAULT_RATES, laser: app.set.rates.laser, turret: app.set.rates.laser * 0.77, brake: app.set.rates.brake, press: app.set.rates.press, smallPress: app.set.rates.press * 0.62, transfer: app.set.rates.press * 1.5, years: app.set.years } });
-
-// ---------- setup ----------
-// the 3D view needs three.js (from a CDN) and WebGL; without them every other part of the page still works
-const noView = { setModel() {}, canFold: () => false, setFold() {}, highlight() {}, paint() {}, fit() {}, snapshot: () => null, off: true };
-let viewer;
-try {
-  if (!window.THREE || !window.THREE.OrbitControls) throw new Error('three.js did not load');
-  const probe = document.createElement('canvas'); if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) throw new Error('WebGL is off');
-  viewer = new Viewer($('#viewer'));
-} catch (e) {
-  console.warn('3D view unavailable:', e.message); viewer = noView; app.noGL = true;
-  const msg = document.createElement('p'); msg.className = 'vnote';
-  msg.textContent = /WebGL/.test(e.message) ? 'The 3D view needs WebGL, which this browser has turned off. The checks, flat pattern, costs and strip layout below still work.' : 'The 3D view could not load its graphics library. The checks, flat pattern, costs and strip layout below still work.';
-  $('#viewer').appendChild(msg); $('#fitBtn').hidden = true;
-}
-for (const s of SAMPLES) $('#sample').insertAdjacentHTML('beforeend', `<option value="${s.id}">${esc(s.name)}</option>`);
-$('#sample').insertAdjacentHTML('afterbegin', '<option value="" disabled>Choose a sample part</option>');
-const GROUPS = [['steel', 'Carbon and galvanised steel'], ['ahss', 'Advanced high-strength steel'], ['stainless', 'Stainless steel'], ['aluminium', 'Aluminium'], ['copper', 'Copper alloys'], ['titanium', 'Titanium']];
-$('#mat').innerHTML = GROUPS.map(([g, n]) => `<optgroup label="${n}">${Mt.MATERIALS.filter(m => m.group === g).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
-function fillSettings() { $('#mat').value = app.set.matId; $('#vol').value = app.set.volume; $('#years').value = app.set.years; $('#kf').value = app.set.kOverride ?? ''; $('#rLaser').value = app.set.rates.laser; $('#rBrake').value = app.set.rates.brake; $('#rPress').value = app.set.rates.press; }
-fillSettings();
-
-
-function status(text, spin = true) { const el = $('#vstatus'); if (!text) { el.hidden = true; return; } el.hidden = false; el.querySelector('.spin').hidden = !spin; $('#vstatusText').textContent = text; }
-
-// ---------- loading ----------
-async function openSample(id) {
-  const s = SAMPLES.find(x => x.id === id); if (!s) return;
-  status('Loading the sample part');
-  try {
-    const r = await fetch('samples/' + id + '.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const buf = new TextEncoder().encode((await r.json()).step);
-    app.set.matId = s.mat; fillSettings(); keep();
-    await openBuffer(buf, id + '.step', id);
-  } catch (e) { status('Could not load the sample: ' + e.message, false); }
-}
-async function openFile(file) {
-  if (!file) return;
-  if (!/\.(step|stp)$/i.test(file.name)) { status('Choose a .step or .stp file', false); return; }
-  status('Reading ' + file.name);
-  const buf = new Uint8Array(await file.arrayBuffer());
-  $('#sample').value = '';
-  await openBuffer(buf, file.name, null);
-}
-async function openBuffer(buf, name, sampleId) {
-  await nextFrame();
-  let parsed;
-  const text = new TextDecoder().decode(buf);
-  try { parsed = loadStep(text); }
-  catch (e) { status('This file could not be read as STEP: ' + e.message, false); return; }
-  if (!parsed.bodies.length) { status('No solid body found in this file. Export the part as a solid, not as surfaces.', false); return; }
-  keepFile(sampleId ? '' : text);
-  app.parsed = parsed; app.fileName = name; app.sampleId = sampleId; app.mods = []; app.sel = null; app.pick = null;
-  app.meshes = new Map();
-  const bodies = parsed.bodies; $('#bodyRow').hidden = bodies.length < 2;
-  $('#body').innerHTML = bodies.map((b, i) => `<option value="${i}">Body ${i + 1} (${b.brep.faces.length} faces)</option>`).join('');
-  // pick the body with the most faces by default
-  let bi = 0; bodies.forEach((b, i) => { if (b.brep.faces.length > bodies[bi].brep.faces.length) bi = i; }); $('#body').value = bi;
-  await analyse(bi);
-  $('#sampleNote').textContent = sampleId ? `Showing a sample part: ${SAMPLES.find(s => s.id === sampleId).name}. Open your own STEP file to check it.` : `Showing ${name}.`;
-}
-function meshFor(body, i) {
-  if (!app.meshes.has(i)) { let m = null; try { m = tessellate(body.brep); } catch (e) { console.warn(e); } app.meshes.set(i, m); }
-  return app.meshes.get(i);
-}
-function meshFaces(m) {
-  const pos = m.attributes.position.array, nor = m.attributes.normal ? m.attributes.normal.array : null, idx = m.index.array;
-  return m.brep_faces.map(bf => { let area = 0; const samples = []; const step = Math.max(1, Math.floor((bf.last - bf.first + 1) / 60));
-    for (let t = bf.first; t <= bf.last; t++) { const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2]; const A = [pos[3 * a], pos[3 * a + 1], pos[3 * a + 2]], B = [pos[3 * b], pos[3 * b + 1], pos[3 * b + 2]], C = [pos[3 * c], pos[3 * c + 1], pos[3 * c + 2]]; area += V.len(V.cross(V.sub(B, A), V.sub(C, A))) / 2; if (nor && (t - bf.first) % step === 0 && samples.length < 60) samples.push({ p: A, n: V.norm([nor[3 * a], nor[3 * a + 1], nor[3 * a + 2]]) }); }
-    return { area, samples }; });
-}
-async function analyse(i) {
-  status('Meshing the model'); await nextFrame();
-  const body = app.parsed.bodies[i]; const mesh = meshFor(body, i);
-  status('Recognising sheet metal features'); await nextFrame();
-  let an;
-  try { an = analyzeBody(body.brep, { meshFaces: mesh ? meshFaces(mesh) : null }); }
-  catch (e) { console.error(e); status('The geometry could not be analysed: ' + e.message, false); return; }
-  app.an = an; app.base = prepare(an); app.mods = []; app.sel = null; app.pick = null;
-  const drawnPart = an.drawnWalls && an.drawnWalls.length;
-  try { app.folder = an.isSheet && an.unfold && an.unfold.ok && !drawnPart && an.bends.length ? makeFolder(an) : null; } catch (e) { app.folder = null; }
-  try { viewer.setModel(mesh || fallbackMesh(an), an, app.folder); } catch (e) { console.error(e); }
-  $('#fold').value = 0; $('#foldRow').hidden = !viewer.canFold(); $('#vkey').hidden = !!viewer.off || !(an.bends && an.bends.length);
-  status(null);
-  recompute();
-}
-
-// ---------- evaluation ----------
-function recompute() {
-  if (!app.an) return;
-  const set = settings(); const mods = app.mods.map(m => m.mod);
-  try {
-    app.res = evaluate(app.an, app.base, { ...set, mods });
-    app.res0 = mods.length ? evaluate(app.an, app.base, { ...set, mods: [] }) : app.res;
-  } catch (e) { console.error(e); status('Analysis failed: ' + e.message, false); return; }
-  if (app.sel && !app.res.issues.find(i => i.id === app.sel)) app.sel = null;
-  renderHero(); renderChecks(); renderBends(); renderPhysics(); replan();
-}
-// The strip is planned right after the checks are on the page, and the die right after the strip. A newer change
-// cancels a plan that has not started yet.
-let planT = 0;
-function replan() { const k = ++planT; tooling.busy(true); setTimeout(() => { if (k === planT) planNow(); }, 30); }
-function planNow() {
-  planT++; const r = app.res; if (!r) return; const set = settings();
-  if (r.ok) try { planTooling(r, set, app.pick); if (app.res0 !== r && app.res0.ok) planTooling(app.res0, set); } catch (e) { console.error(e); r.plan = { win: null, best: {}, list: [], fail: 'the outline of this part could not be laid out' }; }
-  renderHero(); renderChecksSide(); renderProcess(); tooling.render(r.ok ? r.plan : null, r.rec); tooling.schedule(); findAlternatives();
-}
-const tooling = new Tooling({ app, stat: x => statHtml(x), pick: type => { app.pick = type; planNow(); }, save: kind => save(kind) });
-
-// ---------- hero ----------
-function renderHero() {
-  const r = app.res; const v = r.verdict; const tone = TONE[v.tone];
-  $('#score').innerHTML = `${v.score}<small>/100</small>`;
-  $('#vlabel').innerHTML = icon(tone.icon, tone.color, 22) + `<span>${esc(v.label)}</span>`;
-  const parts = []; if (v.c) parts.push(`${v.c} critical`); if (v.M) parts.push(`${v.M} major`); if (v.m) parts.push(`${v.m} minor`);
-  let sub = parts.length ? parts.join(', ') + ' finding' + (v.c + v.M + v.m > 1 ? 's' : '') + '.' : 'No blocking findings.';
-  if (r.ok && !r.plan) sub += ' Working out the cheapest process.';
-  else if (r.ok && r.rec.best) sub += ` Best at ${fmt(app.set.volume)} a year: ${r.rec.best.o.name.toLowerCase()}, ${money(r.rec.best.unit)} a part.`;
-  $('#vsub').textContent = sub;
-  const an = app.an; const minis = [];
-  if (r.ok) {
-    minis.push([mm(r.t, 2), 'Thickness']);
-    if (r.ctx.draw) { minis.push(['Ø' + fmt(r.ctx.draw.Dblank, 1), 'Round blank, mm']); minis.push([String(r.ctx.draw.stages.length), r.ctx.draw.stages.length > 1 ? 'Draws' : 'Draw']); }
-    else { minis.push([`${fmt(r.meas.bbox.w, 0)} × ${fmt(r.meas.bbox.h, 0)}`, 'Flat blank, mm']); minis.push([String(r.design.bends.length), r.design.bends.length === 1 ? 'Bend' : 'Bends']); }
-    minis.push([String(r.S.nHoles), r.S.nHoles === 1 ? 'Hole' : 'Holes']);
-    $('#detected').innerHTML = `Detected <b>${esc(mm(an.t, 2))}</b> sheet${r.ctx.draw ? ', <b>drawn shell</b> Ø' + esc(fmt(r.ctx.draw.d, 1)) : `, <b>${r.design.bends.length}</b> bend${r.design.bends.length === 1 ? '' : 's'}`}, <b>${r.S.nHoles}</b> hole${r.S.nHoles === 1 ? '' : 's'}.`;
-  } else { $('#detected').textContent = an && an.reason ? an.reason : ''; }
-  $('#minis').innerHTML = minis.map(([b, s]) => `<div class="mini"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
-  const m = Mt.byId(app.set.matId); $('#matHint').textContent = `Rp ${m.Rp} MPa, Rm ${m.Rm} MPa, n ${m.n}, r̄ ${fmt(Mt.anisotropy(m).rbar, 2)}`;
-}
-
-// ---------- checks ----------
-function renderChecks() {
-  const r = app.res; const list = r.issues;
-  const blocking = list.filter(i => i.sev === 'critical' || i.sev === 'major');
-  $('#checksTitle').textContent = !list.length ? 'No findings for tooling' : blocking.length ? `${blocking.length} finding${blocking.length > 1 ? 's' : ''} to fix before tooling` : `${list.length} small improvement${list.length > 1 ? 's' : ''}`;
-  $('#checksLead').textContent = !list.length ? 'The part meets every rule checked here. Hand it to tooling with the report below.' : 'Each finding names the rule behind it. Fix it in one click, then hand the change list to design.';
-  $('#issues').innerHTML = list.map(i => {
-    const s = SEV[i.sev]; const sel = app.sel === i.id;
-    const fixes = (i.fixes || []).map((f, k) => f.mod ? `<button class="btn" type="button" data-act="fix" data-id="${i.id}" data-k="${k}">${esc(f.label)}</button>` : `<span class="adv">${esc(f.label)}${f.note ? ': ' + esc(f.note) : ''}</span>`).join('');
-    const canShow = i.where && (i.where.p2 || i.where.hole || i.where.bend != null || (i.where.faces3 && i.where.faces3.length));
-    return `<li class="issue${sel ? ' sel' : ''}" data-id="${i.id}"><div class="ihead"><span class="sev">${icon(s.icon, s.color, 16)}${s.label}</span>${i.count > 1 ? `<span class="cnt">${i.count} places</span>` : ''}</div><h3>${esc(i.title)}</h3>${i.detail ? `<p>${esc(i.detail)}</p>` : ''}${i.src ? `<p class="src">Rule: ${esc(i.src)}</p>` : ''}<div class="acts">${canShow ? `<button class="btn soft" type="button" data-act="show" data-id="${i.id}" aria-pressed="${sel}">${sel ? 'Shown' : 'Show'}</button>` : ''}${fixes}</div></li>`;
-  }).join('') || `<li class="empty">Nothing to fix. ${app.mods.length ? 'All findings are resolved by your changes.' : ''}</li>`;
-  $('#fixAll').disabled = !list.some(i => i.fixes && i.fixes.some(f => f.mod)); $('#undo').disabled = !app.mods.length; $('#resetMods').disabled = !app.mods.length;
-  for (const b of ['#fixAll', '#undo', '#resetMods']) $(b).style.opacity = $(b).disabled ? 0.45 : 1;
-  renderFlatMini(); renderChecksSide(); highlightSel();
-}
-function renderFlatMini() {
-  const r = app.res; const host = $('#flatMini');
-  if (!r.ok) { host.innerHTML = '<p class="empty">No flat pattern: the part is not recognised as sheet metal.</p>'; $('#flatCap').textContent = ''; return; }
-  const issue = r.issues.find(i => i.id === app.sel) || null;
-  drawFlat(host, r, { issue, ghost: app.mods.length && app.res0.ok ? app.res0.design : null, maxHeight: 380 });
-  $('#flatCap').textContent = r.ctx.draw ? `Round blank Ø${fmt(r.ctx.draw.Dblank, 1)} mm for the drawn shell, holes pierced after drawing.` : `Flat pattern ${fmt(r.meas.bbox.w, 1)} × ${fmt(r.meas.bbox.h, 1)} mm. Long dashes bend up, short dashes bend down.${app.mods.length ? ' The dotted outline is the original.' : ''}${issue ? '' : ' Select a finding to locate it.'}`;
-}
-function renderChecksSide() {
-  const r = app.res, r0 = app.res0;
-  const cell = (label, now, was, better) => `<div><b>${was != null && was !== now ? `<span class="was">${esc(was)}</span>` : ''}${esc(now)}</b><span>${esc(label)}</span></div>`;
-  if (r.ok && r0.ok) {
-    const u = r.rec.best ? r.rec.best.unit : null, u0 = r0.rec.best ? r0.rec.best.unit : null;
-    $('#cmp').innerHTML = cell('Score', String(r.verdict.score), app.mods.length ? String(r0.verdict.score) : null) + cell('Cost per part', u != null ? money(u) : '–', app.mods.length && u0 != null ? money(u0) : null) + cell('Tooling', r.rec.best ? toolMoney(r.rec.best.o.tool) : '–', app.mods.length && r0.rec.best ? toolMoney(r0.rec.best.o.tool) : null);
-  } else $('#cmp').innerHTML = cell('Score', String(r.verdict.score));
-  $('#modList').innerHTML = app.mods.length ? app.mods.map(m => `<li>${esc(m.label)} <span class="small">(${esc(m.title)})</span></li>`).join('') : '<li class="small" style="list-style:none;margin-left:-20px">No changes yet. Fixes you apply are listed here for the change request.</li>';
-}
-function highlightSel() {
-  const r = app.res; const i = r.issues.find(x => x.id === app.sel);
-  if (!i) { viewer.highlight([]); return; }
-  const faces = new Set(i.where && i.where.faces3 || []);
-  for (const w of (i.wheres || [i.where]).filter(Boolean)) { (w.faces3 || []).forEach(f => faces.add(f)); if (w.bend != null) { const b = app.an.bends[w.bend]; if (b) { b.faces.forEach(f => faces.add(f)); (b.partnerFaces || []).forEach(f => faces.add(f)); } } }
-  viewer.highlight([...faces]);
-}
-$('#issues').addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]'); if (!b) return; const i = app.res.issues.find(x => x.id === b.dataset.id); if (!i) return;
-  if (b.dataset.act === 'show') { app.sel = app.sel === i.id ? null : i.id; renderChecks(); }
-  else if (b.dataset.act === 'fix') { const f = i.fixes[+b.dataset.k]; if (!f || !f.mod) return; app.mods.push({ label: f.label, mod: f.mod, title: i.title, src: i.src, sev: i.sev, code: i.code }); app.sel = null; recompute(); }
+// ---------- the stage ----------
+const stage = new Stage({
+  pick: id => pickFinding(id, true), station: k => { a.st = a.st === k ? null : k; if (a.step !== 'strip' && a.step !== 'die') a.step = a.view === 'die' ? 'die' : 'strip'; render({ top: a.st != null }); }, part: id => { a.part = id; a.step = 'die'; render({ top: id != null }); },
+  view: name => { a.view = name; if ((name === 'strip' || name === 'die') && a.step !== name) a.step = name; render(); }, was: on => { a.was = on; render(); },
 });
-$('#fixAll').addEventListener('click', () => {
-  for (let pass = 0; pass < 3; pass++) {
-    const add = app.res.issues.filter(i => i.fixes && i.fixes[0] && i.fixes[0].mod);
-    if (!add.length) break;
-    for (const i of add) app.mods.push({ label: i.fixes[0].label, mod: i.fixes[0].mod, title: i.title, src: i.src, sev: i.sev, code: i.code });
-    app.sel = null; recompute();
-  }
-});
-$('#undo').addEventListener('click', () => { if (app.mods.length) { app.mods.pop(); recompute(); } });
-$('#resetMods').addEventListener('click', () => { app.mods = []; recompute(); });
 
-// ---------- bends ----------
-function renderBends() {
-  const r = app.res; const host = $('#bendTable');
-  if (!r.ok) { $('#flatStats').innerHTML = ''; host.innerHTML = '<p class="empty">No bends to report.</p>'; $('#bendNote').textContent = ''; return; }
-  const m = r.mat, t = r.t; const massNet = r.meas.area * t * m.rho * 1e-6; // g
-  if (r.ctx.draw) {
-    const d = r.ctx.draw;
-    $('#bendsTitle').textContent = 'Drawn shell and round blank'; $('#bendsLead').textContent = 'Blank size from constant surface area of the mid-plane plus a trim allowance; draw ratio limits from the material’s anisotropy.';
-    $('#flatStats').innerHTML = [[`Ø${fmt(d.Dblank, 1)}`, 'mm', 'Blank diameter with trim allowance'], [fmt(d.beta, 2), '', `Draw ratio D/d (one draw manages ${fmt(d.b1, 2)})`], [fmt(massNet, 0), 'g', 'Net part mass'], [fmt(d.thin * 100, 0), '%', 'Expected thinning at the punch radius']].map(statHtml).join('');
-    host.innerHTML = dataTable(['Feature', 'Value', 'Recommended'], [['Punch (mid-wall) diameter', mm(d.d, 1), '–'], ['Shell height', mm(d.H, 1), '–'], ['Punch radius', d.punchR != null ? mm(d.punchR, 1) : '–', `${fmt(4 * t, 1)}–${fmt(10 * t, 1)} mm`], ['Die radius', d.dieR != null ? mm(d.dieR, 1) : '–', `${fmt(5 * t, 1)}–${fmt(10 * t, 1)} mm`], ['Flange diameter', d.flangeD ? mm(d.flangeD, 1) : 'No flange', '–'], ['Rim thickness after drawing', mm(d.rimT, 2), '–'], ['Blank holder pressure (Siebel)', fmt(d.pBH, 2) + NB + 'MPa', '–'], ['First-draw force', fmt(d.F / 1000, 0) + NB + 'kN', '–']]);
-    $('#bendNote').textContent = 'Holes in drawn parts are pierced after drawing so they keep their shape.';
-    return;
-  }
-  $('#bendsTitle').textContent = r.design.bends.length ? 'Bends and flat blank' : 'Flat blank';
-  $('#bendsLead').textContent = r.design.bends.length ? 'Bend allowance from the DIN 6935 K-factor, springback from the material’s flow curve, tooling from air-bending practice.' : 'A flat part: cut length and blank size decide the cost.';
-  const dec = v => { const exact = Math.abs(v - Math.round(v)) < 0.05; return { d: exact || v >= 100 ? 0 : 1, exact }; }; const bw = dec(r.meas.bbox.w), bh = dec(r.meas.bbox.h);
-  $('#flatStats').innerHTML = [[`${fmt(r.meas.bbox.w, bw.d)} × ${fmt(r.meas.bbox.h, bh.d)}`, 'mm', bw.exact && bh.exact ? 'Flat blank' : `Flat blank, ${fmt(r.meas.bbox.w, 1)} × ${fmt(r.meas.bbox.h, 1)} mm`], [fmt(r.meas.cut, 0), 'mm', 'Cut length'], [fmt(massNet, 0), 'g', `Net mass in ${m.short}`], [String(r.design.bends.length), '', r.design.bends.length === 1 ? 'Bend' : 'Bends']].map(statHtml).join('');
-  if (!r.design.bends.length) { host.innerHTML = '<p class="empty">No bends: the part is cut flat.</p>'; $('#bendNote').textContent = ''; return; }
-  const depth = b => app.an.chainOf ? app.an.chainOf(b.node).length : 0;
-  const seq = r.design.bends.slice().sort((a, b) => depth(b) - depth(a) || a.length - b.length).map(b => b.id);
-  const rows = r.design.bends.map(b => {
-    const sp = Mt.springback(m, t, b.R, b.angle); const vd = Mt.pickVDie(m, t, b.R); const brake = r.frc.brake.find(x => x.bend === b.id);
-    const minFl = Math.max(4 * t, 0.7 * vd.V);
-    return [String(b.id + 1), b.direction === 'up' ? 'Up' : 'Down', fmt(b.angle, 1) + '°', mm(b.R, 2), fmt(b.R / t, 2), fmt(b.K, 3), mm(b.BA, 2), fmt(sp.dAng, 1) + '°', fmt(b.angle + sp.over, 1) + '°', 'V' + vd.V, mm(minFl, 1), brake ? fmt(brake.perMeter, 1) + NB + 't/m' : '–', String(seq.indexOf(b.id) + 1)];
-  });
-  host.innerHTML = dataTable(['Bend', 'Direction', 'Angle', 'Inside R', 'R/t', 'K', 'Allowance', 'Springback', 'Overbend to', 'V-die', 'Min flange', 'Brake force', 'Sequence'], rows);
-  $('#bendNote').textContent = `Springback for ${m.name} from the Kalpakjian model with the Swift flow curve. Minimum flange is the larger of 4 t and 0.7 × V. Sequence: outer bends first so formed flanges clear the tools.`;
+// ---------- opening a part ----------
+const wrong = (title, text) => { Object.assign(a, { file: null, body: null, res: null, res0: null, marks: [], mods: [], sel: null, cmp: null, step: 'part', sample: null }); stage.status(null); stage.blank(`${icon('bad', 40, 'var(--bad)')}<h2>${clean(title)}</h2><p>${clean(text)}</p><button class="btn" type="button" data-act="open">Open another file</button>`); render({ top: true }); };
+async function openSample(id, was = null) {
+  const s = SAMPLES.find(x => x.id === id); if (!s) return; stage.blank(null); stage.status('Opening the example');
+  try { const r = await fetch(`samples/${id}.json`); if (!r.ok) throw new Error('HTTP ' + r.status); await openText((await r.json()).step, s.name, id, was || { set: { ...SET0(), matId: s.mat, volume: a.set.volume, sure: false } }); } catch (e) { console.error(e); wrong('The example could not be loaded', e.message); }
 }
-const statHtml = ([b, u, s]) => `<div class="stat${String(b).length > 7 ? ' long' : ''}"><b>${esc(b)}${u ? `<small>${esc(u)}</small>` : ''}</b><span>${esc(s)}</span></div>`;
+const readable = f => /\.(step|stp)$/i.test(f.name);
+async function openFile(f) { if (!f) return; if (!readable(f)) { wrong('This is not a STEP file', `${f.name} cannot be read here. Export the part from CAD as .step or .stp.`); return; } stage.blank(null); stage.status(`Reading ${f.name}`); await frame(); await openText(await f.text(), f.name, null); }
+// was: what to bring back with the part ({ set, mods, body, … })
+async function openText(text, name, sample = null, was = null, scale = 1) {
+  await frame(); if (!complete()) { wrong('A part of this page did not load', 'Reload the page. Without that part, no answer could be trusted.'); return false; }
+  let file; try { file = openStep(text, scale); } catch (e) { wrong('This file could not be read as STEP', `${name}: ${e.message}`); return false; }
+  if (!file.bodies.length) { wrong('There is no solid body in this file', 'Export the part as a solid, not as surfaces.'); return false; }
+  stage.status('Looking for bends, holes and formed shapes'); await frame(); let body; try { body = analyseBody(file, was && file.bodies[was.body] ? was.body : pickBody(file)); } catch (e) { console.error(e); wrong('The shape could not be analysed', e.message); return false; }
+  Object.assign(a, { file, text, name, sample, scale, unit: file.unit, cmp: null, kept: {}, pick: null, sel: null, st: null, part: null, was: true, set: { ...a.set, sure: false, unitOk: scale !== 1, locked: [], process: null, tol: [], q: {} } }, was || {}); a.mods = (was && was.mods) || []; if (!was) { a.step = 'part'; if (a.view !== 'flat') a.view = PART[0]; }
+  if (a.mods.length) a.was = false; keepFile(sample ? '' : text); setBody(body); stage.status(null); return true;
+}
+function setBody(body) { a.body = body; stage.blank(null); stage.setFile(body); if (body.proof === undefined && body.base) body.proof = refold(body.base, body.an, body.mesh); fillTop(); work({ top: true }); }
 
-// ---------- process ----------
-function renderProcess() {
-  const r = app.res;
-  if (!r.ok) { $('#procStats').innerHTML = ''; $('#procBars').innerHTML = '<p class="empty">No process: the part is not recognised as sheet metal.</p>'; $('#costChart').innerHTML = ''; $('#procTable').innerHTML = ''; $('#procTitle').textContent = 'Process and cost'; return; }
-  const V0 = app.set.volume; const best = r.rec.best; if (!best) return; const o = best.o;
-  $('#procTitle').textContent = `${o.name} at ${fmt(V0)} a year`;
-  const lower = r.rec.cross.filter(c => c.V <= V0).pop(); const upper = r.rec.cross.find(c => c.V > V0);
-  const nameOf = id => r.opts.list.find(x => x.id === id)?.name.toLowerCase() || id;
-  $('#procLead').textContent = `About ${money(best.unit)} a part, including ${money(o.tool)} of tooling paid off over ${app.set.years} years.` + (upper ? ` Above ${fmt(r3s(upper.V))} a year, ${nameOf(upper.to)} becomes cheaper.` : '') + (lower ? ` Below ${fmt(r3s(lower.V))} a year, ${nameOf(lower.from)} wins.` : '');
-  $('#procStats').innerHTML = [[money(best.unit), '', 'Cost per part at this volume'], [toolMoney(o.tool), '', o.tool < 1 ? 'Dedicated tooling: standard tools only' : 'Tooling'], [o.lead.replace(' weeks', ''), 'weeks', 'Tooling lead time'], o.spm ? [fmt(o.spm, 0), '/min', `Strokes a minute, ${o.stations} stations`] : [money(o.mat), '', 'Material per part']].map(statHtml).join('');
-  const ok = r.rec.ranked; const max = Math.max(...ok.map(x => x.unit));
-  $('#barsTitle').textContent = `Cost per part at ${fmt(V0)} a year`;
-  $('#procBars').innerHTML = ok.map(x => `<div class="bar${x.o.id === o.id ? ' on' : ''}"><span>${esc(x.o.name)}</span><i style="--v:${(x.unit / max * 100).toFixed(1)}%"></i><b>${money(x.unit)}</b></div>`).join('');
-  const no = r.opts.list.filter(x => !x.ok);
-  $('#procNo').textContent = no.length ? 'Not suitable: ' + no.map(x => `${x.name} (${x.why.join(', ')})`).join('; ') + '.' : '';
-  const curves = r.rec.curves.map(c => ({ id: c.id, name: c.name, color: PROC_COLOR[c.id] || 'var(--ink-3)', pts: c.pts.filter(p => p[1] > 0) }));
-  const ys = curves.flatMap(c => c.pts.map(p => p[1])); const ymin = Math.max(0.01, Math.min(...ys) * 0.8), ymax = Math.min(Math.max(...ys) * 1.1, Math.max(...curves.map(c => c.pts.find(p => p[0] >= 100)?.[1] || 0)) * 1.2);
-  lineChart($('#costChart'), { aria: 'Cost per part against annual volume for each feasible process', height: 320, x: { min: 50, max: 1e6, log: true, label: 'Parts a year' }, y: { min: ymin, max: Math.max(ymax, ymin * 10), log: true, label: 'Cost per part, $', fmt: v => (v >= 1 ? '$' + fmt(v, v >= 10 ? 0 : 1) : '$' + fmt(v, 2)) }, series: curves, vlines: [{ x: V0, label: 'Your volume', color: 'var(--ink-2)' }], tipTitle: x => fmt(r3s(x)) + ' parts a year', tipFmt: v => money(v), tipSort: 'asc' });
-  $('#crossNote').textContent = r.rec.cross.length ? 'Cheapest by volume: ' + bands(r) : '';
-  const cols = ['Process', 'Suitable', 'Tooling', 'Material', 'Machine', 'Per part', 'Lead time'];
-  $('#procTable').innerHTML = dataTable(cols, r.opts.list.slice().sort((a, b) => (b.ok - a.ok) || a.unit(V0) - b.unit(V0)).map(x => [x.name, x.ok ? 'Yes' : 'No: ' + x.why.join(', '), money(x.tool), money(x.mat), money(x.cycle), x.ok ? money(x.unit(V0)) : '–', x.lead])) + `<p class="small" style="margin-top:12px">Machine cost uses the hourly rates in the settings. Notes: ${esc(r.opts.list.filter(x => x.ok).map(x => x.name + ': ' + x.note).join(' '))}</p>`;
+// ---------- calculating ----------
+const unitAt = (r, id) => { const o = r && r.opts ? r.opts.list.find(x => x.id === id && x.ok) : null; return o ? o.unit(a.set.volume) : null; };
+const seek = L => L[0] && (a.marks.find(m => m.id === L[0]) || a.marks.find(m => m.issue.code === L[1]));
+// after a change of part, material, changes or shop: rules and quick prices at once, strip and die right after
+function work(how) {
+  if (!a.body) { render(how); return; } const { an, base } = a.body, t = a.sel && a.marks.find(m => m.id === a.sel), last = t ? [a.sel, t.issue.code] : [];
+  try { a.res = evaluate(an, base, full()); a.res0 = a.mods.length ? evaluate(an, base, full({ mods: [] })) : a.res; } catch (e) { console.error(e); wrong('The calculation failed', e.message); return; }
+  const o = a.res.rec && a.res.rec.chosen; a.quick = o ? { id: o.o.id, unit: o.unit } : null; a.quick0 = a.mods.length && a.quick ? unitAt(a.res0, a.quick.id) : null; a.effects = new Map(); a.alts = a.byGrade = null; a.ready = !a.res.ok || a.res.stop; a.st = null; a.part = null; if (!a.mods.length) a.was = true;
+  a.marks = numbered(a.res); const s = seek(last); a.sel = s ? s.id : null; needs(); render(how); plan();
 }
-function bands(r) {
-  const vols = r.rec.vols; const segs = []; let cur = null, start = vols[0];
-  const bestAt = V => { let b = null; for (const c of r.rec.curves) { const p = c.pts.find(q => q[0] === V); if (p && (!b || p[1] < b.u)) b = { id: c.id, u: p[1] }; } return b && b.id; };
-  for (const V of vols) { const id = bestAt(V); if (id !== cur) { if (cur) segs.push([cur, start, V]); cur = id; start = V; } }
-  segs.push([cur, start, null]);
-  const nm = id => r.opts.list.find(x => x.id === id).name.toLowerCase();
-  return segs.map(([id, a, b]) => `${nm(id)} ${b ? (a <= vols[0] ? `up to ${fmt(r3s(b))}` : `${fmt(r3s(a))}–${fmt(r3s(b))}`) : `above ${fmt(r3s(a))}`}`).join('; ') + ' a year.';
+const needs = () => { const o = a.res && a.res.rec && a.res.rec.chosen; a.dieNeeded = !o || o.o.id === 'prog'; };
+function plan() {
+  const k = ++a.token; a.byGrade = null; a.ready = !a.res.ok || a.res.stop; if (a.ready) { compareDies(); return; }
+  setTimeout(() => {
+    if (k !== a.token) return; const last = a.sel, code = last && a.marks.find(m => m.id === last)?.issue.code;
+    try { planTooling(a.res, full(), a.pick, dieSet); } catch (e) { console.error(e); a.res.plan = { win: null, best: {}, list: [], fail: 'the outline of this part could not be laid out' }; }
+    a.ready = true; a.marks = numbered(a.res); const s = seek([last, code]); a.sel = s ? s.id : null; needs(); render(); fixEffects(); setTimeout(() => { if (k === a.token) { compareDies(); cheaper(k); } }, 60);
+  }, 40);
+}
+// what the fixes of the open finding do to the price
+function fixEffects() {
+  const m = a.marks.find(x => x.id === a.sel), k = a.token; if (!m || !a.ready || !a.quick) return; const todo = (m.issue.fixes || []).map((f, i) => [f, `${m.id}:${i}`]).filter(([f, key]) => f.mod && !f.add && !a.effects.has(key)); if (!todo.length) return;
+  const go = () => { if (k !== a.token || a.sel !== m.id) return; const [f, key] = todo.shift(); try { const r = evaluate(a.body.an, a.body.base, full({ mods: [...a.mods.map(x => x.mod), f.mod] })), u = unitAt(r, a.quick.id); a.effects.set(key, u == null ? null : { du: u - a.quick.unit, of: a.quick.unit }); } catch { a.effects.set(key, null); } if (todo.length) setTimeout(go, 0); else if (a.step === 'findings') renderPanel(); }; setTimeout(go, 30);
+}
+// one calculation after the other, so the page stays usable. L: a generator, done: takes what it returns
+function inSteps(L, token, none, done) { const go = () => { if (token !== a.token) return; let q; try { q = L.next(); } catch (e) { console.warn(e); q = { done: true, value: none }; } if (q.done) done(q.value); else setTimeout(go, 0); }; setTimeout(go, 30); }
+// what would make the part cheaper
+function cheaper(token) {
+  const r = a.res; if (!r.ok || r.stop || !a.quick) { a.alts = []; return; } inSteps(ideas(a.body.an, a.body.base, full(), r, dieSet), token, [], v => { a.alts = v; if (['process', 'meeting'].includes(a.step)) renderPanel(); });
+}
+// what the part costs in the other grades: only once somebody looks at them
+function otherGrades() { if (a.step !== 'material' || !a.ready || a.byGrade || !a.quick) return; a.byGrade = 'busy'; inSteps(inGrades(a.body.an, a.body.base, full(), a.res), a.token, new Map(), v => { a.byGrade = v; if (a.step === 'material') renderPanel(); }); }
+
+// ---------- changes ----------
+function acceptEvery() { a.mods = acceptAll(a.body.an, a.body.base, full(), a.mods).changes; a.sel = null; a.was = false; work(); stage.fit(); }
+function pickFinding(id, stay) {
+  a.sel = id && (a.sel !== id || stay) ? id : null; if (id && a.step !== 'findings') a.step = 'findings'; if (a.sel && (a.view === 'strip' || a.view === 'die')) a.view = PART[0]; render({ to: a.sel }); const m = a.marks.find(x => x.id === a.sel); if (m) { stage.focus(m.issue); fixEffects(); }
+}
+const setGrade = id => { a.set.matId = id; a.set.sure = false; a.mods = a.mods.filter(x => x.mod.type !== 'material'); keep(); fillTop(); work(); };
+
+// ---------- the new version of a part ----------
+async function openNew(f) {
+  if (!f) return; if (!readable(f)) { a.cmpMsg = `${f.name} is not a STEP file.`; render(); return; } if (!a.body) { openFile(f); return; }
+  const old = { body: a.body, name: a.name, mods: a.mods, plan: a.res.plan, res: a.res }, set = a.set, sign = a.sign; stage.status(`Reading ${f.name}`); await frame(); const text = await f.text(), ok = await openText(text, f.name, null, { set: { ...set, locked: [] }, sign, step: 'meeting' }); if (!ok) return;
+  const cmp = compareParts({ an: old.body.an, base: old.body.base }, { an: a.body.an, base: a.body.base }); a.set.locked = set.locked.map(h => cmp.holes.get(h)).filter(x => x != null); a.cmp = { old: old.name === a.name ? 'the old version' : old.name, name: a.name, cmp, LA: old.plan, wait: true, check: checkChanges(old.mods, cmp, a.res) }; a.cmpMsg = ''; if (a.set.locked.length) work(); else render({ to: null }); if (a.ready) compareDies();
+}
+function compareDies() {
+  const C = a.cmp; if (!C || !C.wait || !a.ready) return; C.wait = false; try { const lay = sameLayout(C.cmp, C.LA); if (lay && a.res.ok && !a.res.stop) { const r = evaluate(a.body.an, a.body.base, full()), LB = planTooling(r, full(), lay, dieSet); C.die = dieChanges(C.LA, LB, lay); } } catch (e) { console.warn('dies not compared:', e.message); } if (a.step === 'meeting') renderPanel();
 }
 
-// ---------- physics ----------
-function renderPhysics() {
-  const r = app.res; const m = r.mat || Mt.byId(app.set.matId); const t = r.t || (app.an && app.an.t) || 1;
-  const { rbar, dr } = Mt.anisotropy(m); const fm = Mt.flowModel(m);
-  $('#physLead').textContent = `${m.name}: how it flows decides which radii crack, how far bends spring back and how deep a cup can be drawn.`;
-  $('#matStats').innerHTML = [[String(m.Rp), 'MPa', 'Yield strength Rp0.2'], [String(m.Rm), 'MPa', 'Tensile strength Rm'], [fmt(m.n, 2), '', 'Strain hardening n: spreads strain, delays necking'], [fmt(rbar, 2), '', 'Normal anisotropy r̄: resists thinning, draws deeper'], [fmt(dr, 2), '', 'Planar anisotropy Δr: makes ears on drawn cups'], [fmt(Mt.ldr(m), 2), '', 'Limiting draw ratio']].map(statHtml).join('');
-  // forming limit diagram
-  const flc = Mt.flcCurve(m, t); const pts = flc.pts; const marg = pts.map(([e2, e1]) => [e2, Math.log(Math.max(1e-3, Math.exp(e1) - 1 - 0.10) + 1)]);
-  const marks = []; const rows = [];
-  if (r.ok) {
-    if (r.ctx.draw) { const d = r.ctx.draw; const e2 = d.wallStrain, e1 = -e2; marks.push({ x: e2, y: e1, label: 'Flange drawn in', color: 'var(--s2)', tip: [['ε1', fmt(e1, 3)], ['ε2', fmt(e2, 3)]] }); const ep = -Math.log(1 - d.thin); const z = Mt.flcZone(m, t, ep, 0); marks.push({ x: 0, y: ep, label: 'Punch radius', color: 'var(--s2)', tip: [['ε1', fmt(ep, 3)], ['Zone', z.zone]] }); rows.push(['Flange element drawn in', fmt(e1, 3), fmt(e2, 3), 'safe'], ['Wall at punch radius', fmt(ep, 3), '0.000', z.zone]); }
-    marks.forEach(k => (k.show = true));
-  }
-  const ymax = Math.max(0.7, ...marks.map(k => k.y + 0.12), flc.at(0.3) + 0.05);
-  lineChart($('#fldChart'), { aria: 'Forming limit diagram with the forming limit curve and strain points', height: 300, x: { min: -0.4, max: 0.4, label: 'Minor true strain ε2' }, y: { min: 0, max: ymax, label: 'Major true strain ε1' }, series: [{ name: 'Forming limit curve', color: 'var(--ink)', pts }, { name: '10 % safety margin', color: 'var(--ink-3)', pts: marg, dash: '5 4', width: 1.5 }], marks, labels: [{ x: 0.03, y: ymax * 0.9, text: 'Necking and splits above the curve', anchor: 'start' }], tipTitle: x => `ε2 = ${fmt(x, 2)}`, tipFmt: v => fmt(v, 3) });
-  const bendTxt = r.ok && r.design.bends.length ? (() => { const b = r.design.bends.reduce((a, c) => (c.R / t < a.R / t ? c : a)); return ` Bends are judged by the minimum-radius rule instead: the tightest, bend ${b.id + 1}, stretches its outer fibre ${fmt(Mt.outerStrain(b.R, t, b.K) * 100, 0)} %, which bending tolerates because the strain falls to zero at the neutral axis.`; })() : '';
-  $('#fldText').textContent = `FLC0 = ${fmt(Mt.flc0(m, t) * 100, 0)} % major strain in plane strain for ${fmt(t, 2)} mm ${m.short} (Keeler–Brazier for steels).` + (r.ok && r.ctx.draw ? ' Points show the drawn flange and the wall at the punch radius.' : bendTxt);
-  $('#fldData').innerHTML = rows.length ? dataTable(['Point', 'ε1', 'ε2', 'Zone'], rows) : dataTable(['ε2', 'FLC ε1'], [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map(e2 => [fmt(e2, 2), fmt(flc.at(e2), 3)]));
-  // flow curve
-  const rates = [[0.001, 'Tensile test, 0.001/s', 'var(--q1)'], [1, 'Press brake, about 1/s', 'var(--q2)'], [30, 'Stamping press, about 30/s', 'var(--q3)']];
-  const fs = rates.map(([rt, nm, c]) => ({ name: nm, color: c, pts: Array.from({ length: 61 }, (_, i) => { const e = i / 100; return [e, fm.sigma(e, rt)]; }) }));
-  const smax = Math.max(...fs.flatMap(s => s.pts.map(p => p[1])));
-  lineChart($('#flowChart'), { aria: 'Flow stress against true strain at three strain rates', height: 300, x: { min: 0, max: 0.6, label: 'True strain ε' }, y: { min: 0, max: Math.ceil(smax * 1.08 / 50) * 50, label: 'Flow stress, MPa' }, series: fs, vlines: [{ x: m.n, label: `Necking at ε = n = ${fmt(m.n, 2)}`, color: 'var(--ink-3)' }], tipTitle: x => `ε = ${fmt(x, 2)}`, tipFmt: v => fmt(v, 0) + ' MPa', tipSort: 'desc' });
-  $('#flowText').textContent = `Swift law σ = K(ε0 + ε)^n with K = ${fmt(fm.K, 0)} MPa, scaled by strain rate with m = ${fmt(m.m, 3)}. Faster presses raise the flow stress and the forces a little; higher n spreads strain before necking.`;
-  $('#flowData').innerHTML = dataTable(['Strain', ...rates.map(x => x[1])], [0.02, 0.05, 0.1, 0.2, 0.3, 0.5].map(e => [fmt(e, 2), ...rates.map(([rt]) => fmt(fm.sigma(e, rt), 0) + ' MPa')]));
-  // springback
-  const rts = []; for (let k = 0; k <= 60; k++) rts.push(0.5 * Math.pow(40, k / 60));
-  const sp90 = rts.map(rt => [rt, Mt.springback(m, t, rt * t, 90).dAng]);
-  const smk = r.ok ? r.design.bends.map(b => ({ x: b.R / t, y: Mt.springback(m, t, b.R, b.angle).dAng, label: `Bend ${b.id + 1}`, color: 'var(--s1)', tip: [['R/t', fmt(b.R / t, 2)], ['Springback', fmt(Mt.springback(m, t, b.R, b.angle).dAng, 2) + '°'], ['Overbend to', fmt(b.angle + Mt.springback(m, t, b.R, b.angle).over, 1) + '°']] })) : [];
-  const ref = m.id === 'dc01' ? null : Mt.byId('dc01');
-  const springSeries = [{ name: `${m.short}, 90° bend`, color: 'var(--s1)', pts: sp90 }];
-  if (ref) springSeries.push({ name: 'DC01 mild steel for comparison', color: 'var(--ink-3)', dash: '5 4', width: 1.5, pts: rts.map(rt => [rt, Mt.springback(ref, t, rt * t, 90).dAng]) });
-  if (smk.length > 1) smk.forEach((k, i) => (k.show = i === 0));
-  const spMax = Math.max(...springSeries.flatMap(s => s.pts.map(p => p[1])), ...smk.map(k => k.y));
-  lineChart($('#springChart'), { aria: 'Springback angle against inside radius over thickness', height: 300, x: { min: 0.5, max: 20, log: true, label: 'Inside radius / thickness, R/t' }, y: { min: 0, max: Math.max(2, Math.ceil(spMax * 1.15)), label: 'Springback, degrees' }, series: springSeries, marks: smk, tipTitle: x => `R/t = ${fmt(x, 2)}`, tipFmt: v => fmt(v, 2) + '°' });
-  $('#springText').textContent = `Elastic recovery grows with R/t and with yield strength over Young's modulus (${m.Rp} MPa over ${m.E} GPa). Large radii in strong or light alloys need overbending or a restrike.`;
-  $('#springData').innerHTML = dataTable(['R/t', 'Springback at 90°', 'Overbend to'], [0.5, 1, 2, 4, 8, 16].map(rt => { const sp = Mt.springback(m, t, rt * t, 90); return [fmt(rt, 1), fmt(sp.dAng, 2) + '°', fmt(90 + sp.over, 1) + '°']; }));
-  // yield locus, Hill 1948 with normal anisotropy
-  const locus = rr => { const k = 2 * rr / (1 + rr); const P = []; for (let i = 0; i <= 180; i++) { const a = i / 180 * 2 * Math.PI; const c = Math.cos(a), s = Math.sin(a); const sc = 1 / Math.sqrt(c * c - k * c * s + s * s); P.push([c * sc, s * sc]); } return P; };
-  const eb = Math.sqrt((1 + rbar) / 2);
-  const lim = Math.max(1.3, eb * 1.15);
-  lineChart($('#yieldChart'), { aria: 'Normalised yield locus in plane stress for the material and for an isotropic material', height: 360, padLeft: 56, square: true, x: { min: -lim, max: lim, label: 'σ1 / σ0' }, y: { min: -lim, max: lim, label: 'σ2 / σ0' }, series: [{ name: `${m.short}, r̄ = ${fmt(rbar, 2)} (Hill 1948)`, color: 'var(--s1)', pts: locus(rbar), parametric: true }, { name: 'Isotropic, r = 1 (von Mises)', color: 'var(--ink-3)', pts: locus(1), parametric: true, dash: '5 4', width: 1.5 }], marks: [{ x: eb, y: eb, label: `Equibiaxial ${fmt(eb, 2)}`, color: 'var(--s1)', anchor: 'end', dx: -10, tip: [['Equibiaxial yield', fmt(eb, 2) + ' σ0']] }, { x: (1 + rbar) / Math.sqrt(1 + 2 * rbar), y: rbar / Math.sqrt(1 + 2 * rbar), label: 'Plane strain', color: 'var(--s1)', dx: 10, dy: 16, tip: [['Plane-strain yield', fmt((1 + rbar) / Math.sqrt(1 + 2 * rbar), 2) + ' σ0']] }], noCrosshair: true });
-  $('#yieldText').textContent = `With r̄ = ${fmt(rbar, 2)} the sheet is ${rbar > 1.05 ? 'stronger' : rbar < 0.95 ? 'weaker' : 'about as strong'} in equibiaxial stretching than an isotropic metal, which is why high r̄ steels draw deeper cups: the flange flows in before the wall thins.`;
-  $('#yieldData').innerHTML = dataTable(['Quantity', 'Value'], [['r0 / r45 / r90', m.r.map(x => fmt(x, 2)).join(' / ')], ['r̄ = (r0 + 2 r45 + r90)/4', fmt(rbar, 2)], ['Δr = (r0 + r90 − 2 r45)/2', fmt(dr, 2)], ['Equibiaxial yield σb/σ0', fmt(eb, 3)], ['Limiting draw ratio', fmt(Mt.ldr(m), 2)]]);
-  // draw plan
-  const dc = $('#drawCard');
-  if (r.ok && r.ctx.draw) {
-    const d = r.ctx.draw; dc.hidden = false;
-    $('#drawText').textContent = `Blank Ø${fmt(d.Dblank, 1)} mm onto a Ø${fmt(d.d, 1)} mm punch: total draw ratio ${fmt(d.beta, 2)}. First draw limited to ${fmt(d.b1, 2)}, redraws to ${fmt(d.bn, 2)}. ${d.earing ? `Expect four ears at ${d.earing.pos}.` : ''}`;
-    $('#drawSteps').innerHTML = `<li><b>Blank Ø${fmt(d.Dblank, 1)}</b><p>${fmt(d.relT, 2)} = 100 t / D: ${d.relT < 1.5 ? 'needs a blank holder' : 'stiff enough without wrinkling'}.</p></li>` + d.stages.map((s, i) => `<li><b>${i ? 'Redraw ' + i : 'First draw'} to Ø${fmt(s.to, 1)}</b><p>Ratio ${fmt(s.beta, 2)}${i === 0 ? `, punch force about ${fmt(d.F / 1000, 0)} kN plus ${fmt(d.BHF / 1000, 0)} kN blank holder` : ''}.</p></li>`).join('');
-  } else dc.hidden = true;
+// ---------- showing ----------
+const PANEL = { part: partPanel, findings: findingsPanel, material: materialPanel, process: processPanel, strip: stripPanel, die: diePanel, meeting: meetingPanel, shop: shopPanel, method: methodPanel };
+const memo = { scroll: {}, open: {} }; let shown = '';
+const nameOf = el => { if (!el || el === document.body || !$('#panel').contains(el)) return null; const d = el.dataset, k = ['act', 'f', 'c', 'id', 'v', 'k'].filter(x => d[x] != null).map(x => `[data-${x}="${CSS.escape(d[x])}"]`).join(''); return k ? { q: el.tagName.toLowerCase() + k, raw: el.value, s: el.selectionStart, e: el.selectionEnd } : null; };
+function renderPanel(how = {}) {
+  const el = $('#panel'), same = shown === a.step, was = same ? nameOf(document.activeElement) : null; if (shown) { memo.scroll[shown] = el.scrollTop; for (const d of $$('details[data-k]', el)) memo.open[`${shown}|${d.dataset.k}`] = d.open; }
+  const need = ['findings', 'material', 'process', 'strip', 'die', 'meeting'].includes(a.step) && !a.res; el.innerHTML = need ? partPanel(a) : PANEL[a.step](a); shown = a.step; for (const d of $$('details[data-k]', el)) { const o = memo.open[`${a.step}|${d.dataset.k}`]; if (o != null) d.open = o; }
+  tieAll(el); if (a.step !== 'method') markWords(el); if (a.res && a.res.ok) { if (a.step === 'process') costChart(a, el); if (a.step === 'material') physics(a, el); if (a.step === 'strip') angleChart(a, el); if (a.step === 'die') feedPlot(a, el); }
+  el.scrollTop = how.top ? 0 : memo.scroll[a.step] || 0; if (was) { const b = $(was.q, el); if (b) { if (was.raw != null && b.tagName === 'INPUT' && b.type !== 'checkbox') b.value = was.raw; b.focus({ preventScroll: true }); if (was.s != null) try { b.setSelectionRange(was.s, was.e); } catch { /* number fields have no selection */ } } }
+  if (how.to) { const li = $(`.find[data-id="${CSS.escape(how.to)}"]`, el); if (li) { const r = li.getBoundingClientRect(), p = el.getBoundingClientRect(), col = getComputedStyle(el).overflowY === 'visible'; if (col) { const top = r.top - stageBottom() - 12; if (Math.abs(top) > 40) scrollBy({ top, behavior: 'smooth' }); } else if (r.top < p.top + 8 || r.bottom > p.bottom) { const h = !li.previousElementSibling && li.parentElement.previousElementSibling; el.scrollTop += (h && h.tagName === 'H3' ? h.getBoundingClientRect().top + 6 : r.top) - p.top - 16; } } }
 }
-
-// ---------- cheaper alternatives ----------
-function findAlternatives() {
-  const token = ++app.altToken; const ul = $('#alts'); const r = app.res;
-  if (!r || !r.ok || !r.rec.best) { ul.innerHTML = '<li><p>No cost options for this part.</p></li>'; return; }
-  ul.innerHTML = '<li><p>Looking for cheaper options</p></li>';
-  const set = settings(); const mods = app.mods.map(m => m.mod); const base = evaluate(app.an, app.base, { ...set, mods }).rec.best.unit; const sevOf = res => res.verdict.c * 100 + res.verdict.M;
-  const cands = [];
-  const fixable = r.issues.filter(i => i.fixes && i.fixes[0] && i.fixes[0].mod);
-  if (fixable.length) cands.push({ label: 'Apply all suggested fixes', why: `${fixable.length} change${fixable.length > 1 ? 's' : ''} from the findings`, mods: fixable.map(i => i.fixes[0].mod), apply: () => $('#fixAll').click() });
-  const m = r.mat;
-  for (const alt of Mt.MATERIALS) { if (alt.id === m.id || alt.group !== m.group && !(m.group === 'ahss' && alt.group === 'steel')) continue; cands.push({ label: `Switch to ${alt.short}`, why: alt.name, mods: [{ type: 'material', id: alt.id }], apply: () => { app.set.matId = alt.id; fillSettings(); keep(); app.mods = app.mods.filter(x => x.mod.type !== 'material'); recompute(); }, material: true }); }
-  const lowerT = STD_T.filter(x => x < r.t - 0.01).pop();
-  if (lowerT && !r.ctx.draw) cands.push({ label: `Thinner sheet, ${lowerT} mm`, why: 'Check stiffness and strength with R&D first', mods: [{ type: 'thickness', t: lowerT }], apply: null });
-  const results = []; let k = 0;
-  const step = () => {
-    if (token !== app.altToken) return;
-    if (k >= cands.length) return show();
-    const c = cands[k++];
-    try { const res = evaluate(app.an, app.base, { ...set, matId: c.material ? c.mods[0].id : set.matId, mods: c.material ? mods.filter(x => Array.isArray(x) || x.type !== 'material') : mods.concat(c.mods) }); if (res.ok && res.rec.best) { const u = recommend(res.opts, app.set.volume).best.unit; results.push({ c, u, saving: base - u, worse: sevOf(res) > sevOf(r), score: res.verdict.score }); } } catch (e) { console.warn(e); }
-    setTimeout(step, 0);
-  };
-  const show = () => {
-    const good = results.filter(x => x.saving > base * 0.005 && x.saving >= 0.005 && !x.worse).sort((a, b) => b.saving - a.saving);
-    const mats = good.filter(x => x.c.material).slice(0, 2); const other = good.filter(x => !x.c.material);
-    const list = [...other, ...mats];
-    if (!list.length) { ul.innerHTML = '<li><p>No cheaper option found without new findings. The design is already lean for this volume.</p></li>'; return; }
-    ul.innerHTML = list.map((x, i) => `<li><b>${esc(x.c.label)}</b><p>Saves <span class="save">${x.saving < 0.1 ? '$' + x.saving.toFixed(3) : money(x.saving)}</span> a part (${money(x.saving * app.set.volume)} a year). ${esc(x.c.why)}.</p>${x.c.apply ? `<button class="btn soft" type="button" data-alt="${i}">Apply</button>` : ''}</li>`).join('');
-    $$('#alts button[data-alt]').forEach(b => b.addEventListener('click', () => list[+b.dataset.alt].c.apply()));
-  };
-  setTimeout(step, 60);
+const stageBottom = () => { const s = $('#stage'), c = getComputedStyle(s); return c.position === 'sticky' ? s.getBoundingClientRect().height + 60 : 60; };
+function rail() {
+  const r = a.res, A = r && r.answer, c = (k, t) => `<span class="bdg ${k}">${t}</span>`, tick = `<span class="bdg ok">${icon('tick', 18, 'currentColor', 'Done')}</span>`, crit = a.marks.filter(m => m.cls === 'crit').length, ask = a.marks.filter(m => m.cls === 'ask').length, die = r && r.plan && r.plan.die, warn = die ? die.checks.filter(x => x.st !== 'good').length : 0;
+  const badge = { part: r && a.set.sure ? tick : '', findings: !r ? '' : crit ? c('crit', crit) : ask ? c('ask', ask) : tick, process: '', strip: '', die: a.dieNeeded && a.ready && warn ? c('', warn) : '', meeting: A && A.open.length ? c('', A.open.length) : r ? tick : '' }, says = { part: a.set.sure ? 'material confirmed' : '', findings: crit ? `${crit} to change` : '', die: warn ? `${warn} checks to look at` : '', meeting: A && A.open.length ? `${A.open.length} open questions` : '' };
+  const b = ([id, t], idle) => `<button type="button" data-act="step" data-v="${id}" class="${idle ? 'idle' : ''}"${a.step === id ? ' aria-current="step"' : ''} title="${t}${says[id] ? ': ' + says[id] : ''}">${icon({ method: 'book' }[id] || id, 22)}<span>${t}</span>${badge[id] || '<span></span>'}</button>`;
+  $('#steps').innerHTML = STEPS.map(s => b(s, !r || ((s[0] === 'strip' || s[0] === 'die') && !a.dieNeeded))).join('') + '<hr>' + b(['shop', 'Your shop data']) + b(['method', 'How it works']);
+  const on = $('#steps [aria-current]'), R = $('#rail'); if (on && R.scrollWidth > R.clientWidth + 4) R.scrollTo({ left: on.offsetLeft - 40 });
 }
-
-// ---------- events ----------
-$('#file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) openFile(f); e.target.value = ''; });
-$('#navOpen').addEventListener('click', () => { $('#file').click(); });
-// a file may be dropped anywhere on the page: next to the drop zone the browser would leave the page and show the file
-const drop = $('#drop'), hasFile = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-document.addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); drop.classList.add('over'); } });
-document.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
-document.addEventListener('drop', e => { if (!hasFile(e)) return; e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) { scrollTo({ top: 0 }); openFile(f); } });
-$('#sample').addEventListener('change', e => openSample(e.target.value));
-$('#body').addEventListener('change', e => analyse(+e.target.value));
-$('#mat').addEventListener('change', e => { app.set.matId = e.target.value; app.mods = app.mods.filter(x => x.mod.type !== 'material'); keep(); recompute(); });
-function numInput(sel, fn, min) {
-  const el = $(sel); el.addEventListener('input', () => { const h = el.closest('label').querySelector('.hint'); const raw = String(el.value).replace(',', '.'); if (raw === '' && sel === '#kf') { h.textContent = ''; fn(null); return; } const v = parseFloat(raw); if (!Number.isFinite(v) || v < min) { h.textContent = `Enter a number of ${min} or more`; h.classList.add('err'); return; } h.classList.remove('err'); h.textContent = ''; fn(v); });
+function answerBar() {
+  const el = $('#answer'), r = a.res; if (!r) { el.innerHTML = `<div class="averdict">${icon('ask', 34, 'var(--ink-3)')}<b>No answer yet</b><p>Open the STEP file of a sheet metal part.</p></div>`; return; }
+  const A = r.answer, o = priced(r), V = a.set.volume, k = a.mods.length, f = (step, b, t, cls = '') => `<button type="button" class="${cls}" data-act="step" data-v="${step}"><b>${b}</b><span>${t}</span></button>`, sure = { high: 'Fairly sure', medium: 'Estimate', low: 'Rough' }[A.sure.level];
+  el.classList.toggle('busy', !a.ready); el.innerHTML = `<div class="averdict">${icon(A.key, 36, TONE[A.key])}<b>${clean(A.title)}${k ? ` <em>after ${k === 1 ? 'one change' : `${k} changes`}</em>` : ''}</b><p>${k ? `After ${k === 1 ? 'one change' : `${k} changes`}. ` : ''}${clean(A.line)}</p></div>
+  <div class="afig">${o ? f('process', partRange(o, V), 'a part') + f('process', toolRange(o), 'for tools', 'opt2') + f('process', weeks(o.weeks), 'to first parts', 'opt') : f('findings', 'No price yet', 'until this is solved')}${o ? f('process', sure, 'not a quote', 'opt2') : ''}${f('meeting', A.open.length || 'None', 'open questions', 'opt')}${f('findings', A.unchecked.length, 'not checked', 'opt')}</div>`;
 }
-let volT = 0;
-numInput('#vol', v => { app.set.volume = Math.round(v); keep(); clearTimeout(volT); volT = setTimeout(planNow, 120); }, 1);
-numInput('#years', v => { app.set.years = v; keep(); recompute(); }, 1);
-numInput('#kf', v => { if (v != null && (v < 0.1 || v > 0.5)) return; app.set.kOverride = v; keep(); recompute(); }, 0.1);
-numInput('#rLaser', v => { app.set.rates.laser = v; keep(); recompute(); }, 1);
-numInput('#rBrake', v => { app.set.rates.brake = v; keep(); recompute(); }, 1);
-numInput('#rPress', v => { app.set.rates.press = v; keep(); recompute(); }, 1);
-$('#resetSettings').addEventListener('click', () => { app.set = { ...DEF, matId: app.set.matId, volume: app.set.volume, rates: { ...DEF.rates } }; fillSettings(); keep(); recompute(); });
-$('#fold').addEventListener('input', e => viewer.setFold(1 - e.target.value / 100));
-$('#fitBtn').addEventListener('click', () => viewer.fit());
-const repaint = () => { viewer.paint(); tooling.paint(); };
-new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
+const PART = stage.noGL ? ['flat', '3d'] : ['3d', 'flat'], VIEW = { part: PART, findings: PART, material: PART, process: PART, strip: ['strip'], die: ['die'], meeting: PART, shop: PART, method: PART };
+if (stage.noGL) a.view = 'flat'; // without its 3D library the page starts with the flat pattern
+function render(how = {}) {
+  const r = a.res, D = !!(r && r.ok && !r.stop && (!a.ready || (r.plan && r.plan.win))); if (!VIEW[a.step].includes(a.view)) a.view = VIEW[a.step][0]; if ((a.view === 'strip' || a.view === 'die') && r && (!r.ok || r.stop)) a.view = r.ok ? PART[0] : '3d'; if (a.view === 'flat' && r && !r.ok) a.view = '3d';
+  document.documentElement.classList.toggle('nums', a.nums); $('#app').dataset.step = a.step; rail(); renderPanel(how); answerBar(); note(); otherGrades();
+  stage.enable({ '3d': !!r, flat: !!(r && r.ok), strip: D, die: D }); stage.show(a.view); if (r) { const i = a.marks.find(m => m.id === a.sel), t = stripTitle(a), b = i ? [...new Set([...(i.issue.wheres || []), i.issue.where].filter(w => w && w.bend != null).map(w => w.bend))] : []; stage.setStrip(a.ready && r.ok && !r.stop ? r.plan : null, r.plan && r.plan.die, a.st, t); stage.update({ res: r, res0: a.res0, marks: a.marks.filter(m => m.id === a.sel || (m.cls !== 'info' && a.step !== 'material')), sel: a.sel, was: a.was, nums: a.nums, bends: a.step === 'material' || a.nums ? true : b, changed: a.mods.length > 0 }); if (a.view === 'die') stage.selectDie(a.part != null ? a.part : a.st != null && r.plan && r.plan.die ? r.plan.die.comps.filter(c => c.sts && c.sts.includes(a.st)).map(c => c.id) : null); }
+}
+const note = () => { const s = a.sample ? 'Example: ' : ''; $('#sampleNote').textContent = a.body ? `${s}${a.name}` : 'No part open'; };
+const GROUP = [['steel', 'Carbon and galvanised steel'], ['ahss', 'High-strength steel'], ['stainless', 'Stainless steel'], ['aluminium', 'Aluminium'], ['copper', 'Copper alloys'], ['titanium', 'Titanium']];
+function fillTop() { const L = Mt.allMaterials(), own = L.filter(m => m.own), opt = q => q.map(m => `<option value="${m.id}">${clean(m.name)}</option>`).join(''); $('#mat').innerHTML = (own.length ? `<optgroup label="Your grades">${opt(own)}</optgroup>` : '') + GROUP.map(([g, t]) => `<optgroup label="${t}">${opt(L.filter(m => m.group === g && !m.own))}</optgroup>`).join(''); if (!L.some(m => m.id === a.set.matId)) a.set.matId = 'dc01'; $('#mat').value = a.set.matId; if (document.activeElement !== $('#vol')) $('#vol').value = a.set.volume; $('#nums').checked = a.nums; }
 
-// ---------- hand-off ----------
-// where files go: Claude's download prompt, the "Save as" window of the Windows app (desktop/), or the browser
+// ---------- what the buttons do ----------
+const goto = (id, to) => { const far = a.sel != null && id !== 'findings'; a.step = id; if (id !== 'findings') a.sel = null; if (far) stage.fit(); if (id === 'strip' || id === 'die') a.view = id; const el = $('#stage'), one = getComputedStyle($('#panel')).overflowY === 'visible'; render({ top: true }); if (one && scrollY > el.offsetTop) scrollTo({ top: Math.max(0, el.offsetTop - 60) }); const h = $('#panel h2'), t = to && $(`#panel details[data-k="${to}"]`); if (t) { t.open = true; t.scrollIntoView({ block: 'center' }); const f = $('input', t); if (f && !one) f.focus({ preventScroll: true }); } else if (h && !one) h.focus({ preventScroll: true }); };
+const err = (k, t) => { const m = $(`[data-err="${k}"]`); if (m) m.textContent = t; };
+const shopChanged = () => { store(SHOP, a.shop); shop = useShop(a.shop); fillTop(); if (a.body) work(); else render(); };
+const DO = {
+  open: () => $('#file').click(), recheck: () => $('#file2').click(), loadshop: () => $('#shopFile').click(), more: () => { a.more = true; renderPanel(); }, sample: d => openSample(d.v), step: d => goto(d.v, d.to),
+  unit: async d => { if (+d.v === 1) { a.set.unitOk = true; work(); return; } stage.status('Reading the numbers as inches'); await openText(a.text, a.name, a.sample, null, +d.v); }, lock: d => { const H = d.id.split(' '), on = H.every(h => a.set.locked.includes(h)); a.set.locked = on ? a.set.locked.filter(h => !H.includes(h)) : [...new Set([...a.set.locked, ...H])]; work(); },
+  pick: d => pickFinding(d.id), fix: d => { const i = a.res.issues.find(x => x.id === d.id), f = i && i.fixes[+d.k]; if (!f || !f.mod) return; a.mods.push(change(i, f)); a.was = false; a.sel = null; work(); }, fixall: acceptEvery, drop: d => { a.mods.splice(+d.k, 1); work(); }, undoall: () => { a.mods = []; work(); }, keep: d => { const k = a.kept[d.id]; if (k && k.state === d.v) delete a.kept[d.id]; else a.kept[d.id] = { note: k ? k.note : '', state: d.v }; render(); },
+  grade: d => setGrade(d.v), process: d => { a.set.process = a.res.rec.best.o.id === d.v ? null : d.v; choose(a.res, full()); const o = a.res.rec.chosen; a.quick = { id: o.o.id, unit: o.unit }; a.effects = new Map(); a.marks = numbered(a.res); if (!a.marks.some(m => m.id === a.sel)) a.sel = null; needs(); render(); }, alt: d => { const x = a.alts && a.alts[+d.k], q = x && x.act; if (!q) return; if (q.grade) setGrade(q.grade); else if (q.change) { a.mods.push(q.change); a.was = false; a.sel = null; work(); } else pickFinding(q.issue, true); },
+  layout: d => { a.pick = d.v === a.res.plan.auto.type ? null : d.v; a.st = null; a.part = null; plan(); render(); }, station: d => { a.st = a.st === +d.v ? null : +d.v; a.part = null; render({ top: a.st != null }); }, stationtools: () => { a.step = a.view = 'die'; render({ top: true }); if (stage.dieMode !== 'apart') stage.setMode('apart'); }, part: d => { a.part = d.v === '' ? null : +d.v; render({ top: a.part != null }); },
+  write: d => { a.write = d.id; renderPanel(); const f = $(`[data-f=answer][data-id="${CSS.escape(d.id)}"]`); if (f) f.focus(); },
+  answer: d => { a.write = null; if (a.set.q[d.id] === d.v) delete a.set.q[d.id]; else a.set.q[d.id] = d.v; again(); }, addtol: () => { const T = a.tol; if (!(T.tol > 0)) return; a.set.tol.push({ kind: T.kind, tol: T.tol }); again(); }, droptol: d => { a.set.tol.splice(+d.k, 1); again(); }, cmpclose: () => { a.cmp = null; renderPanel(); },
+  save: (d, b) => save(d.v, b), copy: (d, b) => copyText(Ex.summaryText(a), 'Summary copied.', b), chip: (d, b) => { a.ask = b.textContent; $('[data-f=ask]').value = a.ask; ask(); }, ask: () => ask(), askstop: () => { if (askCtl) askCtl.abort(); },
+  addpress: () => { const p = a.draft.p, q = readPress({ ...p, spm: [p.a, p.b], rate: p.rate ? fromShop(+p.rate) : null }); if (!q) { err('p', 'Fill in force, table, height, stroke and both speeds.'); return; } a.shop.presses.push({ ...q, id: `${q.id}-${a.shop.presses.length}` }); a.draft.p = {}; shopChanged(); }, droppress: d => { a.shop.presses.splice(+d.k, 1); shopChanged(); }, copypress: () => { a.shop.presses = standardPresses().map((p, i) => readPress({ ...p, rate: null }, i)).filter(Boolean); shopChanged(); },
+  addgrade: () => { const g = a.draft.g, q = readGrade({ ...g, like: g.like || a.set.matId, price: g.price ? fromShop(+g.price) : null }, a.shop.materials.length); if (!q) { err('g', 'Give the grade a name.'); return; } a.shop.materials.push(q); a.draft.g = {}; shopChanged(); }, dropgrade: d => { a.shop.materials.splice(+d.k, 1); shopChanged(); },
+  addspring: () => { const q = readSpring({ angle: 90, ...a.draft.s }); if (!q) { err('s', 'Fill in all four fields. Separate several values with a semicolon.'); return; } (a.shop.spring[a.set.matId] = a.shop.spring[a.set.matId] || []).push(q); a.draft.s = {}; shopChanged(); }, dropspring: d => { const L = a.shop.spring[a.set.matId]; L.splice(+d.k, 1); if (!L.length) delete a.shop.spring[a.set.matId]; shopChanged(); }, resetshop: () => { a.shop = SHOP0(); a.shopMsg = 'The starting values are back.'; shopChanged(); },
+};
+// only the answers changed: no rule and no price depends on them
+function again() { choose(a.res, full()); if (!a.res.opts) a.res = evaluate(a.body.an, a.body.base, full()); a.marks = numbered(a.res); render(); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled || b.dataset.off) return; const f = DO[b.dataset.act]; if (f) { if (b.dataset.act !== 'sample' || a.sample !== b.dataset.v) f(b.dataset, b); } });
+// fields in the panels
+let typing = 0; const later = (f, ms = 450) => { clearTimeout(typing); typing = setTimeout(f, ms); };
+const put = (el, done) => {
+  const k = el.dataset.f, id = el.dataset.id, v = el.value, x = el.type === 'number' ? numberOf(el) : v; if (!k) return false;
+  if (k === 'note') { if (a.kept[id]) a.kept[id].note = v; return true; } if (k === 'ask') { a.ask = v; return true; } if (k === 'answer') { if (v.trim()) a.set.q[id] = v.trim(); else delete a.set.q[id]; if (done) again(); return true; } if (k.startsWith('sign.')) { a.sign[k.slice(5)] = v; return true; }
+  if (k === 'tol') { a.tol.tol = x || 0; later(renderPanel, 300); return true; } if (k === 'tolkind') { a.tol.kind = v; renderPanel(); return true; } if (k === 'body') { if (done) { a.mods = []; a.kept = {}; a.sel = null; a.pick = null; a.set.locked = []; setBody(analyseBody(a.file, +v)); } return true; }
+  const [g, q] = k.split('.'); if (a.draft[g] && q) { a.draft[g][q] = v; return true; } if (k === 'currency') { a.shop.currency = v; shopChanged(); return true; } if (k === 'fx') { a.shop.fx = x > 0 ? x : null; later(shopChanged); return true; } if (k === 'years') { if (x >= 0.5) { a.shop.years = x; later(shopChanged); } return true; } if (g === 'rate') { if (x > 0) a.shop.rates[q] = fromShop(x); else delete a.shop.rates[q]; later(shopChanged); return true; } return false;
+};
+$('#panel').addEventListener('input', e => { if (e.target.tagName !== 'SELECT') put(e.target, false); }); $('#panel').addEventListener('change', e => { const el = e.target; if (el.dataset.c === 'sure') { a.set.sure = el.checked; if (el.checked && !a.set.q.material) a.set.q.material = 'Yes'; if (!el.checked && a.set.q.material === 'Yes') delete a.set.q.material; work(); return; } if (el.tagName === 'SELECT' || el.dataset.f === 'answer') put(el, true); });
+$('#panel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+// the bar at the top
+$('#navOpen').addEventListener('click', DO.open); $('#mat').addEventListener('change', e => setGrade(e.target.value)); $('#nums').addEventListener('change', e => { a.nums = e.target.checked; keep(); render(); });
+$('#vol').addEventListener('input', e => { const v = numberOf(e.target); if (!(v >= 1)) return; a.set.volume = Math.round(v); keep(); later(() => { if (a.body) work(); }); });
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; openFile(f); }); $('#file2').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; openNew(f); });
+$('#shopFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { a.shop = readShop(JSON.parse(await f.text())); a.shopMsg = `Loaded ${f.name}.`; } catch { a.shopMsg = `${f.name} is not a shop data file.`; } shopChanged(); });
+// a file may be dropped anywhere
+const files = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files'), over = on => { $('#dropHint').hidden = !on; };
+document.addEventListener('dragover', e => { if (files(e)) { e.preventDefault(); over(true); } }); document.addEventListener('dragleave', e => { if (!e.relatedTarget) over(false); }); document.addEventListener('drop', e => { if (!files(e)) return; e.preventDefault(); over(false); openFile(e.dataTransfer.files[0]); });
+// left and right walk through the findings
+document.addEventListener('keydown', e => { if (a.step !== 'findings' || !a.marks.length || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return; const L = a.marks.filter(m => m.cls !== 'info'), i = L.findIndex(m => m.id === a.sel), k = e.key === 'ArrowRight' ? i + 1 : i < 0 ? L.length - 1 : i - 1; if (L[k]) { e.preventDefault(); pickFinding(L[k].id, true); } });
+wordCard();
+
+// ---------- files that leave the page ----------
+// Claude's download prompt, the "Save as" window of the Windows app (desktop/), or the browser
 const desktop = window.smfDesktop || null; let downloads = null, saving = false;
-// a message shows beside the button that was used
-const msg = (t, el) => { for (const m of $$('[data-msg]')) m.textContent = m === el ? t : ''; $('#dlMsg').textContent = el ? '' : t; };
-const baseName = () => (app.fileName || 'part').replace(/\.(step|stp)$/i, '');
-function dlData(kind) {
-  const r = app.res, base = baseName();
-  if (kind === 'report') return { filename: `${base}-feasibility-report.html`, data: Ex.reportHtml(app, tooling.die, tooling.view ? tooling.view.pictures() : []) };
-  if (kind === 'csv') return { filename: `${base}-change-list.csv`, data: Ex.changesCsv(app) };
-  if (kind === 'svg') return { filename: `${base}-flat-pattern.svg`, data: Ex.flatSvgFile(r) };
-  if (kind === 'dxf') return { filename: `${base}-flat-pattern.dxf`, data: Ex.flatDxf(r) };
-  if (kind === 'json') return { filename: `${base}-analysis.json`, data: JSON.stringify(Ex.summaryJson(app, tooling.die), null, 2) };
-  return tooling.file(kind, base);
+const say = (t, b) => { const m = b && b.closest('#panel') ? $$('[data-msg]', $('#panel')).find(x => b.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || $('#panel [data-msg]') : $('#panel [data-msg]'); if (m) m.textContent = t; };
+const base = () => (a.sample || a.name || 'part').replace(/\.(step|stp)$/i, '');
+async function save(kind, b) {
+  if (saving) return; if (!downloads && window.claude) { say('Downloads are not available in this view.', b); return; } if (kind === 'dxf' && window.claude && a.res && a.res.ok) { copyText(Ex.flatDxf(a.res), 'DXF copied. Paste it into a text file named flat.dxf.', b); return; } saving = true;
+  try { const d = kind === 'shop' ? { filename: 'shop-data.json', data: shopFile(a.shop) } : kind === 'words' ? { filename: 'press-shop-words.html', data: Ex.wordsHtml() } : Ex.fileOf(kind, base(), a, ['report', 'sign'].includes(kind) ? stage.pictures(pinned(a)) : null); if (!d) { say(a.ready ? 'There is nothing to save for this part.' : 'The die is still being designed. Try again in a moment.', b); return; } const at = downloads ? await downloads.save(d) : browserSave(d); say('Saved ' + (typeof at === 'string' ? at : d.filename), b); }
+  catch (e) { const c = e && e.code; if (!c) console.error(e); say(c === 'declined' ? 'Not saved.' : c === 'rate_limited' ? 'Another download is waiting for your answer.' : c === 'host_unavailable' ? 'This app cannot save files. Open the page in a browser.' : c === 'failed' ? e.message : 'The file could not be saved here.', b); } finally { saving = false; }
 }
-async function save(kind, el) {
-  if (!app.res || saving) return; if (!app.res.ok && kind !== 'json' && kind !== 'report') { msg('Nothing to export for this part.', el); return; }
-  if (!downloads && window.claude) { msg('Downloads are not available in this view.', el); return; }
-  saving = true;
-  try { const d = dlData(kind); if (!d) { msg(app.res.plan && !app.res.plan.win ? 'There is no strip for this part.' : 'The die is still being designed. Try again in a moment.', el); return; } const at = downloads ? await downloads.save(d) : browserSave(d); msg('Saved ' + (typeof at === 'string' ? at : d.filename), el); }
-  catch (err) { const c = err && err.code; if (!c) console.error(err); msg(c === 'declined' ? 'Download cancelled.' : c === 'rate_limited' ? 'Another download is waiting for confirmation.' : c === 'host_unavailable' ? 'This app cannot save files: open the page in a browser to download.' : c === 'failed' ? err.message : 'The download is not available here.', el); if (c === 'unavailable' || c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed') $('#dlButtons').hidden = true; }
-  finally { saving = false; }
-}
-for (const q of ['#dlButtons', '#stripBody .actions', '#dieBody .actions']) $(q).addEventListener('click', e => { const b = e.target.closest('button[data-dl]'); if (b) save(b.dataset.dl, $(q).querySelector('[data-msg]')); });
-// outside Claude (a plain web page) files download through the browser
 function browserSave({ filename, data }) {
-  const ext = filename.split('.').pop();
-  const type = { html: 'text/html', svg: 'image/svg+xml', json: 'application/json', csv: 'text/csv', step: 'model/step' }[ext] || 'text/plain';
-  const url = URL.createObjectURL(new Blob([data], { type: type + ';charset=utf-8' }));
-  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  const type = { html: 'text/html', svg: 'image/svg+xml', json: 'application/json', csv: 'text/csv', step: 'model/step' }[filename.split('.').pop()] || 'text/plain', url = URL.createObjectURL(new Blob([data], { type: type + ';charset=utf-8' })), l = document.createElement('a'); l.href = url; l.download = filename; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-async function copyText(text, okMsg) { try { await navigator.clipboard.writeText(text); msg(okMsg); } catch { msg('Copying is blocked here. Use the downloads instead.'); } }
-$('#copyDxf').addEventListener('click', () => { if (!window.claude) save('dxf'); else if (app.res && app.res.ok) copyText(Ex.flatDxf(app.res), 'DXF copied. Paste it into a text file named flat.dxf.'); });
-$('#copySum').addEventListener('click', () => { if (!app.res) return; const r = app.res; const lines = [`${app.fileName}: ${r.verdict.label} (${r.verdict.score}/100)`, ...r.issues.map(i => `- [${SEV[i.sev].label}] ${i.title}`), ...(app.mods.length ? ['Changes:', ...app.mods.map(m => '- ' + m.label)] : []), r.ok && r.rec.best ? `Recommended at ${fmt(app.set.volume)}/yr: ${r.rec.best.o.name}, ${money(r.rec.best.unit)} a part, tooling ${money(r.rec.best.o.tool)}.` : '']; copyText(lines.filter(Boolean).join('\n'), 'Summary copied.'); });
+async function copyText(t, ok, b) { try { await navigator.clipboard.writeText(t); say(ok, b); } catch { say('Copying is blocked here.', b); } }
 
-// Ask Claude
-let sample = null, askCtl = null;
-$('#askChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#askQ').value = b.textContent; ask(); });
-$('#askBtn').addEventListener('click', ask);
-$('#askStop').addEventListener('click', () => { if (askCtl) askCtl.abort(); });
+// ---------- Ask Claude ----------
+let sampleFn = null, askCtl = null;
 async function ask() {
-  const q = $('#askQ').value.trim(); if (!q || !sample || !app.res) return;
-  const out = $('#answer'); out.textContent = 'Thinking…'; $('#askBtn').disabled = true; $('#askStop').hidden = false; askCtl = new AbortController();
-  const prompt = `You are a senior sheet metal tooling engineer reviewing a part for the R&D team. Below is the automatic feasibility analysis of the part (JSON), from design guidelines and forming models. Answer the question using it. Be concrete: name features, numbers and the rule behind each point. If the analysis cannot settle something, say what to check. Plain text, short paragraphs or a short list, under 250 words.\n\nAnalysis:\n${Ex.claudeContext(app, tooling.die)}\n\nQuestion: ${q}`;
-  try { const res = await sample(prompt, { onText: ({ text }) => { out.textContent = text; }, signal: askCtl.signal, modelTier: 'default' }); out.textContent = res.text + (res.truncated ? '\n…' : ''); }
-  catch (err) { const c = err && err.code; out.textContent = c === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : c === 'not_granted' ? 'Asking Claude is not allowed here.' : (err && err.name === 'AbortError') || c === 'aborted' ? (out.textContent === 'Thinking…' ? '' : out.textContent) : 'Claude could not answer: ' + ((err && err.message) || 'unknown error'); if (c === 'not_granted') $('#askForm').hidden = true; }
-  finally { $('#askBtn').disabled = false; $('#askStop').hidden = true; askCtl = null; }
+  const q = (a.ask || '').trim(); if (!q || !sampleFn || !a.res || a.asking) return; askCtl = new AbortController(); Object.assign(a, { asking: true, said: 'Thinking' }); renderPanel(); const out = t => { a.said = t; const el = $('#askOut'); if (el) el.textContent = t; };
+  const prompt = `You are a senior sheet metal tooling engineer who helps a design engineer to prepare a meeting with the tooling department. Below is the automatic feasibility analysis of the part (JSON). Answer the question from it. Be concrete: name features, numbers and the rule behind each point. Say so when the analysis cannot settle something, and what to ask tooling. Use plain words, short paragraphs or a short list, under 250 words.\n\nAnalysis:\n${Ex.claudeContext(a)}\n\nQuestion: ${q}`;
+  try { const r = await sampleFn(prompt, { onText: ({ text }) => out(text), signal: askCtl.signal, modelTier: 'default' }); out(r.text + (r.truncated ? '\n…' : '')); }
+  catch (e) { const c = e && e.code; out(c === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : c === 'not_granted' ? 'Asking Claude is not allowed here.' : (e && e.name === 'AbortError') || c === 'aborted' ? (a.said === 'Thinking' ? '' : a.said) : `Claude could not answer: ${(e && e.message) || 'unknown error'}`); if (c === 'not_granted') a.canAsk = false; } finally { a.asking = false; askCtl = null; if (a.step === 'meeting') renderPanel(); }
 }
-(async () => {
-  if (!window.claude || !window.claude.use) { // a plain web page or the Windows app: every file type can be saved, no Claude
-    if (desktop && desktop.save) downloads = desktop; $('#copyDxf').textContent = 'Download flat pattern (DXF)'; const card = $('#askCard'); card.hidden = true; card.parentElement.style.gridTemplateColumns = 'minmax(0, 1fr)'; card.parentElement.style.maxWidth = '760px';
-    return;
-  }
-  claude.use('downloads').then(d => { downloads = d; if (!d) msg('Downloads are not available in this view.'); });
-  claude.use('sample').then(s => { sample = s; if (s) { $('#askForm').hidden = false; } else $('#askText').textContent = 'Asking Claude is not available in this view.'; });
-})();
-
-// ---------- method ----------
-const KINDS = Object.keys(KIND);
-$('#methodBody').innerHTML = [
-  ['Geometry', `<p>The STEP file is parsed in the browser (AP203, AP214 and AP242 B-rep solids); each face is meshed from its own surface equation, so face areas are exact to about 0.2 %. Opposite faces and concentric cylinders give the thickness; cylindrical faces between flat faces are bends. Each face is unrolled onto the base face with the bend allowance BA = θ (R + K t), K from DIN 6935: K = (0.65 + 0.5 log10(R/t)) / 2, capped at 0.5. Round drawn shells are sized by constant mid-surface area plus a trim allowance.</p>`],
-  ['Design rules', `<div class="scroll">${dataTable(['Rule', 'Source'], Object.entries({ 'Minimum hole diameter': SRC.holeDia, 'Hole to edge': SRC.holeEdge, 'Hole to hole': SRC.holeHole, 'Hole to bend': SRC.holeBend, 'Minimum flange': SRC.flange, 'Bend relief': SRC.relief, 'Minimum bend radius': SRC.radius, 'Webs and notches': SRC.web, 'Springback': SRC.spring, 'Deep drawing': SRC.draw, 'Forming limits': SRC.flc }))}</div>`],
-  ['Process and cost', `<p>Every process gets material (gross blank from the strip or nest, minus a scrap credit), machine time at the hourly rates, set-up per batch of a month's demand, and tooling spread over the production years. Tooling formulas scale with part size, station count, thickness and material; lead times are typical ranges. Cutting force = shear strength × cut length × thickness; bending force F = k Rm L t² / W; presses are chosen with a 25 % reserve. The progressive die takes its numbers from the strip that is designed in full.</p>`],
-  ['Strip layout', `<p>Every way of carrying the part is tried at every 2° of part angle: a carrier on one side, on both sides, shared by two parts, parts linked to each other, and blanks cut in one or two rows. At each angle a sweep of the outline finds the smallest pitch that keeps the gap the punch needs. Rules drop a layout that has no edge for a tab, that bends below the minimum radius along the grain, or that is wider than 500 mm.</p><p>The rest are priced: strip metal less scrap, press time, set-up, the die spread over all parts, and any forming outside the die. A layout that is harder to run gets a share added to its price, and the app says why. The cheapest angle of every way is then designed in full, and the lowest price wins. Nothing is sampled at random: within the 2° steps every layout is looked at, so the same part always gives the same answer.</p>`],
-  ['Stations', `<p>Pilots and holes come first, then the cuts that free the edges, then the bends, and the cut-off comes last. Bends are ordered from the outside in; two parallel bends on opposite sides are made together because their side forces cancel out. A hole too close to a bend is pierced after it. Each cut takes the earliest station where the die keeps enough steel between two openings; if none is free, a station is left empty. The force of a station is shear strength × cut length × thickness, plus 10 %, plus the bending or drawing force.</p>`],
-  ['Die set', `<p>The die is designed from the stations, from the tools outwards. Punches and die openings follow the cut outlines with the clearance the metal needs. Bends get a punch, a block with the inside radius, and a pocket with room for the flange. Draws get a punch, a ring and a blank holder of their own. Plates follow from the cutting force and the deepest tool, springs from the stripping force, lifters from the deepest shape, posts from the size of the die, and the press from the sum of all forces. The checks beside the 3D model are calculated afterwards from the finished design.</p>`],
-  ['3D model and STEP files', `<p>Every part of the die is built as an exact solid from planes, cylinders, cones and tori, and written as an AP214 STEP assembly in millimetres, with names and colours. The die is saved closed. In tests with the OpenCascade kernel every solid is valid and no two parts overlap. Screw threads are left plain and die springs are saved as tubes.</p>`],
-  ['Tool design sources', `<p>Where a rule is this app’s own, it says so next to the number. Compare those rules with your shop standard first.</p><div class="scroll"><table><thead><tr><th>Source</th><th>Type</th></tr></thead><tbody>${Object.values(TSRC).filter(q => q.k !== 'own' && q.k !== 'physics').sort((a, b) => KINDS.indexOf(a.k) - KINDS.indexOf(b.k)).map(q => `<tr><td>${q.u ? `<a href="${q.u}" target="_blank" rel="noopener">${esc(q.full || q.t)}</a>` : esc(q.full || q.t)}</td><td>${KIND[q.k]}</td></tr>`).join('')}</tbody></table></div>`],
-  ['Forming physics', `<p>Flow curve: Swift σ = K (ε0 + ε)^n fitted to Rp, Rm and n, with strain-rate sensitivity m. Springback: Kalpakjian Ri/Rf = 4x³ − 3x + 1 with x = Ri Y / (E′ t). Minimum radius: the larger of Datsko–Yang (50/RA − 1) and supplier tables, raised when the bend runs along the grain. Forming limit: Keeler–Brazier FLC0. Drawing: LDR = exp(0.74 √((1 + r̄)/2)), Siebel blank-holder pressure, Kalpakjian draw force.</p>`],
-  ['Limits', `<p>Material values are typical, not certified. Formed features such as embosses and louvers are flagged but not unfolded exactly. Costs are relative estimates for comparing processes, not quotes. Tolerances, coatings and assembly needs are not checked. The die is a first design for discussion: springback, clearance and hardness need a toolmaker’s eye before steel is cut, and the strip has not been simulated.</p>`],
-].map(([h, b], i) => `<details${i === 0 ? ' open' : ''}><summary>${h}</summary><div>${b}</div></details>`).join('');
+if (window.claude && window.claude.use) { claude.use('downloads').then(d => { downloads = d; }); claude.use('sample').then(s => { sampleFn = s; a.canAsk = !!s; if (s && a.step === 'meeting') renderPanel(); }); } else if (desktop && desktop.save) downloads = desktop;
 
 // ---------- start ----------
-const first = new URLSearchParams(location.search).get('sample');
-const startId = SAMPLES.some(s => s.id === first) ? first : 'tray';
-// the Windows app can be started with a file
-async function openGiven() {
-  try { const r = await fetch('opened.json'); if (!r.ok) throw new Error(await r.text()); const d = await r.json(); await openBuffer(new TextEncoder().encode(d.step), d.name, null); }
-  catch (e) { status('The file could not be opened: ' + e.message, false); }
-}
-// Inside Claude a new version of this page reloads it for everyone who has it open. The part, the settings, the changes and
-// the chosen strip then come back by themselves. An opened file waits in this browser tab and goes nowhere else.
-const FILE = KEY + '-file', hot = window.claude && window.claude.hot;
-function keepFile(text) { if (hot) try { sessionStorage.removeItem(FILE); if (text) sessionStorage.setItem(FILE, text); } catch { } }
+const first = new URLSearchParams(location.search).get('sample'), START = SAMPLES.some(s => s.id === first) ? first : 'faulty';
+async function openGiven() { try { const r = await fetch('opened.json'); if (!r.ok) throw new Error(await r.text()); const d = await r.json(); await openText(d.step, d.name); } catch (e) { wrong('The file could not be opened', e.message); } }
+// Inside Claude a new version of this page reloads it for everyone who has it open. The part, the settings and the
+// changes then come back by themselves. An opened file waits in this browser tab and goes nowhere else.
+const FILE = KEY + '-file', hot = window.claude && window.claude.hot; function keepFile(text) { if (hot) try { sessionStorage.removeItem(FILE); if (text) sessionStorage.setItem(FILE, text); } catch { /* too large */ } }
 async function start(state) {
-  const was = state && state.v === 1 ? state : null, sample = was && SAMPLES.some(s => s.id === was.sample); let text = null;
-  if (hot && hot.snapshot) hot.snapshot(() => app.res ? { v: 1, name: app.fileName, sample: app.sampleId, body: +$('#body').value || 0, set: app.set, mods: app.mods, pick: app.pick, ask: $('#askQ').value } : was || {});
-  if (was && !sample) try { text = sessionStorage.getItem(FILE); } catch { }
-  if (text) { $('#sample').value = ''; await openBuffer(new TextEncoder().encode(text), was.name, null); }
-  else { const id = sample ? was.sample : startId; $('#sample').value = id; await openSample(id); }
-  if (!was || !app.an) return;
-  if (sample || text) {
-    if (was.body && app.parsed.bodies[was.body]) { $('#body').value = was.body; await analyse(was.body); }
-    app.mods = was.mods || []; app.pick = was.pick || null;
-  } else $('#sampleNote').textContent = `This page was updated. Open ${was.name} again to go on with it.`;
-  app.set = { ...DEF, ...was.set }; $('#askQ').value = was.ask || ''; fillSettings(); keep(); recompute();
+  const was = state && state.v === 2 ? state : null; let text = null; if (hot && hot.snapshot) hot.snapshot(() => (a.body ? { v: 2, name: a.name, sample: a.sample, scale: a.scale, back: { body: a.body.i, set: a.set, mods: a.mods, kept: a.kept, pick: a.pick, step: a.step, view: a.view, sign: a.sign, ask: a.ask } } : was || {})); if (was && !was.sample) try { text = sessionStorage.getItem(FILE); } catch { /* blocked */ }
+  if (text) await openText(text, was.name, null, was.back, was.scale || 1); else if (was && SAMPLES.some(s => s.id === was.sample)) await openSample(was.sample, was.back); else { await openSample(START); if (was) $('#sampleNote').textContent = `This page was updated. Open ${was.name} again to go on.`; }
 }
-if (desktop && desktop.opened) openGiven(); else if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+fillTop(); render(); if (desktop && desktop.opened) openGiven(); else if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+export { a, stage, NB, list, cash, CLS };

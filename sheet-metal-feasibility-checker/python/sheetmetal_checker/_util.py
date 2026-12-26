@@ -1,8 +1,7 @@
 """Small helpers shared by the modules.
 
-The engine is a line-by-line port of the web app's JavaScript, so a few JavaScript
-behaviours are reproduced here on purpose: ``Math.round`` (round half up),
-``toFixed`` style formatting and number-to-text conversion.
+The reader is a port of the web app's JavaScript, so a few JavaScript behaviours are
+reproduced here on purpose: ``Math.round`` (round half up) and ``toFixed`` style formatting.
 """
 from __future__ import annotations
 

@@ -8,7 +8,8 @@ Steps (port of ``app/js/sheet.js``):
    faces), formed regions and axisymmetric drawn walls,
 4. unfold side A breadth-first from its largest flat face, unrolling each bend with
    the bend allowance ``BA = angle * (Ri + K t)`` (K from DIN 6935),
-5. chain the boundary of the unfolded faces into the flat pattern outline and holes.
+5. chain the boundary of the unfolded faces into the flat pattern outline and holes. A round hole that
+   runs into a bend is drawn as a circle, at the place where CAD dimensions it.
 """
 from __future__ import annotations
 
@@ -77,6 +78,14 @@ def k_factor_din(R: float, t: float) -> float:
         return 0.1
     k = 0.65 + 0.5 * math.log10(R / t)
     return min(0.5, max(0.1, k / 2))
+
+
+def k_bend(R: float, t: float, angle: float) -> float:
+    """K-factor of a bend. A hem is pressed together, so its blank follows the 43 % rule
+    (allowance = 2 (R + t) - 0.43 t) and not DIN 6935."""
+    if angle > 165 and R <= 0.5 * t + 1e-9:
+        return (2 * (R + t) - 0.43 * t) / (angle * D2R * t) - R / t
+    return k_factor_din(R, t)
 
 
 # ---------- face preparation ----------
@@ -379,7 +388,54 @@ def _interior_samples(f, n=6):
     return out
 
 
+def _drilled(L, bsegs, faces, map_pt):
+    """The circle of a hole drilled square to a flat wall that runs into the bend beside it, else None. Unrolling the
+    bend would stretch it, but CAD dimensions its centre on the flat wall."""
+    walls = [faces[i] for i in dict.fromkeys(x.f for k in L.segs for x in bsegs[k].e.faces) if not faces[i].skin]
+    if not walls or any(f.kind != "cyl" or f.convex or not _same_axis(f.axis, walls[0].axis) or abs(f.r - walls[0].r) > 1e-3
+                        for f in walls):
+        return None
+    if sum(any(f.bins[k] for f in walls) for k in range(360)) <= 350:
+        return None
+    ax, r = walls[0].axis, walls[0].r
+    flat = next((faces[i] for i in dict.fromkeys(L.tags) if faces[i].kind == "plane" and abs(vdot(faces[i].n, ax.d)) > 0.9999), None)
+    if flat is None:
+        return None
+    c = map_pt(flat.idx, vadd(ax.o, vmul(ax.d, vdot(vsub(flat.p0, ax.o), flat.n) / vdot(ax.d, flat.n))))
+    pts = [[c[0] + r * math.cos(TAU * i / 72), c[1] - r * math.sin(TAU * i / 72)] for i in range(72)]
+    return Rec(pts=pts, tags=[flat.idx] * 72, segs=L.segs, A=G.area(pts))
+
+
 # ---------- main analysis ----------
+def _same_axis(a, b):
+    if abs(abs(vdot(a.d, b.d)) - 1) > 1e-5:
+        return False
+    q = vsub(b.o, a.o)
+    return vlen(vsub(q, vmul(a.d, vdot(q, a.d)))) < 1e-3
+
+
+def _group_bends(cyls, faces, adj):
+    """Cylinder faces that belong to one bend: same axis and radius, and they touch or lie between the same flats
+    (a hole in the bend splits its face). Two tabs on one line stay two bends."""
+    out = []
+    for f in cyls:
+        flats = {to for to, _ in adj.get(f.idx, []) if faces[to].kind == "plane"}
+        near = {to for to, _ in adj.get(f.idx, [])}
+        hit = [g for g in out if abs(g[0][0].r - f.r) < 1e-3 and _same_axis(g[0][0].axis, f.axis)
+               and (any(x.idx in near for x in g[0]) or len(flats & g[1]) > 1)]
+        if not hit:
+            out.append(([f], set(flats)))
+            continue
+        first = hit[0]
+        first[0].append(f)
+        first[1].update(flats)
+        for g in hit[1:]:
+            first[0].extend(g[0])
+            first[1].update(g[1])
+            out.remove(g)
+    return [g for g, _ in out]
+
+
 def analyze_body(brep, mesh_faces=None, k_factor=None):
     """Recognise the sheet metal features of one body and unfold it.
 
@@ -536,10 +592,22 @@ def analyze_body(brep, mesh_faces=None, k_factor=None):
         patches.setdefault(find(f.idx), []).append(f.idx)
     skin_patch = {r: True for r, fl in patches.items() if any(i in partner for i in fl)}
     color = {}
-    for r0 in skin_patch:
+
+    def corner(r):
+        # two skin faces that meet in a sharp corner lie on the same side of the sheet
+        for fi in patches[r]:
+            for L in faces[fi].loops:
+                for oe in L.edges:
+                    for x in oe.e.faces:
+                        o = find(x.f)
+                        if o != r and o in color:
+                            return color[o]
+        return 0
+
+    for r0 in sorted(skin_patch, key=lambda r: -sum(faces[i].area or 0 for i in patches[r])):
         if r0 in color:
             continue
-        color[r0] = 0
+        color[r0] = corner(r0)
         q = deque([r0])
         while q:
             r = q.popleft()
@@ -581,29 +649,31 @@ def analyze_body(brep, mesh_faces=None, k_factor=None):
     res.sideA = A
     side_a = [f for f in faces if f.skin and f.side == A]
 
+    # ---- which faces of side A touch ----
+    adj = {}
+    for e in edges:
+        if len(e.faces) < 2:
+            continue
+        fs = list(dict.fromkeys(x.f for x in e.faces))
+        if len(fs) != 2:
+            continue
+        a_, b_ = fs
+        if not (faces[a_].skin and faces[b_].skin and faces[a_].side == A and faces[b_].side == A):
+            continue
+        for x, y in ((a_, b_), (b_, a_)):
+            adj.setdefault(x, []).append((y, e))
+
     # ---- bends ----
+    def middle(f):
+        return vmul([sum(q[k] for q in f.pts) for k in range(3)], 1 / len(f.pts))
+
     bends = []
     bend_of_face = {}
     cyl_skin = [f for f in faces if f.skin and f.kind == "cyl" and not f.full]
-    groups = []
-    for f in [x for x in cyl_skin if x.side == A]:
-        g_found = None
-        for g in groups:
-            h = g[0]
-            if abs(h.r - f.r) > 1e-3 or abs(abs(vdot(h.axis.d, f.axis.d)) - 1) > 1e-5:
-                continue
-            q = vsub(f.axis.o, h.axis.o)
-            if vlen(vsub(q, vmul(h.axis.d, vdot(q, h.axis.d)))) < 1e-3:
-                g_found = g
-                break
-        if g_found is not None:
-            g_found.append(f)
-        else:
-            groups.append([f])
-    for g in groups:
+    other_side = [f for f in cyl_skin if f.side != A]
+    for g in _group_bends([f for f in cyl_skin if f.side == A], faces, adj):
         f = g[0]
         inner = not f.convex
-        Ri = f.r if inner else f.r - t
         bins = bytearray(360)
         for x in g:
             for k in range(360):
@@ -612,15 +682,24 @@ def analyze_body(brep, mesh_faces=None, k_factor=None):
         cov = sum(bins)
         zmin = min(x.zmin for x in g)
         zmax = max(x.zmax for x in g)
-        b = Rec(id=len(bends), faces=[x.idx for x in g], axis=f.axis, Ri=Ri, sideAInner=inner, angleCov=cov,
-                length=zmax - zmin, zmin=zmin, zmax=zmax, partnerFaces=[])
+        partner_faces = list(dict.fromkeys(pj for x in g for pj in partner.get(x.idx, [])))
+        # the other side of the bend; it shares the axis only when the sheet keeps its thickness around the corner
+        twin = next((faces[i] for i in partner_faces if faces[i].kind == "cyl"), None)
+        if twin is None:
+            near = sorted(((vdist(middle(f), middle(x)), x.idx) for x in other_side
+                           if x.convex != f.convex and abs(vdot(x.axis.d, f.axis.d)) > 0.9999))
+            if near and near[0][0] < 3 * t:
+                twin = faces[near[0][1]]
+                partner_faces.append(twin.idx)
+        Ri = f.r if inner else twin.r if twin else max(0.0, f.r - t)
+        Ro = f.r if not inner else twin.r if twin else f.r + t
+        b = Rec(id=len(bends), faces=[x.idx for x in g], axis=f.axis, Ri=Ri, Ro=Ro, sideAInner=inner, angleCov=cov,
+                length=zmax - zmin, zmin=zmin, zmax=zmax, partnerFaces=partner_faces)
         for x in g:
-            for pj in partner.get(x.idx, []):
-                if pj not in b.partnerFaces:
-                    b.partnerFaces.append(pj)
             bend_of_face[x.idx] = b.id
-        for pj in b.partnerFaces:
-            bend_of_face[pj] = b.id
+        for pj in partner_faces:
+            if faces[pj].kind == "cyl":
+                bend_of_face[pj] = b.id
         bends.append(b)
     res.bends = bends
 
@@ -634,18 +713,6 @@ def analyze_body(brep, mesh_faces=None, k_factor=None):
     res.drawnWalls = [Rec(face=f.idx, d=2 * ((f.r - t / 2) if f.convex else (f.r + t / 2)), h=f.axLen, axis=f.axis) for f in walls]
 
     # ---- unfolding (breadth-first over side-A faces) ----
-    adj = {}
-    for e in edges:
-        if len(e.faces) < 2:
-            continue
-        fs = list(dict.fromkeys(x.f for x in e.faces))
-        if len(fs) != 2:
-            continue
-        a_, b_ = fs
-        if not (faces[a_].skin and faces[b_].skin and faces[a_].side == A and faces[b_].side == A):
-            continue
-        for x, y in ((a_, b_), (b_, a_)):
-            adj.setdefault(x, []).append((y, e))
     planar_a = [f for f in side_a if f.kind == "plane"]
     if not planar_a:
         res.unfold = Rec(ok=False, reason="No flat areas found to start the flat pattern.")
@@ -725,7 +792,7 @@ def analyze_body(brep, mesh_faces=None, k_factor=None):
                 if not thB:
                     thB = g.coverage * D2R
                 Ri = bend.Ri
-                Kf = k_factor if k_factor is not None else k_factor_din(Ri, t)
+                Kf = k_factor if k_factor is not None else k_bend(Ri, t, thB / D2R)
                 BA = thB * (Ri + Kf * t)
 
                 def p_on(th, z, ax=ax, rA=rA):
@@ -787,7 +854,7 @@ def analyze_body(brep, mesh_faces=None, k_factor=None):
     for b in bends:
         if b.get("angle") is None:
             b.angle = b.angleCov
-            b.Kf = k_factor_din(b.Ri, t)
+            b.Kf = k_bend(b.Ri, t, b.angle)
             b.BA = b.angle * D2R * (b.Ri + b.Kf * t)
             b.unvisited = True
 
@@ -901,6 +968,7 @@ def analyze_body(brep, mesh_faces=None, k_factor=None):
                 if L.A < 0:
                     rev(L)
                 outer_loops.append(L)
+    inner_loops = [(_drilled(L, bsegs, faces, map_pt) if len(set(L.tags)) > 1 else None) or L for L in inner_loops]
     res.flat = Rec(faces=flat_faces, outer=outer_loops, inner=inner_loops, bsegs=bsegs)
     if len(outer_loops) > 1:
         res.warnings.append(Rec(code="flat-multi", text=(

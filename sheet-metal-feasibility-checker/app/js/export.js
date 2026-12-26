@@ -1,173 +1,255 @@
-// Hand-off files: flat pattern SVG (mm), DXF text, change list CSV, strip and die STEP, parts list CSV,
-// report HTML, JSON summary, Claude context. No page elements in this file, so the command line can use it too.
+// Files that leave the page: flat pattern (SVG, DXF), change list, strip and die (STEP, parts list), the report, the
+// page to sign, all data as JSON, and what Claude gets to read. No page elements here: the command line uses it too.
+// a: the state of the page { name, res, res0, set, mods, kept, sign, cmp }; the command line passes the same shape.
 import { G } from './geom2d.js';
 import { esc } from './charts.js';
+import { fitLoop } from './loops.js';
+import * as Mt from './materials.js';
 import { fmtN as f, KIND } from './tooling.js';
 import { typeName } from './layout.js';
+import { tieHtml } from './words.js';
 import { stripSvgFile } from './stripview.js';
 import { stripSolids } from './dieset.js';
 import { writeStep } from './stepout.js';
-import { NB, cap, dot, an, usd, val, added, stationOf, checkVal, mass, sourcesOf, STATE, partsOf, dropped, searchSteps, leftOver, loadLine, costNote, COST_HEAD, costRows, stripLine, checkLine } from './explain.js';
+import { holeLabel } from './checks.js';
+import { isHem } from './sheet.js';
+import { sketch } from './sketch.js';
+import { WORDBOOK, WORDS } from './glossary.js';
+import { wordPic } from './wordpics.js';
+import { pinned, pinSvg, flatPicture } from './pins.js';
+import { SKETCH_CSS } from './sketchstyle.js';
+import { VERSION, NAME, HOME } from './version.js';
+import { weeks } from './cost.js';
+import { cash, between, roughly, toShop, money } from './money.js';
+import { low, priceLines, carbon } from './explain.js';
+import { points, openQuestions, plusMinus, tolerances, QUESTIONS } from './meeting.js';
+import { priced, NO_PRICE } from './answer.js';
+import { bandsOf } from './process.js';
+import { NB, cap, dot, an, val, added, stationOf, checkVal, mass, sourcesOf, STATE, partsOf, dropped, searchSteps, proofLine, proofOf, leftOver, loadLine, costNote, COST_HEAD, costRows, stripLine, checkLine, stationTable, STATION_HEAD, SENSOR_NOTE, drivers, yearsOf } from './explain.js';
 
-const r3 = x => Math.round(x * 1000) / 1000;
-const money = (x, cur = 'USD') => new Intl.NumberFormat('en', { style: 'currency', currency: cur, maximumFractionDigits: x < 10 ? 2 : 0 }).format(x);
+const r3 = x => Math.round(x * 1000) / 1000, num = x => Math.round(x).toLocaleString('en');
+const list = L => (L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}`);
+const base = name => name.replace(/\.(step|stp)$/i, ''), today = () => new Date().toISOString().slice(0, 10);
 
-export function flatSvgFile(res) {
-  const d = res.design; const outer = d.outer[0].pts; const bb = G.bbox(outer); const m = 5;
-  const W = bb.w + 2 * m, H = bb.h + 2 * m; const X = p => r3(p[0] - bb.x0 + m), Y = p => r3(bb.y1 - p[1] + m);
-  const path = P => P.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join(' ') + ' Z';
-  let s = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${r3(W)}mm" height="${r3(H)}mm" viewBox="0 0 ${r3(W)} ${r3(H)}">\n`;
-  s += `<title>Flat pattern, ${r3(res.t)} mm ${esc(res.mat.name)}</title>\n<g id="CUT" fill="none" stroke="#000" stroke-width="0.1">\n<path d="${path(outer)}"/>\n${d.inner.map(h => `<path d="${path(h.pts)}"/>`).join('\n')}\n</g>\n`;
-  for (const dir of ['up', 'down']) {
-    const bs = d.bends.filter(b => b.direction === dir); if (!bs.length) continue;
-    s += `<g id="BEND_${dir.toUpperCase()}" fill="none" stroke="${dir === 'up' ? '#0050c8' : '#c83200'}" stroke-width="0.1" stroke-dasharray="${dir === 'up' ? '4 1.5' : '1 1'}">\n`;
-    for (const b of bs) { const c = b.center; s += `<line x1="${X(c[0])}" y1="${Y(c[0])}" x2="${X(c[1])}" y2="${Y(c[1])}"><title>Bend ${b.id + 1} ${dir} ${r3(b.angle)}° R${r3(b.R)}</title></line>\n`; }
-    s += `</g>\n`;
-  }
-  return s + `</svg>\n`;
+// ---------- flat pattern, with true arcs and circles ----------
+const loops = d => [d.outer[0].pts, ...d.inner.map(h => h.pts)].map(P => fitLoop(P) || P.map((p, i) => ({ a: p, b: P[(i + 1) % P.length] })));
+const whole = L => L.length === 1 && L[0].c;
+// outlines and slits of the formed shapes; a slit is an open line, so the piece that would close it is left out
+const fit = P => fitLoop(P) || P.map((p, i) => ({ a: p, b: P[(i + 1) % P.length] })), near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-4;
+const openLine = P => (P.length < 3 ? P.slice(1).map((p, i) => ({ a: P[i], b: p })) : fit(P).filter(s => s.c || !(near(s.a, P[P.length - 1]) && near(s.b, P[0]))));
+const turn = s => { const a = Math.atan2(s.a[1] - s.c[1], s.a[0] - s.c[0]), b = Math.atan2(s.b[1] - s.c[1], s.b[0] - s.c[0]), w = s.ccw ? b - a : a - b; return ((w % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); };
+export function flatSvgFile(res, line = 0.1) {
+  const d = res.design, bb = G.bbox(d.outer[0].pts), m = 5, W = bb.w + 2 * m, H = bb.h + 2 * m, X = p => r3(p[0] - bb.x0 + m), Y = p => r3(bb.y1 - p[1] + m);
+  const path = (L, end) => `<path d="M${X(L[0].a)} ${Y(L[0].a)} ${L.map(s => (s.c ? `A${r3(s.r)} ${r3(s.r)} 0 ${turn(s) > Math.PI ? 1 : 0} ${s.ccw ? 0 : 1} ${X(s.b)} ${Y(s.b)}` : `L${X(s.b)} ${Y(s.b)}`)).join(' ')}${end}"/>`, shapes = res.meas.shapes || [];
+  const draw = L => (whole(L) ? `<circle cx="${X(L[0].c)}" cy="${Y(L[0].c)}" r="${r3(L[0].r)}"/>` : path(L, ' Z'));
+  let s = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${r3(W)}mm" height="${r3(H)}mm" viewBox="0 0 ${r3(W)} ${r3(H)}">\n<title>Flat pattern, ${r3(res.t)} mm ${esc(res.mat.name)}</title>\n<g id="CUT" fill="none" stroke="#000" stroke-width="${line}">\n${[...loops(d).map(draw), ...shapes.flatMap(x => [...x.cut.map(P => draw(fit(P))), ...x.slit.map(P => path(openLine(P), ''))])].join('\n')}\n</g>\n`;
+  const forms = shapes.filter(x => x.form.length); if (forms.length) s += `<g id="FORM" fill="none" stroke="#6b7280" stroke-width="${line}">\n${forms.map(x => `<g><title>${esc(x.note || x.name)}</title>${x.form.map(P => draw(fit(P))).join('')}</g>`).join('\n')}\n</g>\n`;
+  for (const dir of ['up', 'down']) { const B = d.bends.filter(b => b.direction === dir); if (B.length) s += `<g id="BEND_${dir.toUpperCase()}" fill="none" stroke="${dir === 'up' ? '#0050c8' : '#c83200'}" stroke-width="${line}" stroke-dasharray="${dir === 'up' ? '4 1.5' : '1 1'}">\n${B.map(({ center: c, ...b }) => `<line x1="${X(c[0])}" y1="${Y(c[0])}" x2="${X(c[1])}" y2="${Y(c[1])}"><title>Bend ${b.id + 1} ${dir} ${r3(b.angle)}° R${r3(b.R)}</title></line>`).join('\n')}\n</g>\n`; }
+  return s + '</svg>\n';
 }
-
+// DXF R12, which every laser and every CAD system reads: LINE, ARC and CIRCLE in millimetres, layers CUT, BEND_UP, BEND_DOWN,
+// FORM (outlines that are pressed, not cut) and NOTES
 export function flatDxf(res) {
-  const d = res.design; const L = [];
-  const add = (...a) => L.push(...a.map(String));
-  add(0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC');
-  add(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, 3);
-  for (const [n, c] of [['CUT', 7], ['BEND_UP', 5], ['BEND_DOWN', 1]]) add(0, 'LAYER', 2, n, 70, 0, 62, c, 6, n === 'CUT' ? 'CONTINUOUS' : 'DASHED');
-  add(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
-  const line = (lay, a, b) => add(0, 'LINE', 8, lay, 10, r3(a[0]), 20, r3(a[1]), 30, 0, 11, r3(b[0]), 21, r3(b[1]), 31, 0);
-  for (const P of [d.outer[0].pts, ...d.inner.map(h => h.pts)]) for (let i = 0; i < P.length; i++) line('CUT', P[i], P[(i + 1) % P.length]);
-  for (const b of d.bends) line(b.direction === 'up' ? 'BEND_UP' : 'BEND_DOWN', b.center[0], b.center[1]);
-  add(0, 'ENDSEC', 0, 'EOF');
-  return L.join('\n') + '\n';
+  const d = res.design, L = [], add = (...a) => { for (let i = 0; i < a.length; i += 2) L.push(String(a[i]).padStart(3), typeof a[i + 1] === 'number' && a[i] >= 10 && a[i] < 60 ? a[i + 1].toFixed(6) : String(a[i + 1])); }, bb = G.bbox(d.outer[0].pts), deg = (p, c) => { const w = Math.atan2(p[1] - c[1], p[0] - c[0]) * 180 / Math.PI; return w < 0 ? w + 360 : w; };
+  add(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$EXTMIN', 10, bb.x0, 20, bb.y0, 30, 0, 9, '$EXTMAX', 10, bb.x1, 20, bb.y1, 30, 0, 9, '$INSUNITS', 70, '4', 9, '$MEASUREMENT', 70, '1', 0, 'ENDSEC', 0, 'SECTION', 2, 'TABLES');
+  add(0, 'TABLE', 2, 'LTYPE', 70, '3', 0, 'LTYPE', 2, 'CONTINUOUS', 70, '0', 3, 'Solid line', 72, '65', 73, '0', 40, 0, 0, 'LTYPE', 2, 'DASHED', 70, '0', 3, 'Dashed __ __ __', 72, '65', 73, '2', 40, 6, 49, 4, 49, -2, 0, 'LTYPE', 2, 'DOT', 70, '0', 3, 'Short dashes', 72, '65', 73, '2', 40, 2, 49, 1, 49, -1, 0, 'ENDTAB');
+  add(0, 'TABLE', 2, 'LAYER', 70, '6'); for (const [n, c, t] of [['0', '7', 'CONTINUOUS'], ['CUT', '7', 'CONTINUOUS'], ['BEND_UP', '5', 'DASHED'], ['BEND_DOWN', '1', 'DOT'], ['FORM', '3', 'CONTINUOUS'], ['NOTES', '8', 'CONTINUOUS']]) add(0, 'LAYER', 2, n, 70, '0', 62, c, 6, t); add(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
+  const line = (lay, a, b) => add(0, 'LINE', 8, lay, 10, a[0], 20, a[1], 30, 0, 11, b[0], 21, b[1], 31, 0);
+  const trace = (lay, P) => { for (const s of P) { if (whole(P)) add(0, 'CIRCLE', 8, lay, 10, s.c[0], 20, s.c[1], 30, 0, 40, s.r); else if (s.c) { const [a, b] = s.ccw ? [s.a, s.b] : [s.b, s.a]; add(0, 'ARC', 8, lay, 10, s.c[0], 20, s.c[1], 30, 0, 40, s.r, 50, deg(a, s.c), 51, deg(b, s.c)); } else line(lay, s.a, s.b); } }, shapes = res.meas.shapes || [];
+  for (const P of loops(d)) trace('CUT', P); for (const x of shapes) { x.cut.forEach(P => trace('CUT', fit(P))); x.slit.forEach(P => trace('CUT', openLine(P))); x.form.forEach(P => trace('FORM', fit(P))); }
+  // the note of a bend stands beside its line, where it covers no hole and stays inside the outline if it can
+  const h = Math.max(1.2, Math.min(4, Math.max(bb.w, bb.h) / 45)), pc = globalThis.polygonClipping, ring = P => [[...P, P[0]]], out = ring(d.outer[0].pts), inn = [...d.inner.map(q => q.pts), ...shapes.flatMap(x => [...x.form, ...x.cut, ...x.slit.filter(P => P.length > 2)])].map(ring);
+  const taken = [], clear = Q => { try { return !pc.difference([ring(Q)], [out]).length && !([...inn, ...taken].length && pc.intersection([ring(Q)], [...inn, ...taken]).length); } catch (e) { return true; } };
+  const write = (all, text, w) => { const x = all.find(q => clear(q.box)) || all[0]; taken.push(ring(x.box)); add(0, 'TEXT', 8, 'NOTES', 10, x.at[0], 20, x.at[1], 30, 0, 40, h, 1, text, 50, w); };
+  for (const b of d.bends) { const [p, q] = b.center, up = b.direction === 'up'; line(up ? 'BEND_UP' : 'BEND_DOWN', p, q); let w = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI; if (w > 90) w -= 180; if (w <= -90) w += 180; const u = [Math.cos(w * Math.PI / 180), Math.sin(w * Math.PI / 180)], text = `${b.id + 1} ${up ? 'UP' : 'DOWN'} ${f(b.angle, 1)}%%d R${f(b.R, 2)}`, wide = (text.length - 2) * h * 0.9;
+    const spot = (k, s, row) => { const o = [p[0] + (q[0] - p[0]) * k - u[0] * wide / 2, p[1] + (q[1] - p[1]) * k - u[1] * wide / 2], to = (x, y) => [o[0] + u[0] * x - u[1] * y, o[1] + u[1] * x + u[0] * y], y = s > 0 ? (0.6 + 1.7 * row) * h : (-1.6 - 1.7 * row) * h; return { at: to(0, y), box: [to(0, y), to(wide, y), to(wide, y + h), to(0, y + h)] }; };
+    write([0, 1, 2].flatMap(row => [0.5, 0.35, 0.65, 0.2, 0.8].flatMap(k => [spot(k, 1, row), spot(k, -1, row)])), text, w); }
+  // one note for equal shapes, at the first of them: under it, over it or beside it, and inside the outline
+  const notes = new Map(), ascii = s => s.replace(/Ø/g, '%%c').replace(/°/g, '%%d').replace(/×/g, 'x'); for (const x of shapes) if (x.note) notes.set(x.note, [...(notes.get(x.note) || []), G.bbox(x.form[0])]);
+  for (const [note, L2] of notes) { const text = `${L2.length > 1 ? `${L2.length}x ` : ''}${note}`, wide = text.length * h * 0.9; write([0, 1, 2].flatMap(row => L2.flatMap(q => { const cx = Math.max(bb.x0 + h, Math.min(bb.x1 - h - wide, (q.x0 + q.x1 - wide) / 2)), cy = (q.y0 + q.y1 - h) / 2; return [[cx, q.y0 - (1.6 + 1.7 * row) * h], [cx, q.y1 + (0.6 + 1.7 * row) * h], [q.x1 + h, cy], [q.x0 - h - wide, cy]]; })).map(([u, w]) => ({ at: [u, w], box: [[u, w], [u + wide, w], [u + wide, w + h], [u, w + h]] })), ascii(text), 0); }
+  add(0, 'ENDSEC', 0, 'EOF'); return L.join('\r\n') + '\r\n';
 }
 
-export function changesCsv(app) {
-  const rows = [['#', 'Change', 'Reason (finding)', 'Rule', 'Severity']];
-  app.mods.forEach((m, i) => rows.push([i + 1, m.label, m.title, m.src || '', m.sev || '']));
-  return csv(rows);
+// ---------- lists ----------
+const csv = rows => '\ufeff' + rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') + '\r\n', plain = s => String(s).replace(/\u00a0/g, ' ');
+export function changesCsv(a) {
+  const rows = [['No.', 'Change', 'Dimension in CAD', 'Now, mm', 'Needed, mm', 'Finding', 'Rule']];
+  a.mods.forEach((m, i) => rows.push([i + 1, m.label, m.cad ? m.cad.what : m.free || '', m.cad && m.cad.now != null ? r3(m.cad.now) : '', m.cad && m.cad.need != null ? `${m.cad.exact ? '' : m.cad.most ? 'at most ' : 'at least '}${r3(m.cad.need)}` : '', m.title, plain(m.src || '')])); return csv(rows);
 }
-
-// ---------- strip and die ----------
-const csv = rows => rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') + '\r\n';
-const plain = s => String(s).replace(/\u00a0/g, ' ');
 export function partsCsv(S) {
   const rows = [['No.', 'Part', 'Station', 'Pieces', 'Material', 'Hardness', 'Size', 'Mass each, kg', 'Standard', 'Rule', 'Reason']];
-  partsOf(S).forEach((c, i) => rows.push([i + 1, c.name, (c.sts || []).map(k => k + 1).join(' '), c.qty, c.mat === 'bought' ? 'bought part' : c.mat, c.hard, c.size, c.kg.toFixed(3), c.std || '', c.why.map(w => `${w.name} ${plain(val(w))}: ${w.how}`).join(' | '), c.why.map(w => w.why).join(' | ')]));
-  return '\ufeff' + csv(rows);
-}
-const node = c => c.at.map((p, i) => ({ name: c.at.length > 1 ? `${c.name} (${i + 1})` : c.name, solid: c.solid, color: c.color, place: p }));
-const fileName = n => n.toLowerCase().replace(/ø/g, 'd').replace(/×/g, 'x').replace(/[^a-z0-9.]+/g, '-').replace(/^-|-$/g, '');
-// { filename, data } of one hand-off file; kind: strip, stripsvg, die, bom, part:<id>; null while there is nothing to save
-export function toolFile(kind, base, L, S) {
-  if (!L || !L.win) return null; const step = (name, title, children) => ({ filename: `${base}-${name}.step`, data: writeStep({ name: title, children }, { file: `${base}-${name}.step` }) });
-  if (kind === 'stripsvg') return { filename: `${base}-strip.svg`, data: '<?xml version="1.0" encoding="UTF-8"?>\n' + stripSvgFile(L) };
-  if (kind === 'strip') return step('strip', `${base} strip`, (S ? S.comps.filter(c => c.grp === 'strip') : stripSolids(L)).flatMap(node));
-  if (!S) return null; if (kind === 'bom') return { filename: `${base}-die-parts.csv`, data: partsCsv(S) };
-  if (kind.startsWith('part:')) { const c = S.comps[+kind.slice(5)]; return step(fileName(c.name), c.name, [{ name: c.name, solid: c.solid, color: c.color, place: { o: [0, 0, 0], x: [1, 0, 0], z: [0, 0, 1] } }]); }
-  const grp = (name, g) => ({ name, children: S.comps.filter(c => g.includes(c.grp)).flatMap(node) });
-  return step('die-set', `${base} die set`, [grp('Lower half', ['lower', 'eject']), grp('Lifters', ['lift', 'liftspring']), grp('Stripper', ['stripper', 'spring']), grp('Upper half', ['upper']), grp('Strip', ['strip'])]);
+  partsOf(S).forEach((c, i) => rows.push([i + 1, c.name, (c.sts || []).map(k => k + 1).join(' '), c.qty, c.mat === 'bought' ? 'bought part' : c.mat, c.hard, c.size, c.kg.toFixed(3), c.std || '', c.why.map(w => `${w.name} ${plain(val(w))}: ${w.how}`).join(' | '), c.why.map(w => w.why).join(' | ')])); return csv(rows);
 }
 
-// ---------- the analysis as data ----------
-const ruleJson = r => ({ name: r.name, value: typeof r.v === 'number' ? r3(r.v) : r.v, unit: r.unit, formula: r.how, numbers: r.sub, why: r.why, source: named(r.src) });
-const named = ids => sourcesOf(ids).map(s => s.full || s.t);
-const askJson = q => ({ question: q.q, answer: q.a, because: q.how, source: named(q.src) });
-export function stripJson(P, set) {
-  if (!P) return null; if (!P.win) return { possible: false, reason: P.fail, rejected: dropped(P).map(d => ({ layout: d.name, reason: d.why })) };
-  const w = P.win, D = w.detail, c = w.cost;
+// ---------- one file ----------
+const node = c => c.at.map((p, i) => ({ name: c.at.length > 1 ? `${c.name} (${i + 1})` : c.name, solid: c.solid, color: c.color, place: p }));
+const fileName = n => n.toLowerCase().replace(/ø/g, 'd').replace(/×/g, 'x').replace(/[^a-z0-9.]+/g, '-').replace(/^-|-$/g, '');
+// { filename, data }, or null while there is nothing to save. kind: report, sign, csv, svg, dxf, json, strip, stripsvg, die, bom, part:<id>
+export function fileOf(kind, name, a, pics = null) {
+  const r = a.res, L = r && r.plan, S = L && L.die, N = pics || { part: null, changed: null, die: [] }; if (!r) return null; const out = (end, data) => ({ filename: `${name}-${end}`, data }), step = (end, title, children) => out(`${end}.step`, writeStep({ name: title, children }, { file: `${name}-${end}.step` }));
+  if (kind === 'report') return out('feasibility-report.html', reportHtml(a, N)); if (kind === 'sign') return out('page-to-sign.html', signHtml(a, N)); if (kind === 'json') return out('data.json', JSON.stringify(summaryJson(a), null, 2)); if (!r.ok) return null;
+  if (kind === 'csv') return a.mods.length ? out('changes.csv', changesCsv(a)) : null; if (kind === 'svg') return out('flat.svg', flatSvgFile(r)); if (kind === 'dxf') return out('flat.dxf', flatDxf(r)); if (!L || !L.win) return null;
+  if (kind === 'stripsvg') return out('strip.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + stripSvgFile(L)); if (kind === 'strip') return step('strip', `${name} strip`, (S ? S.comps.filter(c => c.grp === 'strip') : stripSolids(L)).flatMap(node)); if (!S) return null;
+  if (kind === 'bom') return out('die-parts.csv', partsCsv(S)); if (kind.startsWith('part:')) { const c = S.comps[+kind.slice(5)]; return c ? step(fileName(c.name), c.name, [{ name: c.name, solid: c.solid, color: c.color, place: { o: [0, 0, 0], x: [1, 0, 0], z: [0, 0, 1] } }]) : null; }
+  if (kind !== 'die') return null; const grp = (t, g) => ({ name: t, children: S.comps.filter(c => g.includes(c.grp)).flatMap(node) }); return step('die-set', `${name} die set`, [grp('Lower half', ['lower', 'eject']), grp('Lifters', ['lift', 'liftspring']), grp('Stripper', ['stripper', 'spring']), grp('Upper half', ['upper']), grp('Strip', ['strip'])]);
+}
+
+// the words of the press shop on five pages to print, the same for every part
+export function wordsHtml() {
+  const css = `${TOKENS}*{box-sizing:border-box}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;font:15px/1.4 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:-.006em;color:var(--ink);max-width:1080px;margin:40px auto 64px;padding:0 24px}h1{font-size:32px;line-height:1.1;letter-spacing:-.022em;margin:0 0 6px}h2{font-size:20px;letter-spacing:-.014em;margin:34px 0 12px;break-after:avoid}p{margin:0}.lead,.foot{color:var(--ink-2)}.foot{margin-top:34px;font-size:13px}
+ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 28px;margin:0;padding:0;list-style:none}li{break-inside:avoid}li b{display:block;margin:6px 0 1px}li p{color:var(--ink-2)}li .wp{max-width:230px}@page{size:A4;margin:12mm 13mm}@media print{body{margin:0;padding:0;max-width:none;font-size:8.6pt;line-height:1.35}h1{font-size:18pt}h2{font-size:12pt;margin:5mm 0 2.5mm}ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:4mm 5mm}li b{margin-top:1mm}li .wp{max-width:35mm}.foot{font-size:8pt;margin-top:5mm}}
+${SKETCH_CSS}`;
+  return page('Words of the press shop', css, `<h1>Words of the press shop</h1><p class="lead">${WORDS.length} words, in the order in which a part meets them. The blue piece of a drawing is what the word means.</p>${WORDBOOK.map(([g, L]) => `<h2>${esc(g)}</h2><ul>${L.map(w => `<li>${wordPic(w.id)}<b>${esc(w.name)}</b><p>${esc(w.say)}</p></li>`).join('')}</ul>`).join('')}<p class="foot">${NAME} ${VERSION}, ${HOME}</p>`);
+}
+
+// ---------- everything as data ----------
+const named = ids => sourcesOf(ids).map(s => s.full || s.t), ruleJson = r => ({ name: r.name, value: typeof r.v === 'number' ? r3(r.v) : r.v, unit: r.unit, formula: r.how, numbers: r.sub, why: r.why, source: named(r.src) }), askJson = q => ({ question: q.q, answer: q.a, because: q.how, source: named(q.src) }), shop = x => r3(toShop(x)), GROUP = { critical: 'has to change', major: 'has to change', ask: 'ask tooling', minor: 'better to change', info: 'good to know' };
+const openings = r => { const M = new Map(); for (const h of r.meas.holes) { const k = holeLabel(h); if (!M.has(k)) M.set(k, []); M.get(k).push(h); } return [...M]; };
+export function stripJson(P) {
+  if (!P) return null; if (!P.win) return { possible: false, reason: P.fail, rejected: dropped(P).map(d => ({ layout: d.name, reason: d.why })) }; const w = P.win, D = w.detail, c = P.cost || w.cost;
   return {
-    possible: true, layout: stripLine(P), layout_id: w.type, chosen_by: w === P.auto ? 'lowest price' : 'user', pitch_mm: r3(D.p), strip_width_mm: r3(D.W), parts_per_stroke: w.out, material_utilisation: r3(w.util), strokes_per_minute: Math.round(c.spm), press_tonnes: P.press,
-    forces_kN: { cutting: r3(D.F.cut), forming: r3(D.F.form), blank_holding: r3(D.F.hold), stripping: r3(D.F.strip), total: r3(D.F.total) }, die_cost: Math.round(c.tool),
-    stations: D.stations.map(s => ({ n: s.n, name: s.name, why: s.why, force_kN: r3(s.F) })), method: searchSteps(P).map(([step, text]) => ({ step, text })), reasons: P.reasons.map(askJson),
-    layouts: P.list.map(q => ({ id: q.type, layout: typeName(q), angle_deg: q.deg, stations: q.nSt, cost_per_part: r3(q.cost.total), metal: r3(q.cost.mat), press_time: r3(q.cost.press), set_up: r3(q.cost.setup), die: r3(q.cost.die), after_the_die: r3(q.cost.after), ranked_at: r3(q.score), cautions: q.cautions.map(x => x.text) })), rejected: dropped(P).map(d => ({ layout: d.name, reason: d.why })),
-    not_in_this_die: leftOver(P), rules: Object.values(D.rules).map(ruleJson),
+    possible: true, layout: stripLine(P), layout_id: w.type, chosen_by: w === P.auto ? 'lowest price' : 'user', pitch_mm: r3(D.p), strip_width_mm: r3(D.W), parts_per_stroke: w.out, material_utilisation: r3(w.util), strokes_per_minute: Math.round(c.spm),
+    forces_kN: { cutting: r3(D.F.cut), forming: r3(D.F.form), blank_holding: r3(D.F.hold), stripping: r3(D.F.strip), total: r3(D.F.total) }, die_cost: shop(c.tool), die_cost_lines: (c.lines || []).map(l => ({ name: l.name, value: shop(l.v), how: l.how })),
+    stations: stationTable(P, P.die).map((row, k) => ({ n: row.n, name: D.stations[k].name, why: D.stations[k].why, force_kN: r3(D.stations[k].F), ...Object.fromEntries(['cuts', 'forms', 'pilots', 'lifters', 'cut_out', 'sensor'].map((key, i) => [key, row.cells[i + 2].t])) })), one_more: drivers(P, P.set || { volume: 1, rates: {} }).map(d => ({ what: d[0], per_part: shop(d[1]), how: d[2] })),
+    method: searchSteps(P).map(([step, text]) => ({ step, text })), proof: proofOf(P).map(x => ({ name: x.name, passes: x.ok, result: x.v, how: x.how })), reasons: P.reasons.map(askJson), layouts: P.list.map(q => ({ id: q.type, layout: typeName(q), angle_deg: q.deg, stations: q.nSt, cost_per_part: shop(q.cost.total), metal: shop(q.cost.mat), press_time: shop(q.cost.press), set_up: shop(q.cost.setup), die: shop(q.cost.die), after_the_die: shop(q.cost.after || 0), ranked_at: shop(q.score), cautions: q.cautions.map(x => x.text) })), layouts_note: costNote(P, P.set || { volume: 1 }),
+    rejected: dropped(P).map(d => ({ layout: d.name, reason: d.why })), not_in_this_die: leftOver(P), rules: Object.values(D.rules).map(ruleJson),
   };
 }
 export function dieJson(S) {
   if (!S) return null; const p = S.press;
   return {
-    press: { load_t: r3(p.t), size_t: p.rated, stroke_mm: p.stroke, shut_height_mm: r3(p.shut), die_shoes_mm: p.bed.map(r3) }, mass_kg: Math.round(S.mass.all), upper_half_kg: Math.round(S.mass.upper), cutting_clearance_mm: r3(S.clearance), strip_lift_mm: r3(S.lift), pieces: partsOf(S).reduce((n, c) => n + c.qty, 0),
+    press: { name: p.name, load_t: r3(p.t), size_t: p.rated, passes_every_test: p.ok, stroke_mm: p.S, stroke_needed_mm: r3(p.least), stroke_comfortable_mm: r3(p.stroke), strokes_per_minute: Math.round(p.spm), shut_height_mm: r3(p.shut), die_shoes_mm: p.bed.map(r3), tests: p.fit.tests.map(t => ({ name: t.name, needs: r3(t.needs), has: r3(t.has), unit: t.unit, passes: t.ok, how: t.how })) }, mass_kg: Math.round(S.mass.all), upper_half_kg: Math.round(S.mass.upper), cutting_clearance_mm: r3(S.clearance), strip_lift_mm: r3(S.lift), pieces: partsOf(S).reduce((k, c) => k + c.qty, 0),
     checks: S.checks.map(c => ({ name: c.name, value: r3(c.v), unit: c.unit, limit: c.lim, result: STATE[c.st].toLowerCase(), formula: c.how, numbers: c.sub, why: c.why, source: named(c.src) })), decisions: S.reasons.map(askJson),
     parts: partsOf(S).map((c, i) => ({ n: i + 1, name: c.name, stations: (c.sts || []).map(k => k + 1), pieces: c.qty, material: c.mat === 'bought' ? 'bought part' : c.mat, hardness: c.hard || null, size: c.size, mass_kg: r3(c.kg), standard: c.std || null, rules: c.why.map(ruleJson) })),
   };
 }
-export function summaryJson(app, die = null) {
-  const r = app.res; if (!r || !r.ok) return { file: app.fileName, verdict: r && r.verdict, findings: r ? r.issues.map(i => ({ severity: i.sev, title: i.title })) : [] };
-  const best = r.rec.best ? r.rec.best.o : null, b = r.strips.blank.best;
-  return {
-    file: app.fileName, material: r.mat.name, thickness_mm: r.t, annual_volume: app.set.volume, production_years: app.set.years,
-    verdict: { score: r.verdict.score, label: r.verdict.label },
-    findings: r.issues.map(i => ({ severity: i.sev, title: i.title, detail: i.detail, rule: i.src, fixes: (i.fixes || []).map(f => f.label) })),
-    applied_changes: app.mods.map(m => m.label),
-    flat_blank_mm: [r3(r.meas.bbox.w), r3(r.meas.bbox.h)], net_area_mm2: Math.round(r.meas.area), cut_length_mm: Math.round(r.meas.cut),
-    bends: r.design.bends.map(b => ({ n: b.id + 1, direction: b.direction, angle_deg: r3(b.angle), inside_radius_mm: r3(b.R), k_factor: r3(b.K), bend_allowance_mm: r3(b.BA), length_mm: r3(b.length) })),
-    drawn: r.ctx.draw ? { punch_diameter_mm: r3(r.ctx.draw.d), blank_diameter_mm: r.ctx.draw.Dblank, draw_ratio: r3(r.ctx.draw.beta), draws: r.ctx.draw.stages.length, ldr: r3(r.ctx.draw.ldr) } : null,
-    recommended_process: best ? { name: best.name, unit_cost: r3(r.rec.best.unit), tooling: Math.round(best.tool), lead_time: best.lead } : null,
-    processes: r.opts.list.map(o => ({ name: o.name, feasible: o.ok, unit_cost_at_volume: r3(o.unit(app.set.volume)), tooling: Math.round(o.tool), lead_time: o.lead, notes: o.ok ? o.note : (o.why || []).join('; ') })),
-    strip_layout: stripJson(r.plan, app.set), die_set: dieJson(die),
-    blanking_layout: { rows: b.rows.length, angle_deg: b.deg, pitch_mm: r3(b.p), strip_width_mm: r3(b.W), material_utilisation: r3(b.rows.length * r.meas.area / (b.p * b.W)) },
-  };
+const VOLUMES = [100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6];
+const optJson = (o, V, on) => ({ id: o.id, name: o.name, possible: o.ok, chosen: on, ...(o.ok ? { price_per_part: shop(o.unit(V)), price_range: o.range.part.map(k => shop(o.unit(V) * k)), tooling: shop(o.tool), tooling_range: o.range.tool.map(k => shop(o.tool * k)), weeks: [o.weeks[0], o.weeks[1]], range_depends_on: o.range.why, note: o.note || null, price_by_volume: VOLUMES.map(v => [v, shop(o.unit(v))]) } : { why_not: o.why }) });
+export function summaryJson(a) {
+  const r = a.res, A = r.answer, own = r.ctx && r.ctx.own && r.mat ? r.ctx.own[r.mat.id] : null, V = a.set.volume, o = r.rec && r.rec.chosen ? r.rec.chosen.o : null, J = {
+    app: `${NAME} ${VERSION}`, date: today(), file: a.name, answer: { result: A.key, title: A.title, line: A.line, how_sure: A.sure.level, because: A.sure.why, price_holds: !!priced(r) }, material: r.mat ? r.mat.name : null, thickness_mm: r.t ? r3(r.t) : null, parts_a_year: V, tool_paid_off_in_years: yearsOf(a.set), currency: money().code,
+    findings: r.issues.map(i => ({ group: GROUP[i.sev], title: i.title, places: i.count || 1, because: i.because, detail: i.detail || null, dimension: i.cad && i.cad.need != null ? { what: i.cad.what, now_mm: i.cad.now != null ? r3(i.cad.now) : null, needed_mm: r3(i.cad.need), kind: i.cad.exact ? 'exactly' : i.cad.most ? 'at most' : 'at least' } : null, solutions: (i.fixes || []).map(x => x.label), question_for_tooling: i.ask || null, rule: i.src || null, marked: a.kept[i.id] ? { as: a.kept[i.id].state === 'keep' ? 'leave as drawn' : 'discuss', note: a.kept[i.id].note || null } : null })),
+    accepted_changes: a.mods.map(m => ({ change: m.label, dimension: m.cad ? m.cad.what : null, needed_mm: m.cad && m.cad.need != null ? r3(m.cad.need) : null, in_cad: !m.free, finding: m.title })), extra_steps: A.adds.map(x => ({ what: x.text, why: x.why })), cheaper: a.alts ? a.alts.map(x => ({ idea: x.label, saves_per_part: shop(x.save), because: x.why })) : null, rules_passed: A.passed.map(p => ({ rule: p.name, result: p.text, close_to_the_limit: p.tight })), not_checked: A.unchecked, open_questions: A.open.map(q => q.q), answers: a.set.q || {}, tolerances: tolerances(a).map(t => ({ between: t.name, plus_minus: t.tol, unit: t.unit, can_be_held: t.ok, note: t.title })), compared_with: a.cmp ? cmpJson(a.cmp) : null,
+  }; if (!r.ok) return J;
+  Object.assign(J, {
+    flat_blank_mm: [r3(r.meas.bbox.w), r3(r.meas.bbox.h)], net_area_mm2: Math.round(r.meas.area), cut_length_mm: Math.round(r.meas.cut), openings: openings(r).map(([k, L]) => ({ what: k, places: L.length, locked: L.some(h => (a.set.locked || []).includes(h.id)) })),
+    bends: r.design.bends.map(b => { const s = isHem(b.angle) ? null : Mt.springBand(r.mat, r.t, b.R, b.angle, own); return { n: b.id + 1, direction: b.direction, angle_deg: r3(b.angle), inside_radius_mm: r3(b.R), k_factor: r3(b.K), bend_allowance_mm: r3(b.BA), length_mm: r3(b.length), springback_deg: s ? [r3(s.lo), r3(s.hi)] : null }; }),
+    drawn: r.ctx.draw ? { punch_diameter_mm: r3(r.ctx.draw.d), blank_diameter_mm: r3(r.ctx.draw.Dblank), draw_ratio: r3(r.ctx.draw.beta), first_draw_limit: r3(r.ctx.draw.b1), draws: r.ctx.draw.stages.length, ...cupJson(r.ctx.draw) } : null,
+    processes: r.opts && !r.stop ? r.opts.list.map(q => ({ ...optJson(q, V, q === o), ...(q === o && r.rec.chosen ? { price_lines: priceLines(r, V, yearsOf(a.set)).map(([name, v, how]) => ({ name, per_part: shop(v), how })), metal_co2e_kg: carbon(r, q) ? r3(carbon(r, q).v) : null, lead_time: (o.weeks.lines || []).map(l => ({ name: l.name, weeks: +l.v.toFixed(2), how: l.how })) } : {}) })) : null, cheapest_by_volume: r.rec && r.rec.best && !r.stop ? bandsOf(r.rec).map(b => ({ process: b.id, from: +b.from.toPrecision(2), to: b.to && +b.to.toPrecision(2) })) : null, strip_layout: r.stop ? null : stripJson(r.plan && { ...r.plan, set: a.set }), die_set: r.stop || !r.plan ? null : dieJson(r.plan.die),
+  }); return J;
 }
+const cupJson = d => ({ depth_mm: r3(d.H), flange_diameter_mm: d.flangeD ? r3(d.flangeD) : null, bottom_radius_mm: r3(d.punchR), upper_radius_mm: d.dieR == null ? null : r3(d.dieR), blank_by_area_mm: r3(d.D0), trim_allowance_mm: r3(d.trimAllow), ears: d.earing ? { where: d.earing.pos, height_mm: r3(d.earing.h) } : null,
+  every_draw: d.stages.map(s => ({ from_mm: r3(s.from), to_mm: r3(s.to), ratio: r3(s.beta), limit: r3(s.lim) })), punch_force_kN: r3(d.F / 1000), blank_holder_pressure_MPa: r3(d.pBH), blank_holder_force_kN: r3(d.BHF / 1000), thinning: r3(d.thin) });
+const cmpJson = c => ({ old: c.old, same: !!c.cmp.same, changes: c.cmp.changes.map(x => ({ what: x.title, was: x.was == null ? null : r3(x.was), now: x.now == null ? null : r3(x.now), unit: x.unit || null })), agreed_changes: c.check.items.map(i => ({ change: i.label, state: i.state, note: i.note || null })), existing_die: c.die ? { answer: c.die.plates, stations: c.die.stations } : null });
 // the same without the long lists, short enough for a question to Claude
-export function claudeContext(app, die = null) {
-  const J = summaryJson(app, die), short = r => ({ name: r.name, value: `${r.value} ${r.unit || ''}`.trim(), formula: r.formula, numbers: r.numbers });
-  if (J.strip_layout && J.strip_layout.rules) J.strip_layout.rules = J.strip_layout.rules.map(short);
-  if (J.die_set) { J.die_set.parts = J.die_set.parts.map(p => `${p.pieces} × ${p.name}, ${p.size}${p.material ? `, ${p.material}` : ''}`); J.die_set.checks = J.die_set.checks.map(c => ({ ...short(c), limit: c.limit, result: c.result })); }
-  return JSON.stringify(J);
+export function claudeContext(a) {
+  const J = summaryJson(a), short = r => ({ name: r.name, value: `${r.value} ${r.unit || ''}`.trim(), formula: r.formula, numbers: r.numbers }), s = J.strip_layout, d = J.die_set; if (s && s.rules) s.rules = s.rules.map(short);
+  if (d) { d.parts = d.parts.map(p => `${p.pieces} × ${p.name}, ${p.size}${p.material ? `, ${p.material}` : ''}`); d.checks = d.checks.map(c => ({ ...short(c), limit: c.limit, result: c.result })); } for (const p of J.processes || []) delete p.price_by_volume; return JSON.stringify(J);
+}
+// a few lines for an e-mail
+export function summaryText(a) {
+  const r = a.res, A = r.answer, o = priced(r), V = a.set.volume, L = [`${a.name}${r.ok ? `, ${f(r.t, 2)} mm ${r.mat.short}` : ''}, ${num(V)} parts a year`, `Answer: ${dot(`${A.title}${a.mods.length ? ` (after ${a.mods.length} change${a.mods.length > 1 ? 's' : ''})` : ''}`)} ${A.line}`];
+  if (o) L.push(`${o.name}: ${prices(o, V).part} a part, tooling ${prices(o, V).tool}, first parts in ${weeks(o.weeks)}. An estimate, not a quote.`); else if (A.key === 'no') L.push(NO_PRICE); const P = points(a), part = (t, Q) => { if (Q.length) L.push('', t, ...Q.map(x => '- ' + x)); };
+  part('Changes agreed:', a.mods.map(m => m.label + (m.cad && m.cad.need != null ? ` (${m.cad.what}: ${f(m.cad.need, 2)} mm)` : m.free ? `. ${m.free}` : ''))); part('To decide:', P.filter(x => x.who !== 'Know').map(x => `${dot(x.text)} ${x.why || ''}`)); if (!['not-sheet', 'unit'].some(k => r.issues.some(i => i.code === k))) part('Still open:', A.open.map(q => q.q)); part('Not checked:', A.unchecked.map(u => u.what)); L.push('', `${NAME} ${VERSION}, ${HOME}`); return plain(L.join('\n'));
 }
 
-// ---------- report ----------
-const CSS = `:root{color-scheme:light}*{box-sizing:border-box}body{font:16px/1.55 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,Arial,sans-serif;color:#111216;max-width:1040px;margin:48px auto 80px;padding:0 28px}h1{font-size:38px;line-height:1.1;letter-spacing:-.022em;margin:0 0 8px}h2{font-size:28px;line-height:1.15;letter-spacing:-.018em;margin:64px 0 8px}h3{font-size:19px;letter-spacing:-.012em;margin:36px 0 8px}p{margin:0 0 12px}h2+p{color:#474b53;max-width:70ch}a{color:#0a5bd3;text-decoration:none}
-table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid #e3e6eb;vertical-align:top}th{font-size:13px;color:#474b53}.r{text-align:right}td.r{white-space:nowrap}.muted{color:#60656e}.small{font-size:13px;color:#60656e}
-.chip{display:inline-block;padding:1px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#eceef2;white-space:nowrap}.critical,.bad{background:#fde8e8;color:#a3171c}.major,.warn{background:#fff1e0;color:#8a4500}.minor{background:#e8f0fd;color:#083f99}.good{background:#e4f4ec;color:#12603c}svg,img{max-width:100%;height:auto;display:block}.big{font-size:52px;font-weight:600;letter-spacing:-.03em;line-height:1}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:24px;margin:24px 0 28px}.stats b{display:block;font-size:30px;font-weight:600;letter-spacing:-.025em;line-height:1.1}.stats b small{font-size:15px;font-weight:500;color:#474b53}.stats span{font-size:14px;color:#474b53}figure{margin:20px 0}figcaption{margin-top:8px;font-size:14px;color:#60656e}.fig{border-radius:16px;overflow:hidden;background:#f4f5f7}
-dl.qa{display:grid;gap:14px;margin:0}dl.qa dt{font-weight:600}dl.qa dd{margin:2px 0 0;color:#474b53;max-width:78ch}ol,ul{padding-left:20px;margin:0}li{margin:0 0 8px;max-width:78ch}.calc{color:#60656e}@media print{body{margin:0;max-width:none;font-size:11pt}h2{break-after:avoid}h3{break-after:avoid}tr,figure,.stats{break-inside:avoid}}`;
+// ---------- pieces for the two printed pages ----------
+const prices = (o, V) => ({ part: between(o.unit(V) * o.range.part[0], o.unit(V) * o.range.part[1]), tool: o.tool < 1 ? 'none' : between(o.tool * o.range.tool[0], o.tool * o.range.tool[1], true) });
+const TOKENS = ':root{color-scheme:light;--ink:#111216;--ink-2:#474b53;--ink-3:#60656e;--surface:#fff;--line:#e3e6eb;--good:#18794e;--bad:#cd2b31;--warn:#a35200;--accent:#0a5bd3;--metal-fill:#e4e7ec;--bend-fill:rgb(10 91 211/.1)}';
+const PINS = '.pin{display:inline-grid;place-items:center;flex:none;border-radius:50%;font-style:normal;font-weight:600;line-height:1}.pin.crit,.pin.ask,.pin.minor,.pin.done{color:#fff}.pin.crit{background:#c9252b}.pin.ask{background:#0a5bd3}.pin.minor{background:#9a4d00}.pin.done{background:#18794e}.shot{position:relative}.shot svg{position:absolute;inset:0;width:100%;height:100%}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+const CSS = `${TOKENS}${PINS}*{box-sizing:border-box}body{font:16px/1.5 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:-.008em;color:var(--ink);max-width:1040px;margin:48px auto 80px;padding:0 28px}
+h1{font-size:38px;line-height:1.1;letter-spacing:-.022em;margin:0 0 8px}h2{font-size:28px;line-height:1.15;letter-spacing:-.018em;margin:60px 0 8px}h3{font-size:19px;letter-spacing:-.012em;margin:34px 0 8px}p{margin:0 0 12px}h2+p{color:var(--ink-2);max-width:70ch}a{color:var(--accent);text-decoration:none}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--ink-2)}.r{text-align:right}td.r{white-space:nowrap}.muted{color:var(--ink-3)}.small{font-size:13px;color:var(--ink-3)}
+.chip{display:inline-block;padding:1px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#eceef2;white-space:nowrap}.crit,.bad,.no{background:#fde8e8;color:#a3171c}.warn,.if{background:#fff1e0;color:#8a4500}.ask,.minor{background:#e8f0fd;color:#083f99}.good,.yes{background:#e4f4ec;color:#12603c}svg,img{max-width:100%;height:auto;display:block}
+.answer{margin:28px 0 24px;padding:20px 24px;border-radius:18px}.answer b{display:block;font-size:26px;line-height:1.2;letter-spacing:-.02em}.answer p{margin:6px 0 0;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:22px;margin:22px 0 26px}.stats b{display:block;font-size:26px;font-weight:600;letter-spacing:-.025em;line-height:1.15}.stats b small{font-size:15px;font-weight:500;color:var(--ink-2)}.stats span{font-size:14px;color:var(--ink-2)}figure{margin:20px 0}figcaption{margin-top:8px;font-size:14px;color:var(--ink-3)}.fig{border-radius:16px;overflow:hidden;background:#f4f5f7}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two figure{margin:0}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:8px 28px;padding:20px 0;border-top:1px solid var(--line);break-inside:avoid}.item h3{display:flex;gap:10px;margin:6px 0 4px}.pin{width:26px;height:26px;font-size:14px}.item p{margin:0 0 6px}.item .sk{align-self:start}.cad{display:inline-block;margin:4px 0 8px;padding:8px 14px;border-radius:12px;background:#e8f0fd}
+dl.qa{display:grid;gap:14px;margin:0}dl.qa dt{font-weight:600}dl.qa dd{margin:2px 0 0;color:var(--ink-2);max-width:78ch}ol,ul{padding-left:20px;margin:0}li{margin:0 0 8px;max-width:78ch}.calc{color:var(--ink-3)}.open{color:#a3171c;font-weight:600}
+@media(max-width:760px){.item,.two{grid-template-columns:minmax(0,1fr)}}@page{size:A4;margin:14mm 13mm}@media print{body{margin:0;max-width:none;font-size:10pt;padding:0}h2,h3{break-after:avoid}.whole{break-inside:avoid}tr,figure,.stats,.answer{break-inside:avoid}.item{grid-template-columns:minmax(0,1fr) 300px}}
+${SKETCH_CSS}`;
+const page = (title, css, body) => `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${css}</style></head><body>${tieHtml(body)}</body></html>\n`;
 const table = (head, rows, right = []) => `<table><tr>${head.map((h, i) => `<th${right.includes(i) ? ' class="r"' : ''}>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td${right.includes(i) ? ' class="r"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
-const stats = L => `<div class="stats">${L.map(([v, u, t]) => `<div><b>${v}<small>${NB}${u}</small></b><span>${t}</span></div>`).join('')}</div>`;
-const asked = L => `<dl class="qa">${L.map(q => `<div><dt>${esc(q.q)} ${esc(q.a)}</dt><dd>${esc(q.how)}${q.src ? ` <span class="muted">${links(q.src)}</span>` : ''}</dd></div>`).join('')}</dl>`;
-const links = ids => sourcesOf(ids).map(s => (s.u ? `<a href="${esc(s.u)}">${esc(s.t)}</a>` : esc(s.t))).join('; ');
-const calc = r => `${esc(dot(cap(r.how)))}${r.sub && r.sub !== r.how ? ` <span class="calc">${esc(r.sub)}</span>` : ''}`;
-const ruleRows = L => L.map(r => [`<b>${esc(r.name)}</b>`, esc(val(r)), calc(r), esc(r.why || ''), `<span class="muted">${links(r.src)}</span>`]);
+const stats = L => `<div class="stats">${L.filter(Boolean).map(([v, u, t]) => `<div><b>${v}${u ? `<small>${NB}${u}</small>` : ''}</b><span>${t}</span></div>`).join('')}</div>`;
+const links = ids => sourcesOf(ids).map(s => (s.u ? `<a href="${esc(s.u)}">${esc(s.t)}</a>` : esc(s.t))).join('; '), asked = L => `<dl class="qa">${L.map(q => `<div><dt>${esc(q.q)} ${esc(q.a)}</dt><dd>${esc(q.how)}${q.src ? ` <span class="muted">${links(q.src)}</span>` : ''}</dd></div>`).join('')}</dl>`;
+const calc = r => `${esc(dot(cap(r.how)))}${r.sub && r.sub !== r.how ? ` <span class="calc">${esc(r.sub)}</span>` : ''}`, ruleRows = L => L.map(r => [`<b>${esc(r.name)}</b>`, esc(val(r)), calc(r), esc(r.why || ''), `<span class="muted">${links(r.src)}</span>`]), items = L => `<ul>${L.map(x => `<li>${x}</li>`).join('')}</ul>`;
+const cadText = c => (c && c.need != null ? `${esc(c.what)}: ${c.now != null ? `now ${f(c.now, 2)}, ` : ''}needs ${c.exact ? 'exactly' : c.most ? 'at most' : 'at least'} <b>${f(c.need, 2)}${NB}mm</b>` : '');
+const picture = (src, text) => (src ? `<figure class="fig"><img src="${src}" alt="${esc(text)}"><figcaption style="padding:0 16px 12px">${esc(text)}</figcaption></figure>` : '');
+// the part as drawn with the numbers of the changes and findings; without a 3D view the flat pattern takes its place
+const shot = (p, k) => `<div class="shot"><img src="${p.part}" alt="The part as drawn">${p.pins && p.pins.list.length ? `<svg viewBox="0 0 ${p.pins.w} ${p.pins.h}" aria-hidden="true">${pinSvg(p.pins.list, p.pins.w, p.pins.h, p.pins.mid, k)}</svg>` : ''}</div>`;
+const both = (p, a, L) => {
+  const say = L.some(q => q.where) ? '. The numbers belong to the changes and findings below' : '', fig = (body, text) => `<figure class="fig">${body}<figcaption style="padding:0 16px 12px">${esc(text)}</figcaption></figure>`; if (!p.part) { const svg = flatPicture(a.res0 || a.res, L, { w: 1200, h: 560, k: 1.6 }); return svg ? fig(svg, `The flat pattern as drawn${say}.`) : ''; }
+  return p.changed ? `<div class="two">${fig(shot(p, 2.6), `As drawn${say}.`)}${picture(p.changed, 'With the accepted changes.')}</div>` : fig(shot(p, 1.6), `The part as drawn${say}.`);
+};
+const pin = q => `<i class="pin ${q.cls}">${q.n}</i>`;
+const WORD = { critical: ['crit', 'Has to change'], major: ['crit', 'Has to change'], ask: ['ask', 'Ask tooling'], minor: ['minor', 'Better to change'], info: ['', 'Good to know'] };
+// what was checked, in one line; on the page to sign the part number, or without one the file name, is already the title
+const facts = (a, sign = false) => { const r = a.res, S = a.sign || {}, file = sign ? (S.part ? esc(a.name) : '') : `${esc(a.name)}${S.part ? `, part ${esc(S.part)}` : ''}${S.rev ? `, revision ${esc(S.rev)}` : ''}`; return [file, r.ok ? `${esc(r.mat.name)}, ${f(r.t, 2)}${NB}mm` : '', `${num(a.set.volume)} parts a year`, `<span style="white-space:nowrap">${today()}</span>`].filter(Boolean).join(' · '); };
+const answerBox = a => { const A = a.res.answer, k = a.mods.length; return `<div class="answer ${A.key}"><b>${esc(A.title)}${k ? `, after ${k} change${k > 1 ? 's' : ''}` : ''}</b><p>${esc(A.line)}</p></div>`; };
 
-function stripSection(P, set) {
-  let h = '<h2>Strip layout</h2>'; const no = dropped(P), noList = no.length ? `<h3>Ways that cannot be built</h3><ul>${no.map(d => `<li><b>${esc(d.name)}</b>: ${esc(d.why)}.</li>`).join('')}</ul>` : '';
-  if (!P.win) return h + `<p>No strip layout: ${esc(dot(P.fail))}</p>` + noList;
-  const w = P.win, D = w.detail, c = w.cost, mine = w !== P.auto, left = leftOver(P);
-  h += `<p>${esc(stripLine(P))}: ${mine ? 'the layout chosen by hand' : `the best of ${P.tried} layouts tried`}, ${usd(c.total)} a part at ${set.volume.toLocaleString('en')} a year.</p><figure>${stripSvgFile(P, 984)}<figcaption>Every station as it looks after its stroke, seen from above. The strip feeds from left to right, along the grain.</figcaption></figure>`;
-  h += stats([[f(D.p, 1), 'mm', 'Pitch'], [f(D.W, 1), 'mm', 'Strip width'], [f(w.util * 100, 0), '%', 'Of the strip becomes part'], [f(c.spm * w.out, 0), '/min', 'Parts a minute']]);
-  h += `<h3>How it was found</h3><ol>${searchSteps(P).map(([a, b]) => `<li><b>${esc(a)}.</b> ${esc(b)}</li>`).join('')}</ol>`;
-  h += `<h3>Why this layout</h3>${asked(P.reasons)}`;
-  h += `<h3>Stations</h3>${table(['No.', 'What happens', 'Why here', 'Force'], D.stations.map(s => [s.n, `<b>${esc(s.name)}</b>`, esc(s.why), s.F ? f(s.F, 0) + NB + 'kN' : '–']), [3])}<p class="small" style="margin-top:12px">${esc(loadLine(P))}</p>`;
-  h += `<h3>Price of every layout</h3>${table(COST_HEAD, costRows(P).map((r, i) => r.map((x, k) => (k ? esc(x) : `<b>${esc(x)}</b>${P.list[i].cautions.length ? `<br><span class="muted">${esc(added(P.list[i]))}</span>` : ''}`))), [1, 2, 3, 4, 5, 6, 7])}<p class="small" style="margin-top:12px">${esc(costNote(P, set))}</p>${noList}`;
-  if (left.length) h += `<h3>Not in this die, or to watch</h3><ul>${left.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`;
+// ---------- the report ----------
+function stripPart(P, set) {
+  let h = '<h2>Strip</h2>'; const no = dropped(P), noList = no.length ? `<h3>Ways that cannot be built</h3>${items(no.map(d => `<b>${esc(d.name)}</b>: ${esc(d.why)}.`))}` : ''; if (!P.win) return h + `<p>No strip: ${esc(dot(P.fail))}</p>` + noList;
+  const w = P.win, D = w.detail, c = P.cost || w.cost, left = leftOver(P), rows = stationTable(P, P.die);
+  h += `<p>${esc(stripLine(P))}: ${w !== P.auto ? 'the layout chosen by hand' : `the best of ${num(P.tried)} layouts tried`}, ${cash(c.total)} a part at ${num(set.volume)} a year.</p><figure>${stripSvgFile(P, 984)}<figcaption>Every station as it looks after its stroke, seen from above. The strip feeds from left to right, along the grain.</figcaption></figure>`;
+  h += stats([[f(D.p, 1), 'mm', 'Pitch'], [f(D.W, 1), 'mm', 'Strip width'], [f(w.util * 100, 0), '%', 'Of the strip becomes part'], [f(c.spm * w.out, 0), 'a minute', 'Parts']]);
+  h += `<h3>Station by station</h3>${table(STATION_HEAD, rows.map(q => q.cells.map((x, i) => (x.open ? `<span class="open">${esc(x.t)}</span>` : i === 1 ? `<b>${esc(x.t)}</b><br><span class="muted">${esc(D.stations[q.n - 1].why)}</span>` : esc(x.t)))))}<p class="small" style="margin-top:12px">${esc(loadLine(P))} ${esc(SENSOR_NOTE)}</p>`;
+  h += `<h3>What drives the price</h3>${table(['One more or one less', 'Per part', 'Per year', 'How'], drivers(P, set).map(d => [`<b>${esc(d[0])}</b>`, cash(d[1]), roughly(d[1] * set.volume), `<span class="muted">${esc(cap(d[2]))}</span>`]), [1, 2])}<h3>How it was found</h3><ol>${searchSteps(P).map(([a, b]) => `<li><b>${esc(a)}.</b> ${esc(b)}</li>`).join('')}</ol><h3>Proof</h3><p>${esc(proofLine(P))}</p>${table(['What was checked', 'Result', 'How'], proofOf(P).map(x => [`<b>${esc(x.name)}</b>`, esc(x.v), `<span class="muted">${esc(x.how)}</span>`]))}<h3>Why this layout</h3>${asked(P.reasons)}`;
+  h += `<h3>Price of every layout</h3>${table(COST_HEAD, costRows(P).map((r, i) => r.map((x, k) => (k ? esc(x) : `<b>${esc(x)}</b>${P.list[i].cautions.length ? `<br><span class="muted">${esc(added(P.list[i]))}</span>` : ''}`))), [1, 2, 3, 4, 5, 6, 7])}<p class="small" style="margin-top:12px">${esc(costNote(P, set))}</p>${noList}${left.length ? `<h3>Not in this die, or to watch</h3>${items(left.map(esc))}` : ''}`;
   return h + `<h3>Every rule used for the strip</h3>${table(['Rule', 'Value', 'How', 'Why', 'Source'], ruleRows(Object.values(D.rules)))}`;
 }
-function dieSection(S, pics) {
-  const p = S.press, L = partsOf(S), n = L.reduce((s, c) => s + c.qty, 0), N = S.D.N;
-  let h = `<h2>Die set</h2><p>${cap(an(N))} ${N}-station die for ${an(p.rated)} ${p.rated} t press, ${n} pieces. ${checkLine(S)}</p>`;
-  for (const [src, text] of pics) h += `<figure class="fig"><img src="${src}" alt="${esc(text)}"></figure><p class="small">${esc(text)}</p>`;
-  h += stats([[f(p.t, 0), 't', `Press load, ${f(p.t / p.rated * 100, 0)} % of the press`], [f(p.shut, 0), 'mm', `Shut height; needs ${p.stroke} mm of stroke`], [`${f(p.bed[0], 0)} × ${f(p.bed[1], 0)}`, 'mm', 'Die shoes'], [f(S.mass.all, 0), 'kg', `Whole die, ${f(S.mass.upper, 0)} kg in the upper half`]]);
-  h += `<h3>Checks</h3>${table(['Check', 'Result', 'Value', 'Limit', 'How', 'Why'], S.checks.map(c => [`<b>${esc(c.name)}</b>`, `<span class="chip ${c.st}">${STATE[c.st]}</span>`, esc(checkVal(c)), esc(c.lim), calc(c), esc(c.why)]))}`;
-  h += `<h3>Why it is built this way</h3>${asked(S.reasons)}`;
+function diePart(S, P, pics) {
+  const p = S.press, L = partsOf(S), k = L.reduce((s, c) => s + c.qty, 0), N = S.D.N, lines = (P.cost && P.cost.lines) || [];
+  let h = `<h2>Die</h2><p>${cap(an(N))} ${N}-station die for ${an(p.rated)} ${p.rated} t press, ${num(k)} pieces. ${esc(checkLine(S))}</p>`; for (const [src, text] of pics) h += picture(src, text);
+  h += stats([[f(p.t, 0), 't', `Press load, ${f(p.t / p.rated * 100, 0)} % of the press`], [f(p.shut, 0), 'mm', `Height when closed; stroke at least ${f(p.least, 0)} mm, better ${f(p.stroke, 0)} mm`], [`${f(p.bed[0], 0)} × ${f(p.bed[1], 0)}`, 'mm', 'Die shoes'], [f(S.mass.all, 0), 'kg', `Whole die, ${f(S.mass.upper, 0)} kg in the upper half`]]);
+  if (lines.length) h += `<h3>What the die costs</h3>${table(['Line', 'About', 'How'], lines.map(l => [`<b>${esc(l.name)}</b>`, roughly(l.v), `<span class="muted">${esc(l.how || '')}</span>`]), [1])}`;
+  h += `<h3>The press</h3><p>${p.ok ? `${esc(p.name)} is the cheapest press per part that passes every test.` : `No press passes every test. ${esc(p.name)} comes closest.`}</p>${table(['Test', 'Result', 'Needs', 'Has'], p.fit.tests.map(t => [`<b>${esc(t.name)}</b><br><span class="muted">${esc(t.how || '')}</span>`, `<span class="chip ${t.st}">${STATE[t.st]}</span>`, f(t.needs, t.needs < 10 ? 1 : 0), `${f(t.has, t.has < 10 ? 1 : 0)}${t.unit === '°' ? '' : NB}${esc(t.unit)}`]), [2, 3])}`;
+  h += `<h3>Checks</h3>${table(['Check', 'Result', 'Value', 'Limit', 'How', 'Why'], S.checks.map(c => [`<b>${esc(c.name)}</b>`, `<span class="chip ${c.st}">${STATE[c.st]}</span>`, esc(checkVal(c)), esc(c.lim), calc(c), esc(c.why)]))}<h3>Why it is built this way</h3>${asked(S.reasons)}`;
   return h + `<h3>Parts list</h3>${table(['No.', 'Part', 'Pieces', 'Material', 'Size', 'Mass each', 'What sized it'], L.map((c, i) => [i + 1, `<b>${esc(c.name)}</b>${c.sts ? `<br><span class="muted">${stationOf(c)}</span>` : ''}`, c.qty, `${esc(c.mat === 'bought' ? 'Bought part' : c.mat)}${c.hard ? `<br><span class="muted">${esc(c.hard)}</span>` : ''}`, `${esc(c.size)}${c.std ? `<br><span class="muted">${esc(c.std)}</span>` : ''}`, mass(c.kg), c.why.map(w => `${esc(w.name)}: ${calc(w)}`).join('<br>')]), [2, 5])}`;
 }
-// app: { res, fileName, set, mods }; die: the die set, or null; pics: [[image address, caption], …]
-export function reportHtml(app, die = null, pics = []) {
-  const r = app.res, J = summaryJson(app, die), vol = new Intl.NumberFormat('en').format(app.set.volume), sev = { critical: 'Critical', major: 'Major', minor: 'Minor', info: 'Note' }, used = new Set();
-  let h = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Feasibility report: ${esc(app.fileName)}</title><style>${CSS}</style></head><body>`;
-  h += `<h1>Sheet metal feasibility report</h1><p class="muted">${esc(app.fileName)} · ${r.ctx.mat ? `${esc(r.ctx.mat.name)}, ${f(r.ctx.t, 2)} mm · ` : ''}${vol} parts a year · ${new Date().toISOString().slice(0, 10)}</p>`;
-  h += `<p style="margin-top:28px"><span class="big">${r.verdict.score}</span> of 100 · <b>${esc(r.verdict.label)}</b></p>`;
-  if (J.recommended_process) h += `<p>Recommended process: <b>${esc(J.recommended_process.name)}</b>, about ${money(J.recommended_process.unit_cost)} a part including tooling of ${money(J.recommended_process.tooling)} over ${app.set.years} years. Tooling lead time ${esc(J.recommended_process.lead_time)}.</p>`;
-  h += `<h2>Findings</h2>${r.issues.length ? table(['Severity', 'Finding', 'Why', 'Rule'], r.issues.map(i => [`<span class="chip ${i.sev}">${sev[i.sev]}</span>`, `<b>${esc(i.title)}</b>`, esc(i.detail || ''), `<span class="muted">${esc(i.src || '')}</span>`])) : '<p>No findings.</p>'}`;
-  if (app.mods.length) h += `<h2>Changes requested from design</h2>${table(['No.', 'Change', 'Reason'], app.mods.map((m, i) => [i + 1, esc(m.label), esc(m.title)]))}`;
+const finding = (i, a, q) => { const [cls, t] = WORD[i.sev], k = a.kept[i.id]; let sk = ''; try { sk = sketch(i, a.res) || ''; } catch { /* a finding without a picture */ } return `<div class="item"><div><span class="chip ${cls}">${t}</span><h3>${q ? pin(q) : ''}<span>${esc(i.title)}</span></h3><p>${esc(i.because)}</p>${i.detail ? `<p>${esc(i.detail)}</p>` : ''}${i.cad && i.cad.need != null ? `<p class="cad">${cadText(i.cad)}</p>` : ''}${(i.fixes || []).length ? `<p>Possible: ${esc(i.fixes.map(x => x.label).join('; or '))}.</p>` : ''}${k ? `<p><b>${k.state === 'keep' ? 'Left as drawn' : 'To discuss'}</b>${k.note ? `: ${esc(k.note)}` : ''}</p>` : ''}${i.src ? `<p class="small">${esc(dot(i.src))}</p>` : ''}</div>${sk}</div>`; };
+export function reportHtml(a, pics = { die: [] }) {
+  const r = a.res, A = r.answer, V = a.set.volume, o = priced(r), P = points(a), used = new Set(), J = r.ok ? summaryJson(a) : null, big = r.issues.filter(i => i.sev !== 'info'), N = pinned(a), info = r.issues.filter(i => i.sev === 'info');
+  let h = `<h1>Can this part be made?</h1><p class="muted">${facts(a)}</p>${answerBox(a)}`;
+  if (o) h += stats([[prices(o, V).part, '', `A part, ${esc(o.name.toLowerCase())}`], [prices(o, V).tool, '', 'For tools'], [weeks(o.weeks), '', 'To the first parts'], [{ high: 'Fairly sure', medium: 'Estimate', low: 'Rough' }[A.sure.level], '', A.sure.why.length ? esc(cap(list(A.sure.why))) : 'Not a quote']]);
+  h += both(pics, a, N); if (P.length) h += `<h2>What to talk about</h2>${table(['', 'Point', 'Why'], P.map(x => [`<span class="muted">${x.who}</span>`, `<b>${esc(x.text)}</b>`, `${esc(x.why || '')}${x.note ? ` <b>Note: ${esc(x.note)}</b>` : ''}`]))}`;
+  if (a.mods.length) h += `<h2>Agreed changes</h2><p>These changes were accepted. Everything in this report counts with them.</p>${table(['No.', 'Change', 'Dimension', 'Finding'], N.filter(q => q.mod).map(q => [pin(q), `<b>${esc(q.mod.label)}</b>`, q.mod.free ? esc(q.mod.free) : cadText(q.mod.cad), esc(q.mod.title)]))}`;
+  h += `<h2>Findings</h2>${big.length ? N.filter(q => q.issue).map(q => finding(q.issue, a, q)).join('') : '<p>Every rule for the chosen way of making is met.</p>'}${info.length ? `<h3>Good to know</h3>${items(info.map(i => `<b>${esc(i.title)}.</b> ${esc(i.because)}`))}` : ''}${A.adds.length ? `<h3>Steps this design adds</h3>${items(A.adds.map(x => `<b>${esc(x.text)}.</b> ${esc(x.why)}`))}` : ''}`;
+  h += `${A.passed.length ? `<h3>Rules passed</h3>${table(['Rule', 'Result', ''], A.passed.map(p => [`<b>${esc(p.name)}</b>`, esc(cap(p.text)), p.tight ? '<span class="chip warn">close to the limit</span>' : '']))}` : ''}<h3>Not checked</h3>${items(A.unchecked.map(u => `<b>${esc(u.what)}.</b> ${esc(u.why)}`))}`;
+  const Q = a.set.q || {}, known = QUESTIONS.filter(q => Q[q.id]); h += `<h2>Questions</h2>${known.length ? table(['Question', 'Answer'], known.map(q => [esc(q.q), `<b>${esc(Q[q.id])}</b>`])) : ''}${A.open.length ? `<h3>Still open</h3>${items(A.open.map(q => `<b>${esc(q.q)}</b> ${esc(q.why)}`))}` : '<p>All are answered.</p>'}${(a.set.tol || []).length ? `<h3>Tolerances</h3>${table(['Between', 'Asked for', 'Result'], tolerances(a).map(t => [`<b>${esc(t.name)}</b>`, esc(plusMinus(t.tol, t.unit)), esc(t.title)]))}` : ''}`;
   if (r.ok) {
-    h += `<h2>Flat pattern</h2><figure>${flatSvgFile(r).replace(/^<\?xml[^>]*>\s*/, '').replace(/stroke-width="0\.1"/g, `stroke-width="${r3(Math.max(r.meas.bbox.w, r.meas.bbox.h) / 450)}"`)}<figcaption>${f(J.flat_blank_mm[0], 1)} × ${f(J.flat_blank_mm[1], 1)} mm. Dashed lines bend up, dotted lines bend down.</figcaption></figure>`;
-    if (J.bends.length) h += table(['Bend', 'Direction', 'Angle', 'Inside radius', 'K', 'Allowance', 'Length'], J.bends.map(b => [b.n, b.direction, b.angle_deg + '°', b.inside_radius_mm + ' mm', b.k_factor, b.bend_allowance_mm + ' mm', b.length_mm + ' mm']), [2, 3, 4, 5, 6]);
-    h += `<h2>Process options</h2><p>Price per part at ${vol} a year, tooling included.</p>${table(['Process', 'Price per part', 'Tooling', 'Lead time', 'Notes'], J.processes.slice().sort((a, b) => (b.feasible - a.feasible) || a.unit_cost_at_volume - b.unit_cost_at_volume).map(p => [`<b>${esc(p.name)}</b>`, p.feasible ? money(p.unit_cost_at_volume) : '–', p.feasible ? money(p.tooling) : '–', esc(p.lead_time), `<span class="muted">${p.feasible ? '' : 'Not feasible: '}${esc(p.notes)}</span>`]), [1, 2])}`;
-    if (r.plan) h += stripSection(r.plan, app.set); if (die) h += dieSection(die, pics);
-    const D = r.plan && r.plan.win ? r.plan.win.detail : null; for (const w of [...(D ? [...Object.values(D.rules), ...r.plan.reasons] : []), ...(die ? [...die.checks, ...die.reasons, ...die.comps.flatMap(c => c.why)] : [])]) for (const k of w.src || []) used.add(k);
-    if (used.size) h += `<h2>Sources of the tool design rules</h2>${table(['Source', 'Type'], sourcesOf([...used]).sort((a, b) => Object.keys(KIND).indexOf(a.k) - Object.keys(KIND).indexOf(b.k)).map(s => [s.u ? `<a href="${esc(s.u)}">${esc(s.full || s.t)}</a>` : esc(s.full || s.t), KIND[s.k]]))}`;
+    h += `<h2>Flat pattern</h2><figure>${flatSvgFile(r, r3(Math.max(r.meas.bbox.w, r.meas.bbox.h) / 450)).replace(/^<\?xml[^>]*>\s*/, '').replace(/width="[\d.]+mm" height="[\d.]+mm"/, 'width="984"')}<figcaption>${f(r.meas.bbox.w, 1)} × ${f(r.meas.bbox.h, 1)} mm. Long blue dashes bend up, short red dashes bend down.</figcaption></figure>`;
+    if (J.bends.length) h += table(['Bend', 'Direction', 'Angle', 'Inside radius', 'K', 'Allowance', 'Length', 'Springs back'], J.bends.map(b => [b.n, b.direction, b.angle_deg + '°', b.inside_radius_mm + NB + 'mm', b.k_factor, b.bend_allowance_mm + NB + 'mm', b.length_mm + NB + 'mm', b.springback_deg ? `${f(b.springback_deg[0], 1)} to ${f(b.springback_deg[1], 1)}°` : '–']), [2, 3, 4, 5, 6, 7]);
+    if (r.rec && r.rec.ranked && o) { const R = r.rec.ranked, no = r.opts.list.filter(q => !q.ok), all = R[0].o.range.why.filter(w => R.every(x => x.o.range.why.includes(w))); h += `<h2>Ways of making it</h2><p>Price of one part at ${num(V)} a year, tools included, paid off in ${f(yearsOf(a.set), 1)} years. ${all.length ? `Prices are ranges, because ${esc(list(all))}.` : ''}</p>${table(['Way', 'Price a part', 'Tools', 'First parts', 'Also unsure'], R.map(({ o: q }) => [`<b>${esc(q.name)}</b>${q === o ? ' <span class="chip yes">chosen</span>' : ''}`, prices(q, V).part, prices(q, V).tool, weeks(q.weeks), `<span class="muted">${esc(cap(list(q.range.why.filter(w => !all.includes(w)))) || '–')}</span>`]), [1, 2, 3])}${no.length ? `<h3>Not possible</h3>${items(no.map(q => `<b>${esc(q.name)}</b>: ${esc(dot(list(q.why || [])))}`))}` : ''}`;
+      const PL = priceLines(r, V, yearsOf(a.set)); h += `<h3>What one part costs: ${esc(low(o.name))}</h3>${table(['Line', 'A part', 'How'], [...PL.map(l => [`<b>${esc(l[0])}</b>`, cash(l[1]), `<span class="muted">${esc(cap(l[2]))}</span>`]), ['<b>One part</b>', `<b>${cash(PL.reduce((s, l) => s + l[1], 0))}</b>`, '<span class="muted">The middle of the range above</span>']], [1])}`; const co = carbon(r, o); if (co) h += `<p>${esc(co.text)}</p>`;
+      if (a.alts && a.alts.length) h += `<h3>What would make it cheaper</h3>${A.must.length ? '<p>Calculated with the necessary changes made.</p>' : ''}${table(['Idea', 'Saves a part', 'Why'], a.alts.map(x => [`<b>${esc(x.label)}</b>`, cash(x.save), esc(x.why)]), [1])}`;
+      if (o.weeks.lines) h += `<h3>Until the first good parts: ${weeks(o.weeks)}</h3>${table(['Step', 'Weeks', 'How'], [...o.weeks.lines.map(l => [`<b>${esc(l.name)}</b>`, f(l.v, 1), `<span class="muted">${esc(cap(l.how))}</span>`]), ['<b>At least</b>', `<b>${o.weeks[0]}</b>`, `<span class="muted">${esc(o.weeks.more)} These are starting values of this app.</span>`]], [1])}`; }
+    if (r.plan && o) h += stripPart(r.plan, a.set); if (r.plan && r.plan.die && o) h += diePart(r.plan.die, r.plan, pics.die || []); if (A.key === 'no') h += `<h2>Price, strip and die</h2><p>${NO_PRICE} They follow once it is solved.</p>`;
+    const D = r.plan && r.plan.win ? r.plan.win.detail : null, S = r.plan && r.plan.die; for (const w of [...(D ? [...Object.values(D.rules), ...r.plan.reasons] : []), ...(S ? [...S.checks, ...S.reasons, ...S.comps.flatMap(c => c.why)] : [])]) for (const k of w.src || []) used.add(k);
+    if (used.size && o) h += `<div class="whole"><h2>Sources of the tool design rules</h2>${table(['Source', 'Type'], sourcesOf([...used]).sort((x, y) => Object.keys(KIND).indexOf(x.k) - Object.keys(KIND).indexOf(y.k)).map(s => [s.u ? `<a href="${esc(s.u)}">${esc(s.full || s.t)}</a>` : esc(s.full || s.t), KIND[s.k]]))}</div>`;
   }
-  h += `<h2>Limits</h2><p>An early-stage estimate from public design guidelines and textbook models. Material data are typical values, so replace them with mill certificate data. Prices use generic hourly rates and tooling formulas. The die is a first design for discussion: a toolmaker has to check it before steel is cut.</p>`;
-  return h + `</body></html>`;
+  h += `<h2>Limits</h2><p>An early estimate from public design guidelines and textbook models. Material values are typical, so replace them with the values of your certificate. Prices and lead times compare ways of making; they are not quotes. The die is a first design to talk about: a toolmaker has to check it before steel is cut.</p><p class="small">${NAME} ${VERSION}, <a href="${HOME}">${HOME.replace('https://', '')}</a></p>`;
+  return page(`Feasibility report: ${a.name}`, CSS, h);
+}
+
+// ---------- one page for both signatures ----------
+const SIGN = `${TOKENS}${PINS}@page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:24px auto;width:186mm;font:9.6pt/1.38 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink)}h1{margin:0;font-size:17pt;line-height:1.15;letter-spacing:-.02em}h2{margin:3.4mm 0 1mm;font-size:10.6pt;letter-spacing:-.01em}p{margin:0}.muted{color:var(--ink-2)}
+.top{display:grid;grid-template-columns:1fr 70mm;gap:6mm;align-items:start}.top .pic{overflow:hidden;border-radius:3mm;background:#f4f5f7}.top img,.top .pic>svg{display:block;width:100%;height:auto}.ans{margin-top:3mm;padding:3mm 4mm;border-radius:3mm}.ans b{font-size:12.5pt;letter-spacing:-.015em}.yes{background:#e4f4ec}.if{background:#fff1e0}.no{background:#fde8e8}.ask{background:#e8f0fd}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;margin-top:4mm}.nums b{display:block;font-size:12pt;letter-spacing:-.02em}.nums span{color:var(--ink-2);font-size:8.6pt}ul{margin:0;padding-left:4mm}li{margin:0 0 .6mm}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm}
+.chs{display:grid;grid-template-columns:1fr 1fr;gap:2.4mm 8mm}.ch{display:grid;grid-template-columns:5.4mm minmax(0,1fr) auto;gap:0 2.6mm;align-items:start;break-inside:avoid}.pin{width:5.4mm;height:5.4mm;font-size:8.6pt}.ch>svg{display:block;width:25mm;height:auto;margin-top:-.5mm}.ch>div>b{display:block;font-weight:600;line-height:1.3}.ch p{color:var(--ink-2)}.ch p b{color:var(--ink)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:8.6pt;font-weight:600;color:var(--ink-2)}th,td{padding:1.1mm 3mm 1.1mm 0;border-bottom:.2mm solid #cfd3da;vertical-align:top}td.w{width:32mm}.sig{display:grid;grid-template-columns:1fr 1fr;gap:0 10mm;margin-top:6mm;break-inside:avoid}.sig div{padding-top:12mm;border-bottom:.3mm solid var(--ink)}.sig p{margin-top:1mm;font-size:8.6pt;color:var(--ink-2)}@media print{body{margin:0}}${SKETCH_CSS}`;
+// a change on the page to sign: its number in the picture, what to do, the dimension for CAD, and how it looks then
+const signed = (q, a, drawn, note = '') => { const m = q.mod, i = m ? ((a.res0 || a.res).issues || []).find(x => x.code === m.code && x.title === m.title) : q.issue, cad = m ? (m.free ? esc(dot(m.free)) : cadText(m.cad)) : i.cad && i.cad.need != null ? cadText(i.cad) : ''; let svg = ''; if (drawn && i && !note) svg = sketch(i, m ? a.res0 || a.res : a.res, true); return `<div class="ch">${pin(q)}<div><b>${esc(m ? m.label : i.title)}</b>${note || cad ? `<p>${note || cad}</p>` : ''}</div>${svg}</div>`; };
+export function signHtml(a, pics = {}) {
+  const r = a.res, A = r.answer, V = a.set.volume, o = priced(r), S = a.sign || {}, K = a.kept, stay = r.issues.filter(i => K[i.id] && K[i.id].state === 'keep'), must = A.must.filter(i => !stay.includes(i)), lock = r.ok ? openings(r).filter(([, L]) => L.some(h => (a.set.locked || []).includes(h.id))) : [], open = openQuestions(a.set.q, r.issues), Q = a.set.q || {}, short = (L, k) => (L.length > k ? [...L.slice(0, k), `and ${L.length - k} more, see the report`] : L);
+  const sec = (t, L, none = '') => (L.length || none ? `<div><h2>${t}</h2>${L.length ? `<ul>${L.map(x => `<li>${x}</li>`).join('')}</ul>` : `<p class="muted">${none}</p>`}</div>` : ''), said = QUESTIONS.filter(q => Q[q.id]).map(q => `${esc(q.q)} <b>${esc(Q[q.id])}</b>`);
+  const N = pinned(a), done = N.filter(q => q.mod), need = N.filter(q => must.includes(q.issue)), left = N.filter(q => stay.includes(q.issue)), drawn = done.length + need.length + left.length <= 4, cards = (t, L, most, note) => (L.length ? `<h2>${t}</h2><div class="chs">${L.slice(0, most).map(q => signed(q, a, drawn, note ? note(q) : '')).join('')}</div>${L.length > most ? `<p class="muted">And ${L.length - most} more, see the report.</p>` : ''}` : ''), on = [...done, ...need, ...left, ...N.filter(q => q.cls === 'ask')];
+  const pics0 = pics.pins ? { ...pics, pins: { ...pics.pins, list: pics.pins.list.filter(q => on.some(x => x.n === q.n)) } } : pics, view = pics.part ? shot(pics0, 2.8) : flatPicture(a.res0 || r, on, { k: 2.4 }), rows = Math.ceil(done.length / 2) + Math.ceil(need.length / 2) + Math.ceil(left.length / 2);
+  const body = `<div class="top"><div><h1>${esc(S.part || base(a.name))}${S.rev ? `, revision ${esc(S.rev)}` : ''}</h1><p class="muted">${facts(a, true)}</p><div class="ans ${A.key}"><b>${esc(A.title)}${a.mods.length ? `, after ${a.mods.length} change${a.mods.length > 1 ? 's' : ''}` : ''}</b><p>${esc(A.line)}</p></div></div>${view ? `<div class="pic">${view}</div>` : '<span></span>'}</div>
+  ${o ? `<div class="nums"><div><b>${esc(o.name)}</b><span>Way of making</span></div><div><b>${prices(o, V).part}</b><span>A part, ${num(V)} a year</span></div><div><b>${prices(o, V).tool}</b><span>For tools</span></div><div><b>${weeks(o.weeks)}</b><span>To the first good parts</span></div></div><p class="muted" style="margin-top:2mm">Estimates, not quotes. They are ranges because ${esc(list(o.range.why))}.</p>` : A.key === 'no' ? `<p class="muted" style="margin-top:3mm">${NO_PRICE}</p>` : ''}
+  ${cards('Agreed design changes', done, 6)}${cards('Has to change, not agreed yet', need, 6)}${cards('Stays as drawn', left, 6, q => (K[q.issue.id].note ? `Reason: ${esc(K[q.issue.id].note)}` : ''))}
+  <div class="cols">${done.length + need.length + left.length ? '' : sec('Design changes', [], 'Nothing.')}${sec('Tooling adds', short(A.adds.map(x => esc(x.text)), 5), 'No extra step.')}${sec('Must not move or change size', short(lock.map(([k, L]) => `${esc(k)}${L.length > 1 ? `, ${L.length} places` : ''}`), 5))}${sec('Agreed answers', short(said, 6))}${sec('Tolerances', short(tolerances(a).map(t => `${esc(t.name)} ${esc(plusMinus(t.tol, t.unit))}: ${t.ok ? 'can be held' : t.can ? 'needs an extra step' : 'cannot be held'}`), 4))}</div>
+  <h2>Still open</h2>${open.length || A.ask.length ? `<table><tr><th>Question</th><th>Who</th><th>By when</th></tr>${short([...A.ask.map(i => esc(i.title)), ...open.map(q => esc(q.q))], Math.min(10, Math.max(6, 13 - rows * (drawn ? 2.5 : 1.5) - lock.length))).map(t => `<tr><td>${t}</td><td class="w"></td><td class="w"></td></tr>`).join('')}</table>` : '<p class="muted">Nothing.</p>'}
+  <h2>Not checked by the app</h2><p>${esc(cap(A.unchecked.map(u => u.what.charAt(0).toLowerCase() + u.what.slice(1)).join('; ')))}.</p>
+  <div class="sig"><div></div><div></div><p>For design${S.rd ? `: ${esc(S.rd)}` : ''}, date and signature</p><p>For tooling${S.tool ? `: ${esc(S.tool)}` : ''}, date and signature</p></div><p class="muted" style="margin-top:4mm;font-size:8pt">File ${esc(a.name)}, checked on ${today()} with ${NAME} ${VERSION}. A first estimate for the talk between design and tooling; a toolmaker checks the die before steel is cut.</p>`;
+  return page(`To sign: ${S.part || a.name}`, SIGN, body);
 }

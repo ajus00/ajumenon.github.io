@@ -16,6 +16,8 @@ export const SHOULDER = [{ D: 6.5, M: 5, dk: 10, k: 4.5, b: 9.5, s: 3 }, { D: 8,
 export const SHOULDER_L = [10, 12, 16, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200];
 // ISO 8020 round punches: shank Ø → head Ø; the head is 5 mm high
 export const SHANK = [[5, 8], [8, 11], [10, 13], [13, 16], [16, 19], [20, 23], [25, 28], [32, 35]];
+// thin round punches for precision dies, after DIN 9861
+export const SHANK_FINE = [[2, 3], [3, 4.5], [4, 5.5]];
 export const HEAD = 5;
 
 // die springs to ISO 10243: load class → hole Ø → free length: rate in N/mm

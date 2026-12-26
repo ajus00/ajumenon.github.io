@@ -1,5 +1,6 @@
 # Builds SheetMetalChecker.exe on Windows and tries it there: the window opens, a sample part goes through,
-# the strip, the die and the report are saved. A version tag (v1.2.3) puts the .exe on the releases page.
+# the strip, the die, the page to sign and the report are saved. A version tag (v1.2.3) puts the .exe on the releases page. The tag
+# may also come from a release made by hand on GitHub: its title, text and .exe are then filled in here.
 name: Windows app
 
 on:
@@ -59,6 +60,7 @@ jobs:
       - name: Publish the .exe with this version's part of the changelog
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           {
             echo 'For Windows, download `SheetMetalChecker.exe`: one file, no installation, no internet needed. It is not signed, so Windows may stop it the first time. Choose **More info**, then **Run anyway**.'
@@ -71,4 +73,10 @@ jobs:
             echo
             echo "SHA-256: \`$(sha256sum SheetMetalChecker.exe | cut -d ' ' -f 1)\`"
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" SheetMetalChecker.exe --repo "$GITHUB_REPOSITORY" --title "Sheet Metal Feasibility Checker ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          title="Sheet Metal Feasibility Checker ${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" SheetMetalChecker.exe --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$GITHUB_REF_NAME" SheetMetalChecker.exe --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

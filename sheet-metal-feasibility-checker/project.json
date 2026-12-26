@@ -1,8 +1,8 @@
 {
   "name": "Sheet Metal Feasibility Checker",
   "short": "smf",
-  "version": "1.1.0",
-  "released": "2026-12-23",
+  "version": "2.0.0",
+  "released": "2026-12-26",
   "repo": "https://github.com/ajus00/sheet-metal-feasibility-checker",
   "website": "https://ajumenon.com/sheet-metal-feasibility-checker/",
   "app": "https://ajumenon.com/sheet-metal-feasibility-checker/app/",

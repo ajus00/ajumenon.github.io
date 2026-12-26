@@ -1,0 +1,1420 @@
+{
+ "samples/drawn-cup.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 15,
+  "bends": [],
+  "drawnWalls": 1,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 4982.68783940469,
+   "cut": 291.36910423244444
+  }
+ },
+ "samples/faulty.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 28,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 96,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   },
+   {
+    "id": 1,
+    "Ri": 2,
+    "angle": 90,
+    "length": 30,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 7,
+   "area": 9519.234438414072,
+   "cut": 633.2683387287904
+  }
+ },
+ "samples/flat-plate.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 19,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 6,
+   "area": 2179.0698215765487,
+   "cut": 345.4540601167851
+  }
+ },
+ "samples/l-bracket.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 16,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 6,
+   "area": 3789.4833158717574,
+   "cut": 372.71564617787556
+  }
+ },
+ "samples/tray.step": {
+  "isSheet": true,
+  "t": 1.2,
+  "faces": 44,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 160,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   },
+   {
+    "id": 1,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 88,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   },
+   {
+    "id": 2,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 160,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   },
+   {
+    "id": 3,
+    "Ri": 1.2,
+    "angle": 90,
+    "length": 88,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.497566159603885
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 10,
+   "area": 28133.81184751194,
+   "cut": 914.7742844488172
+  }
+ },
+ "samples/u-channel.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 18,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1,
+    "angle": 90,
+    "length": 120,
+    "direction": "down",
+    "Kf": 0.2497425010840047,
+    "BA": 2.3553855334895464
+   },
+   {
+    "id": 1,
+    "Ri": 1,
+    "angle": 90,
+    "length": 120,
+    "direction": "down",
+    "Kf": 0.2497425010840047,
+    "BA": 2.3553855334895464
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 5492.45992297851,
+   "cut": 408.77562081476276
+  }
+ },
+ "samples/z-bracket.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 17,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1,
+    "angle": 90,
+    "length": 30,
+    "direction": "down",
+    "Kf": 0.2809771852360797,
+    "BA": 2.2328332225179013
+   },
+   {
+    "id": 1,
+    "Ri": 1,
+    "angle": 90,
+    "length": 30,
+    "direction": "up",
+    "Kf": 0.2809771852360797,
+    "BA": 2.2328332225179013
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 1664.0276719134877,
+   "cut": 222.02763206557415
+  }
+ },
+ "tests/parts/01-cover.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 66,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1,
+    "angle": 90,
+    "length": 116,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.0813051330032377
+   },
+   {
+    "id": 1,
+    "Ri": 1,
+    "angle": 90.00000000000117,
+    "length": 176,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.081305133003265
+   },
+   {
+    "id": 2,
+    "Ri": 1,
+    "angle": 90,
+    "length": 176,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.0813051330032377
+   },
+   {
+    "id": 3,
+    "Ri": 1,
+    "angle": 90,
+    "length": 116,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.0813051330032377
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 15,
+   "area": 37309.98641998882,
+   "cut": 1173.2871191858992
+  }
+ },
+ "tests/parts/02-bracket-slots.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 27,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 50,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 6,
+   "area": 4536.236198453229,
+   "cut": 467.73812993149727
+  }
+ },
+ "tests/parts/03-spring-clip.step": {
+  "isSheet": true,
+  "t": 0.5,
+  "faces": 19,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 0.2,
+    "angle": 29.05460409918838,
+    "length": 8,
+    "direction": "up",
+    "Kf": 0.2255149978319906,
+    "BA": 0.15859885993839637
+   },
+   {
+    "id": 1,
+    "Ri": 0.2,
+    "angle": 90,
+    "length": 8,
+    "direction": "down",
+    "Kf": 0.2255149978319906,
+    "BA": 0.49127833047480424
+   },
+   {
+    "id": 2,
+    "Ri": 0.2,
+    "angle": 90,
+    "length": 8,
+    "direction": "down",
+    "Kf": 0.2255149978319906,
+    "BA": 0.49127833047480424
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 1,
+   "area": 273.21712398964775,
+   "cut": 92.15984551621729
+  }
+ },
+ "tests/parts/04-return-flange.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 28,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 70,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 70,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 2,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 70,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 3,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 70,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 6892.152111282809,
+   "cut": 421.21205146390264
+  }
+ },
+ "tests/parts/05-cup.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 7,
+  "bends": [],
+  "drawnWalls": 1,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 1382.1994119725402,
+   "cut": 131.869637691408
+  }
+ },
+ "tests/parts/06-no-radius.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 10,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 2,
+   "area": 1952.5946346800802,
+   "cut": 214.53728606203543
+  }
+ },
+ "tests/parts/07-same-radius-in-and-out.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 11,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 1,
+   "area": 3182.8017279802993,
+   "cut": 257.59386356303077
+  }
+ },
+ "tests/parts/08-two-thicknesses.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 11,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 1,
+   "area": 3042.8017279802993,
+   "cut": 250.59386356303062
+  }
+ },
+ "tests/parts/09-inch-numbers-as-mm.step": {
+  "isSheet": true,
+  "t": 0.0787,
+  "faces": 27,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 0.07874015748032,
+    "angle": 90,
+    "length": 1.968503937008,
+    "direction": "down",
+    "Kf": 0.3250553866712516,
+    "BA": 0.16386864018278158
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 6,
+   "area": 7.03115329249277,
+   "cut": 18.414859697673243
+  }
+ },
+ "tests/parts/10-assembly.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 50,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 4713.319782660484,
+   "cut": 361.399792656084
+  }
+ },
+ "tests/parts/11-solid-block.step": {
+  "isSheet": false,
+  "t": 20,
+  "faces": 10,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": null
+ },
+ "tests/parts/12-plate-odd-holes.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 18,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 6,
+   "area": 3730.5319941158896,
+   "cut": 499.2454945520245
+  }
+ },
+ "tests/parts/13-countersink.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 11,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 1762.4909944154617,
+   "cut": 217.3630640125656
+  }
+ },
+ "tests/parts/14-good-bracket.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 50,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 4713.319782660484,
+   "cut": 361.399792656084
+  }
+ },
+ "tests/parts/15-declared-inch.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2.000000000000128,
+    "angle": 90,
+    "length": 50.0000000000032,
+    "direction": "down",
+    "Kf": 0.32500000000000695,
+    "BA": 4.162610266006698
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 4713.319782660926,
+   "cut": 361.3997926557956
+  }
+ },
+ "tests/parts/16-surface-only.step": {
+  "isSheet": false,
+  "t": null,
+  "faces": 6,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": null
+ },
+ "tests/parts/17-two-parts-one-file.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 50,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 4713.319782660484,
+   "cut": 361.399792656084
+  }
+ },
+ "tests/parts/19-cover-with-corner-gap.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 70,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1,
+    "angle": 90,
+    "length": 104,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.0813051330032377
+   },
+   {
+    "id": 1,
+    "Ri": 1,
+    "angle": 90,
+    "length": 176,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.0813051330032377
+   },
+   {
+    "id": 2,
+    "Ri": 1,
+    "angle": 90,
+    "length": 104,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.0813051330032377
+   },
+   {
+    "id": 3,
+    "Ri": 1,
+    "angle": 90.00000000000117,
+    "length": 176,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.081305133003265
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 11,
+   "area": 36573.9832041031,
+   "cut": 1183.8678593507993
+  }
+ },
+ "tests/parts/20-bracket-holes-moved-4.5.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 27,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 50,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 6,
+   "area": 4536.278294821973,
+   "cut": 467.72970381212394
+  }
+ },
+ "tests/parts/m1-corner-holes.step": {
+  "isSheet": true,
+  "t": 3,
+  "faces": 10,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 4546.126638617287,
+   "cut": 393.0311180212069
+  }
+ },
+ "tests/parts/m2-base-hole.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 12,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 2,
+   "area": 3190.088108110767,
+   "cut": 280.0022598724152
+  }
+ },
+ "tests/parts/m3-two-ears.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 22,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 20,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 20,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 4,
+   "area": 3690.0675773403536,
+   "cut": 387.5624029220902
+  }
+ },
+ "tests/parts/r01-odd-thickness.step": {
+  "isSheet": true,
+  "t": 1.35,
+  "faces": 10,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 30,
+    "direction": "down",
+    "Kf": 0.33643937264016877,
+    "BA": 3.069639426681026
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 2042.089182800431,
+   "cut": 196.1392788533622
+  }
+ },
+ "tests/parts/r02-three-radii.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 18,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 25,
+    "angle": 45,
+    "length": 40,
+    "direction": "up",
+    "Kf": 0.5,
+    "BA": 20.420352248333657
+   },
+   {
+    "id": 1,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   },
+   {
+    "id": 2,
+    "Ri": 0.6,
+    "angle": 90,
+    "length": 40,
+    "direction": "up",
+    "Kf": 0.1942803136799156,
+    "BA": 1.5528274022708815
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 6245.431596664448,
+   "cut": 392.2715798332221
+  }
+ },
+ "tests/parts/r03-short-hem.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 0.5,
+    "angle": 180,
+    "length": 80,
+    "direction": "down",
+    "Kf": 0.318056407492342,
+    "BA": 2.57
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 80,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 2.935854172127024
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 5760.468333770164,
+   "cut": 304.0117083442542
+  }
+ },
+ "tests/parts/r04-deep-channel.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 60,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 60,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 6434.634923940584,
+   "cut": 334.48783079801933
+  }
+ },
+ "tests/parts/r05-narrow-relief.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 22,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90.000000007162,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266337727
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 5178.424410595114,
+   "cut": 363.5252205276755
+  }
+ },
+ "tests/parts/r06-flat-overlap.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 28,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 58,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 20,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 2,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 20,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 3,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 30,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 7321.610585536619,
+   "cut": 486.97566159603866
+  }
+ },
+ "tests/parts/r11-cup-side-hole.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 12,
+  "bends": [],
+  "drawnWalls": 1,
+  "flat": {
+   "outer": 1,
+   "inner": 1,
+   "area": 5528.797647884349,
+   "cut": 273.75088481164005
+  }
+ },
+ "tests/parts/r12-milled-pocket.step": {
+  "isSheet": true,
+  "t": 3,
+  "faces": 11,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 6000,
+   "cut": 320
+  }
+ },
+ "tests/parts/r15-small-hole.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 9,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 3098.576025008092,
+   "cut": 294.00375638790996
+  }
+ },
+ "tests/parts/r17-square-tube.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 18,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 3,
+    "angle": 90,
+    "length": 80,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   },
+   {
+    "id": 1,
+    "Ri": 3,
+    "angle": 90,
+    "length": 80,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   },
+   {
+    "id": 2,
+    "Ri": 3,
+    "angle": 90,
+    "length": 80,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   },
+   {
+    "id": 3,
+    "Ri": 3,
+    "angle": 90,
+    "length": 80,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 2,
+   "inner": 0,
+   "area": 0,
+   "cut": 513.1085180303144
+  }
+ },
+ "tests/parts/r21-two-plates.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 13,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 3200,
+   "cut": 240
+  }
+ },
+ "tests/parts/s01-dp600-hat.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 27,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 3,
+    "angle": 90,
+    "length": 60,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   },
+   {
+    "id": 1,
+    "Ri": 3,
+    "angle": 90,
+    "length": 60,
+    "direction": "up",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   },
+   {
+    "id": 2,
+    "Ri": 3,
+    "angle": 90,
+    "length": 60,
+    "direction": "up",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   },
+   {
+    "id": 3,
+    "Ri": 3,
+    "angle": 90,
+    "length": 60,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 5.871708344254048
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 5,
+   "area": 8942.91504224541,
+   "cut": 584.8215773940087
+  }
+ },
+ "tests/parts/s02-tapped-bracket.step": {
+  "isSheet": true,
+  "t": 4,
+  "faces": 17,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 4,
+    "angle": 90,
+    "length": 80,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 8.32522053201295
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 7,
+   "area": 10316.833523519628,
+   "cut": 570.9629438359214
+  }
+ },
+ "tests/parts/s06-countersunk-sharp.step": {
+  "isSheet": true,
+  "t": 2.5,
+  "faces": 26,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 5,
+   "area": 5429.289269360162,
+   "cut": 521.0345721240708
+  }
+ },
+ "tests/parts/s07-hem-open.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 0.5,
+    "angle": 180,
+    "length": 120,
+    "direction": "down",
+    "Kf": 0.318056407492342,
+    "BA": 2.57
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 120,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 2.935854172127024
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 9540.702500655258,
+   "cut": 399.0117083442542
+  }
+ },
+ "tests/parts/s07b-hem-closed.step": {
+  "isSheet": true,
+  "t": 1,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 0.1,
+    "angle": 180,
+    "length": 120,
+    "direction": "down",
+    "Kf": 0.46340849854530963,
+    "BA": 1.7700000000000002
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 120,
+    "direction": "down",
+    "Kf": 0.3690228147639203,
+    "BA": 2.935854172127024
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 9444.702500655227,
+   "cut": 397.41170834425293
+  }
+ },
+ "tests/parts/s08-joggle.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 16,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 45,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 2.0813051330032377
+   },
+   {
+    "id": 1,
+    "Ri": 2,
+    "angle": 45.0000000000203,
+    "length": 40,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 2.081305133004177
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 2,
+   "area": 2982.791372692629,
+   "cut": 287.4162213590847
+  }
+ },
+ "tests/parts/s09-lipped-channel.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 22,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 150,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 150,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 2,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 150,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 3,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 150,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 19273.1746197029,
+   "cut": 556.9756615960392
+  }
+ },
+ "tests/parts/s10-contact-spring.step": {
+  "isSheet": true,
+  "t": 0.25,
+  "faces": 19,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 0.4,
+    "angle": 90,
+    "length": 4,
+    "direction": "down",
+    "Kf": 0.3760299956639812,
+    "BA": 0.7759851647063793
+   },
+   {
+    "id": 1,
+    "Ri": 0.4,
+    "angle": 60.000000000016065,
+    "length": 4,
+    "direction": "up",
+    "Kf": 0.3760299956639812,
+    "BA": 0.5173234431377247
+   },
+   {
+    "id": 2,
+    "Ri": 0.6,
+    "angle": 59.99999999996777,
+    "length": 4,
+    "direction": "up",
+    "Kf": 0.42005281042790155,
+    "BA": 0.7382880993308988
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 1,
+   "area": 68.52047384987264,
+   "cut": 48.28679865973646
+  }
+ },
+ "tests/parts/s11-rail-1200.step": {
+  "isSheet": true,
+  "t": 1.5,
+  "faces": 26,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 1200,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   },
+   {
+    "id": 1,
+    "Ri": 1.5,
+    "angle": 90,
+    "length": 1200,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 3.121957699504857
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 12,
+   "area": 88331.07839466352,
+   "cut": 2887.5811848616413
+  }
+ },
+ "tests/parts/s12-thick-lug.step": {
+  "isSheet": true,
+  "t": 10,
+  "faces": 13,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 10,
+    "angle": 90,
+    "length": 80,
+    "direction": "up",
+    "Kf": 0.325,
+    "BA": 20.81305133003238
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 3,
+   "area": 12655.427359051902,
+   "cut": 693.1510526404436
+  }
+ },
+ "tests/parts/s13-thin-cup.step": {
+  "isSheet": true,
+  "t": 0.8,
+  "faces": 12,
+  "bends": [],
+  "drawnWalls": 1,
+  "flat": {
+   "outer": 1,
+   "inner": 1,
+   "area": 24158.71443874004,
+   "cut": 590.2736163329689
+  }
+ },
+ "tests/parts/s15-tall-clevis.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 14,
+  "bends": [
+   {
+    "id": 0,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   },
+   {
+    "id": 1,
+    "Ri": 2,
+    "angle": 90,
+    "length": 40,
+    "direction": "down",
+    "Kf": 0.325,
+    "BA": 4.162610266006475
+   }
+  ],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 0,
+   "area": 8893.008821280519,
+   "cut": 524.6504410640262
+  }
+ },
+ "tests/parts/s16-slot-end.step": {
+  "isSheet": true,
+  "t": 2,
+  "faces": 14,
+  "bends": [],
+  "drawnWalls": 0,
+  "flat": {
+   "outer": 1,
+   "inner": 2,
+   "area": 6863.789421867569,
+   "cut": 474.83892456699414
+  }
+ }
+}

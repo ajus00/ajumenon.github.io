@@ -1,201 +1,102 @@
-// Process selection, progressive-die station plan, forces and cost-vs-volume model.
+// Ways to make the part: what each one needs, what it costs a part and in tooling, and which one is cheapest at a volume.
 import * as Mt from './materials.js';
+import { cash } from './money.js';
 import { G } from './geom2d.js';
+import { isHem } from './sheet.js';
+import { PRICES, FORMING, MAXBLANK, SCRAP, blankDie, formDie, drawDie, leadWeeks, spread } from './cost.js';
+import { quickPress } from './press.js';
 
-export const DEFAULT_RATES = {
-  currency: 'USD', laser: 110, turret: 85, brake: 75, press: 120, smallPress: 75, transfer: 180, deburr: 45, roll: 150, fine: 160, hydro: 95,
-  years: 5, batchMonths: 1, scrapCredit: null,
-};
-const MATF = { steel: 1, ahss: 1.4, stainless: 1.3, aluminium: 1, copper: 1, titanium: 1.6 };
-const SCRAP = { steel: 0.12, ahss: 0.12, stainless: 0.35, aluminium: 0.35, copper: 0.6, titanium: 0.2 };
-const PRESS_STD = [10, 16, 25, 40, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000];
+// dollars an hour; press: empty means by the size of the press (press.js)
+export const DEFAULT_RATES = { currency: 'USD', laser: 110, turret: 85, brake: 75, press: null, smallPress: 75, transfer: null, deburr: 45, roll: 150, fine: 160, hydro: 95, years: 5, scrapCredit: null, scale: 1 };
+// how a process cuts and bends: the rules follow it
+export const ROUTE = { laser: ['brake', 'laser'], turret: ['brake', 'die'], compound: ['brake', 'die'], line: ['die', 'die'], prog: ['die', 'die'], transfer: ['die', 'die'], fine: ['die', 'die'], roll: ['die', 'die'], 'draw-single': ['die', 'die'], hydro: ['die', 'laser'] };
 
-export function summarise(an, design, meas, ctx) {
-  const t = ctx.t, mat = ctx.mat;
-  const holes = ctx.draw ? ctx.draw.holes.map(h => ({ id: h.id, type: 'round', d: h.d, w: h.d, l: h.d, per: Math.PI * h.d, loc: h.loc })) : meas.holes;
-  const bends = design.bends;
-  const flat = !bends.length;
-  const fb = meas.minRect; const L = Math.max(fb.w, fb.h), W = Math.min(fb.w, fb.h);
-  const size3 = an.bbox ? [an.bbox.max[0] - an.bbox.min[0], an.bbox.max[1] - an.bbox.min[1], an.bbox.max[2] - an.bbox.min[2]] : [L, W, t];
-  const drawn = ctx.draw || null;
-  // bend groups: direction + orientation (parallel / perpendicular)
-  const groups = [];
-  for (const b of bends) { const ang = Math.atan2(b.dir[1], b.dir[0]); let g = groups.find(g => g.dirn === b.direction && Math.abs(Math.sin(g.ang - ang)) < 0.2); if (g) g.bends.push(b); else groups.push({ dirn: b.direction, ang, bends: [b] }); }
-  const sizes = [...new Set(holes.filter(h => h.type === 'round').map(h => Math.round(h.d * 10) / 10))];
-  const nonStd = holes.filter(h => h.type !== 'round').length;
-  // roll-formable: all bends parallel and running full length
-  let rollable = bends.length >= 1 && groups.every(g => Math.abs(Math.sin(g.ang - groups[0].ang)) < 0.05);
-  if (rollable) { const lenAlong = Math.max(...bends.map(b => b.length)); rollable = bends.every(b => b.length > 0.95 * lenAlong) && lenAlong > 250; }
-  return { t, mat, flat, L, W, area: meas.area, cut: meas.cut, holes, nHoles: holes.length, sizes, nonStd, bends, groups, size3, drawn, rollable, formed: an.formedFraction > 0.02, hemCount: bends.filter(b => b.angle > 135).length };
+export function summarise(an, design, meas, ctx, part = null) {
+  const t = ctx.t, mat = ctx.mat, drawn = ctx.draw || null, bends = design.bends, off = new Set(meas.offsets.map(d => d.b)), tabs = new Set(meas.features.filter(f => f.kind === 'lance').map(f => f.bend));
+  const holes = drawn ? drawn.holes.map(h => ({ id: h.id, type: 'round', d: h.d, w: h.d, l: h.d, per: Math.PI * h.d, loc: h.loc })) : meas.holes, fb = meas.minRect, L = Math.max(fb.w, fb.h), W = Math.min(fb.w, fb.h);
+  const size3 = an.bbox ? [0, 1, 2].map(i => an.bbox.max[i] - an.bbox.min[i]) : [L, W, t];
+  // bends that one form die makes in one hit: parallel, and folded the same way
+  const groups = []; for (const b of bends) { if (off.has(b.id) || tabs.has(b.id)) continue; const ang = Math.atan2(b.dir[1], b.dir[0]), g = groups.find(q => q.dirn === b.direction && Math.abs(Math.sin(q.ang - ang)) < 0.2); if (g) g.bends.push(b); else groups.push({ dirn: b.direction, ang, bends: [b] }); }
+  const sizes = [...new Set(holes.filter(h => h.type === 'round').map(h => Math.round(h.d * 10) / 10))], hems = bends.filter(b => isHem(b.angle)).length;
+  // constant profile along the whole length
+  let rollable = bends.length > 1 && groups.every(g => Math.abs(Math.sin(g.ang - groups[0].ang)) < 0.05); if (rollable) { const l = Math.max(...bends.map(b => b.length)); rollable = bends.every(b => b.length > 0.95 * l) && l > 250; }
+  const wraps = part ? part.bends.flatMap(b => (b.kids || []).filter(k => k.up === b.up && b.ang + k.ang > 95 && !isHem(k.ang))).length : 0;
+  // formed features; equal ones share a tool outside a die
+  const forms = [...meas.features.filter(f => f.kind !== 'unknown').map(f => f.kind), ...holes.filter(h => h.sink || h.bore).map(() => 'sink')], kinds = [...new Set([...meas.features.filter(f => f.kind !== 'unknown' && f.kind !== 'lance').map(f => `${f.kind}|${f.w.toFixed(1)}|${f.l.toFixed(1)}`), ...holes.filter(h => h.sink || h.bore).map(h => `sink|${h.w.toFixed(1)}`)])].map(k => k.split('|')[0]);
+  return { t, mat, flat: !bends.length && !drawn, L, W, area: meas.area, cut: meas.cut, outer: meas.shape.outer, holes, nHoles: holes.length, starts: holes.length + (meas.shapes || []).reduce((n, x) => n + x.cut.length + x.slit.length, 0), sizes, bends, groups, size3, drawn, rollable, hems, wraps, forms, shapes: forms.filter(k => k !== 'lance'), kinds, offsets: meas.offsets.length, drill: design.drill || new Set(), strokes: Math.max(0, meas.strokes.length - meas.offsets.length + hems) };
+}
+// how hard every bend presses on a press brake
+export const brakePlan = S => S.bends.map(b => { const V = Mt.pickVDie(S.mat, S.t, b.R).V, F = Math.max(Mt.bendForce(S.mat, S.t, b.length, V, 'v'), isHem(b.angle) ? Mt.hemForce(S.mat, S.t, b.length, b.R) : 0); return { bend: b.id, V, F: F / 1000, perMeter: F / b.length }; });
+
+// what the rules add to a route: bends to hit again, holes made after bending, holes to drill
+export function workOf(issues) {
+  const strike = new Set(), late = []; let short = 0; for (const i of issues) { if (i.add === 'restrike') for (const b of i.bends || []) strike.add(b); if (i.add === 'late' && i.how) for (const w of i.wheres.length ? i.wheres : [i.where]) if (!late.some(x => x.hole === w.hole)) late.push({ hole: w.hole, how: i.how }); if (i.code === 'flange-short') short += i.count; }
+  return { strike: [...strike], late, short, stop: issues.some(i => i.stop) };
 }
 
-export function stationPlan(S, design, meas, ctx) {
-  const st = [];
-  const t = S.t; const holes = S.holes;
-  if (S.drawn) {
-    const dr = S.drawn;
-    st.push({ op: 'pierce', name: 'Pilot holes', holes: [] });
-    st.push({ op: 'lance', name: 'Lance carrier (hourglass relief)' });
-    dr.stages.forEach((s, i) => st.push({ op: 'draw', stage: i, name: i ? `Redraw ${i} (β ${s.beta.toFixed(2)})` : `First draw (β ${s.beta.toFixed(2)})` }));
-    st.push({ op: 'restrike', name: 'Restrike radii and flange' });
-    const ph = holes.filter(h => h.loc !== 'wall'), wh = holes.filter(h => h.loc === 'wall');
-    if (ph.length) st.push({ op: 'pierce', name: 'Pierce holes after drawing', holes: ph.map(h => h.id) });
-    if (wh.length) st.push({ op: 'cam', name: 'Cam-pierce side holes', holes: wh.map(h => h.id) });
-    st.push({ op: 'cut', name: dr.flangeD ? 'Trim flange and cut off' : 'Trim rim and cut off' });
-    return st;
-  }
-  const pafm = holes.filter(h => design.pafm && design.pafm.has(h.id));
-  const normal = holes.filter(h => !pafm.includes(h));
-  // split piercing if holes are crowded (web < 3t + 2 mm between punches in one station)
-  const crowded = meas.pairs.some(p => p.d < 3 * t + 2);
-  st.push({ op: 'pierce', name: 'Pilots and pierce', holes: crowded ? normal.filter((_, i) => i % 2 === 0).map(h => h.id) : normal.map(h => h.id) });
-  if (crowded && normal.length > 1) st.push({ op: 'pierce', name: 'Pierce (second set)', holes: normal.filter((_, i) => i % 2 === 1).map(h => h.id) });
-  const conc = concaveCorners(meas.shape.outer);
-  st.push({ op: 'trim', name: 'Notch and trim outline', part: 1 });
-  if (conc > 8) st.push({ op: 'trim', name: 'Trim outline (second step)', part: 2 });
-  if (S.drawn) { S.drawn.stages.forEach((s, i) => st.push({ op: 'draw', name: i ? `Redraw ${i} (β ${s.beta.toFixed(2)})` : `First draw (β ${s.beta.toFixed(2)})` })); st.push({ op: 'form', name: 'Restrike / size' }); }
-  if (S.groups.length) st.push({ op: 'idle', name: 'Idle' });
-  const order = S.groups.slice().sort((a, b) => Math.min(...b.bends.map(x => depthOf(design, x))) - Math.min(...a.bends.map(x => depthOf(design, x))));
-  for (const g of order) {
-    const big = g.bends.some(b => b.angle > 95);
-    if (big) st.push({ op: 'form', name: `Pre-form ${g.dirn} (${g.bends.map(b => b.id + 1).join(', ')})`, bends: g.bends.map(b => b.id), frac: 0.5 });
-    st.push({ op: 'form', name: `Form ${g.dirn} bend${g.bends.length > 1 ? 's' : ''} ${g.bends.map(b => b.id + 1).join(', ')}`, bends: g.bends.map(b => b.id), frac: 1 });
-    if (g.bends.some(b => b.angle > 135)) st.push({ op: 'form', name: 'Flatten hem', bends: g.bends.map(b => b.id), frac: 1 });
-  }
-  if (pafm.length) st.push({ op: 'cam', name: 'Cam-pierce after forming', holes: pafm.map(h => h.id) });
-  const needRestrike = S.bends.some(b => Mt.springback(S.mat, t, b.R, b.angle).dAng > 3 || b.R < 0.5 * t);
-  if (needRestrike) st.push({ op: 'form', name: 'Restrike (angle control)' });
-  st.push({ op: 'cut', name: 'Cut-off and eject' });
-  return st;
-}
-function depthOf(design, b) { return design.an.chainOf(b.node).length; }
-function concaveCorners(P) { let c = 0; const n = P.length; for (let i = 0; i < n; i++) { const a = P[(i - 1 + n) % n], b = P[i], d = P[(i + 1) % n]; const cr = (b[0] - a[0]) * (d[1] - b[1]) - (b[1] - a[1]) * (d[0] - b[0]); const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(d[0] - b[0], d[1] - b[1]); if (l1 > 0.5 && l2 > 0.5 && cr < -0.3 * l1 * l2) c++; } return c; }
+// strips: the quick strip layouts; est: price of a progressive die before the strip is designed; work(route, cut): what the rules add
+export function processOptions(S, { strips, est, ctx, work, drill = 0 }) {
+  const R = { ...DEFAULT_RATES, ...(ctx.rates || {}) }, m = S.mat, t = S.t, drawn = S.drawn, list = [], diag = Math.hypot(S.L, S.W), size = [S.L, S.W], blankUtil = strips.blank.best.util, sheetUtil = Math.min(0.88, blankUtil + 0.06);
+  const credit = R.scrapCredit != null && R.scrapCredit !== '' ? +R.scrapCredit : (SCRAP[m.group] || 0.15), net = S.area * t * m.rho * 1e-9, metal = u => { const g = net / Math.max(0.05, u); return g * m.price - (g - net) * m.price * credit; }, scale = +R.scale || 1, n = (k, a, b = a + 's') => `${k} ${k === 1 ? a : b}`;
+  const pressOf = (kN, L = S.L + 290, W = S.W + 250) => { const q = quickPress({ kN, L, W, H: 300, free: 30, p: 200 }, ctx.presses, scale); return { ...q, rate: R.press || Math.max(R.smallPress, q.rate) }; };
+  // o: { id, name, no: reasons against it, tools: [{ name, v, how }], util, steps: [{ name, s, rate, what }], extra: dollars a part, setup, weeks, note }
+  const add = o => {
+    const [route, cut] = ROUTE[o.id], tool = (o.tools || []).reduce((a, x) => a + x.v, 0), cycle = o.steps.reduce((a, x) => a + x.s * x.rate / 3600, 0) + (o.extra || 0), q = { route, cut, ...o, ok: !o.no.length, why: o.no, tool, mat: metal(o.util), cycle };
+    q.batch = V => Math.max(25, Math.min(20000, V / 12)); q.piece = V => q.mat + q.cycle + q.setup / q.batch(V); q.unit = V => q.piece(V) + q.tool / Math.max(1, V * R.years); q.range = spread({ tool, feats: S.forms.length, mat: m, sure: ctx.sure !== false }); list.push(q); return q;
+  };
+  const extras = W => { const k = W.late.filter(x => x.how !== 'station').length + drill; return k * PRICES.drill; }, small = (w, k) => S.kinds.map(x => ({ name: `Form tool: ${x === 'sink' ? 'countersink' : x}`, v: (FORMING[x] || 2000) * k, how: w }));
 
-export function forces(S, design, meas, stations) {
-  const m = S.mat, t = S.t; const kN = x => x / 1000;
-  const holeCut = h => h.per;
-  const st = stations.map(s => {
-    let F = 0, note = '';
-    if (s.op === 'pierce' || s.op === 'cam') { const L = (s.holes || []).reduce((a, id) => a + holeCut(S.holes.find(h => h.id === id)), 0) + (s.name.startsWith('Pilot') ? 2 * Math.PI * Math.max(3, 2 * t) : 0); F = Mt.cutForce(m, t, L) * 1.1; note = `${L.toFixed(0)} mm cut`; }
-    else if (s.op === 'trim') { const L = G.perimeter(meas.shape.outer) * (s.part === 2 ? 0.4 : 0.6); F = Mt.cutForce(m, t, L) * 1.1; note = `${L.toFixed(0)} mm cut`; }
-    else if (s.op === 'cut' && !S.drawn) { const L = Math.min(S.W, 60) + 2 * t; F = Mt.cutForce(m, t, L) * 1.1; note = 'carrier tabs'; }
-    else if (s.op === 'form' && s.bends) { F = s.bends.reduce((a, id) => { const b = S.bends.find(x => x.id === id); const Wd = b.R + 2 * t + 2 * t; return a + Mt.bendForce(m, t, b.length, Wd, 'wipe') * 1.3; }, 0) * (s.frac || 1); note = 'wipe form + pad'; }
-    else if (s.op === 'draw' && S.drawn) { const g = S.drawn.stages[s.stage || 0]; F = Math.PI * g.to * t * m.Rm * Math.max(0.3, g.beta - 0.7) + S.drawn.BHF * (s.stage ? 0.5 : 1); note = s.stage ? 'redraw + holder' : 'draw + blank holder'; }
-    else if (s.op === 'lance') { const L = Math.PI * S.drawn.Dblank * 0.6; F = Mt.cutForce(m, t, L); note = `${L.toFixed(0)} mm lance`; }
-    else if (s.op === 'restrike') { F = 0.6 * Math.PI * S.drawn.d * t * m.Rm; note = 'sizing'; }
-    else if (s.op === 'cut' && S.drawn) { const L = Math.PI * (S.drawn.flangeD || S.drawn.d); F = Mt.cutForce(m, t, L) * 1.1; note = `${L.toFixed(0)} mm trim`; }
-    else if (s.op === 'form') { F = (S.bends.reduce((a, b) => a + Mt.bendForce(m, t, b.length, b.R + 4 * t, 'wipe'), 0) || 0) * 1.5; note = 'restrike'; }
-    return { ...s, F: kN(F), note };
-  });
-  const total = st.reduce((a, s) => a + s.F, 0) * 1.15; // +15 % strippers / springs
-  const tonnes = total / 9.81;
-  const press = PRESS_STD.find(p => p >= tonnes * 1.25) || Math.ceil(tonnes * 1.25);
-  const brake = S.bends.map(b => { const vd = Mt.pickVDie(m, t, b.R); const F = Mt.bendForce(m, t, b.length, vd.V, 'v'); return { bend: b.id, V: vd.V, F: kN(F), tonnes: F / 9810, perMeter: F / 9810 / (b.length / 1000) }; });
-  return { stations: st, totalKN: total, tonnes, press, brake };
-}
-
-// ---------- cost model ----------
-export function processOptions(S, design, meas, strips, stations, frc, ctx) {
-  const R = { ...DEFAULT_RATES, ...(ctx.rates || {}) }; const m = S.mat, t = S.t;
-  const S100 = Math.max(0.3, Math.sqrt(S.L * S.W) / 100);
-  const fm = MATF[m.group] || 1, ft = 1 + 0.12 * Math.max(0, t - 2);
-  const scrapCredit = R.scrapCredit != null ? R.scrapCredit : (SCRAP[m.group] || 0.15);
-  const massOf = A => A * t * m.rho * 1e-9; // kg
-  const netMass = massOf(S.area);
-  const matCost = util => { const gross = netMass / Math.max(0.05, util); return gross * m.price - (gross - netMass) * m.price * scrapCredit; };
-  const blankUtil = strips.blank ? strips.blank.best.util : 0.7;
-  const progUtil = strips.prog ? strips.prog.best.util : 0.6;
-  const sheetUtil = Math.min(0.88, blankUtil + 0.06);
-  const v = Mt.laserSpeed(m.cutSpeed, t);
-  const nPierce = S.nHoles + 1;
-  const laserT = S.cut / v + nPierce * (0.3 + 0.35 * t) + 4;
-  const brakeT = S.bends.length ? S.bends.length * 10 + 8 + 0.004 * Math.hypot(S.L, S.W) : 0;
-  const deburrT = Math.max(8, 0.02 * S.cut);
-  const hits = S.holes.reduce((a, h) => a + (h.type === 'round' ? 1 : Math.ceil(h.per / 6)), 0) + Math.ceil(G.perimeter(meas.shape.outer) / 30);
-  const turretT = hits * 0.6 + 6;
-  const nGroups = S.groups.length;
-  const nSt = stations.length; const nOps = stations.filter(s => s.op !== 'idle').length;
-  const pitch = strips.prog ? strips.prog.best.p : S.L;
-  const spm = Math.min(120, Math.max(15, 9000 / (pitch + 50))) * (nGroups || S.drawn ? 0.8 : 1);
-  const issues = ctx.issues || [];
-  const shortFl = issues.some(i => i.code === 'flange-short');
-  const specials = S.sizes.filter(d => !STDP.includes(Math.round(d * 10) / 10)).length;
-  const out = [];
-  const add = (o) => { o.piece = (Vol) => { const batch = Math.max(25, Math.min(20000, Vol / 12)); return o.mat + o.cycle + o.setup / batch; }; o.unit = (Vol) => o.piece(Vol) + o.tool / Math.max(1, Vol * R.years); out.push(o); };
-  const drawn = S.drawn;
-  const maxLaser = Mt.laserMaxT(m.cutSpeed);
-  // 1 laser + brake
-  {
-    const ok = !drawn && t <= maxLaser && S.L <= 3000 && S.W <= 1500;
-    const why = []; if (drawn) why.push('drawn shape cannot be made by cutting and bending'); if (t > maxLaser) why.push(`over ${maxLaser} mm for this material`);
-    if (shortFl) why.push('short flanges need special brake tooling');
-    add({ id: 'laser', name: S.bends.length ? 'Laser cut + press brake' : 'Laser cutting', ok, why, tool: (S.formed ? 3000 : 0) + (shortFl ? 2500 : 0), mat: matCost(sheetUtil), util: sheetUtil, cycle: laserT * R.laser / 3600 + brakeT * R.brake / 3600 + deburrT * R.deburr / 3600 + (S.formed ? 12 * R.brake / 3600 : 0), setup: 0.2 * R.laser + (S.bends.length ? (0.25 + 0.08 * S.bends.length) * R.brake : 0), times: { laser: laserT, brake: brakeT, deburr: deburrT }, lead: '1–2 weeks', note: 'No hard tooling; best for prototypes and low volumes.' });
+  // ---- cut flat, then bend on a press brake ----
+  const B = work('brake', 'laser'), Bd = work('brake', 'die'), brakeS = S.bends.length ? S.strokes * 10 + 8 + 0.004 * diag : 0, brake = brakeS ? [{ name: 'Press brake', s: brakeS, rate: R.brake, what: n(S.strokes, 'stroke') }] : [], brakeSet = S.bends.length ? (0.25 + 0.08 * S.strokes) * R.brake : 0;
+  const special = W => [...(W.short ? [{ name: 'Brake tool for short flanges', v: 2500, how: 'special order' }] : []), ...(S.offsets ? [{ name: 'Offset tool for the press brake', v: 1200, how: 'both bends in one stroke' }] : []), ...(S.hems ? [{ name: 'Hemming tool for the press brake', v: 1500, how: '30° punch and flattening die' }] : [])], byHand = S.shapes.length ? [{ name: 'Forming on a small press', s: 6 * S.shapes.length, rate: R.smallPress, what: n(S.shapes.length, 'feature') }] : [];
+  const hard = Mt.hemTooHard(m, t, S.bends), tooWide = [...(S.wraps && Math.min(...S.bends.map(b => b.length)) > 3000 ? ['longer than a press brake'] : []), ...(hard ? [hard] : [])], notDrawn = drawn ? ['a drawn shape cannot be cut and bent'] : [], thick = (max, what) => (t > max ? [`${t.toFixed(t % 1 ? 1 : 0)} mm is thicker than the ${max} mm ${what}`] : []), long = (max, what) => (S.L > max ? [`the blank is ${Math.round(S.L)} mm long, ${what} ${max} mm`] : []);
+  { const v = Mt.laserSpeed(m.cutSpeed, t), s = S.cut / v + (S.starts + 1) * (0.3 + 0.35 * t) + 4;
+    add({ id: 'laser', name: S.bends.length ? 'Laser cutting and press brake' : 'Laser cutting', say: S.bends.length ? 'laser cutting and a press brake' : 'laser cutting', no: [...notDrawn, ...thick(Mt.laserMaxT(m.cutSpeed), 'a 4 kW laser cuts well'), ...long(3000, 'the machine takes'), ...tooWide], tools: [...special(B), ...small('simple tool for a hand-fed press', 0.6)], util: sheetUtil, steps: [{ name: 'Laser', s, rate: R.laser, what: `${Math.round(S.cut)} mm of cut` }, ...brake, { name: 'Deburring', s: Math.max(8, 0.02 * S.cut), rate: R.deburr, what: 'by hand or in a drum' }, ...byHand], extra: extras(B), setup: 0.2 * R.laser + brakeSet, weeks: [1, 2 + (S.kinds.length || B.short ? 2 : 0)], note: 'No hard tooling, so changes are free. Best for prototypes and small volumes.' }); }
+  { const max = m.group === 'stainless' ? 4 : m.group === 'titanium' || m.group === 'ahss' ? 3 : 6, dMin = Math.max(Mt.minPunchDia(m, t), 0.8 * t), hits = S.holes.reduce((a, h) => a + (h.type === 'round' ? 1 : Math.ceil(h.per / 6)), 0) + Math.ceil(G.perimeter(S.outer) / 30), odd = S.sizes.filter(d => !COMMON.includes(d)).length;
+    add({ id: 'turret', name: S.bends.length ? 'Punching machine and press brake' : 'Punching machine', say: S.bends.length ? 'a punching machine and a press brake' : 'a punching machine', no: [...notDrawn, ...thick(max, 'the machine punches'), ...long(2500, 'the machine takes'), ...(S.holes.some(h => h.w < dMin && !S.drill.has(h.id)) ? [`holes below Ø${(Math.ceil(dMin * 10 - 1e-6) / 10).toFixed(1)} mm break the punch`] : []), ...tooWide], tools: [...(odd ? [{ name: 'Special punches', v: 400 * odd, how: n(odd, 'size') }] : []), ...special(Bd), ...small('forming tool for the turret', 0.4)], util: sheetUtil * 0.97, steps: [{ name: 'Punching', s: hits * 0.6 + 6, rate: R.turret, what: n(hits, 'hit') }, ...brake, { name: 'Deburring', s: Math.max(5, 0.012 * S.cut), rate: R.deburr, what: 'in a drum' }], extra: extras(Bd), setup: 0.4 * R.turret + brakeSet, weeks: [1, 3], note: `${n(hits, 'hit')} with standard punches. Collars, louvres and embosses can be formed on the same machine.` }); }
+  // ---- blanking die: hole and outline in one stroke when there is enough die steel between them ----
+  if (!drawn) {
+    const wall = Math.min(Infinity, ...S.holes.map(h => (h.edge ? h.edge.d : Infinity))), one = S.nHoles && wall >= 2.5 * t, die = blankDie(S.outer, S.holes, m, t, one), P = pressOf(die.F.total, die.bed[0], die.bed[1]), no = [...thick(10, 'a blanking die takes'), ...long(MAXBLANK, 'one blanking die takes up to'), ...tooWide];
+    add({ id: 'compound', name: S.bends.length ? 'Blanking die and press brake' : 'Blanking die', say: S.bends.length ? 'a blanking die and a press brake' : 'a blanking die', no, tools: [...die.lines, ...special(Bd), ...small('simple tool for a hand-fed press', 0.6)], util: blankUtil, steps: [{ name: 'Blanking', s: 3.5, rate: P.rate, what: `${P.press ? P.press.t + ' t press' : 'press'}, coil fed` }, ...brake, ...byHand], extra: extras(Bd), setup: 0.75 * P.rate + brakeSet, weeks: leadWeeks({ nSt: die.x.nSt, kg: die.kg }, m), kg: die.kg, press: P.press, how: one ? 'compound' : 'blanking', note: one ? 'A compound die cuts holes and outline in one stroke: flat parts, burr on one side.' : S.nHoles ? 'The holes are too close to the edge for one stroke, so they are pierced one station before the blank.' : 'One stroke cuts the blank.' });
   }
-  // 2 turret + brake
-  {
-    const tMax = m.group === 'stainless' ? 4 : m.group === 'titanium' ? 2 : 6;
-    const minD = Mt.minPunchDia(m, t); const tooSmall = S.holes.some(h => (h.type === 'round' ? h.d : h.w) < Math.max(minD, 0.8 * t));
-    const ok = !drawn && t <= tMax && !tooSmall && S.L <= 2500;
-    const why = []; if (drawn) why.push('drawn shape'); if (t > tMax) why.push(`over ${tMax} mm for turret punching`); if (tooSmall) why.push('holes too small to punch');
-    add({ id: 'turret', name: S.bends.length ? 'Turret punch + press brake' : 'Turret punching', ok, why, tool: specials * 400 + (S.formed ? 1800 : 0) + (shortFl ? 2500 : 0), mat: matCost(sheetUtil * 0.97), util: sheetUtil * 0.97, cycle: turretT * R.turret / 3600 + brakeT * R.brake / 3600 + deburrT * 0.6 * R.deburr / 3600, setup: 0.4 * R.turret + (S.bends.length ? (0.25 + 0.08 * S.bends.length) * R.brake : 0), times: { turret: turretT, brake: brakeT }, lead: '1–3 weeks', note: `${hits} hits per part; louvers and extrusions possible with forming tools.` });
-  }
-  // 3 compound die (+ brake if bent)
-  {
-    const ok = !drawn && S.L <= 600 && t <= 8;
-    const why = []; if (S.L > 600) why.push('blank larger than 600 mm'); if (drawn) why.push('drawn shape');
-    const tool = (4500 + 3500 * S100 + 120 * S.nHoles) * ft * fm + (shortFl ? 2500 : 0);
-    const cyc = (60 / 40 + 2) * R.smallPress / 3600 + brakeT * R.brake / 3600;
-    add({ id: 'compound', name: S.bends.length ? 'Compound blanking die + press brake' : 'Compound blanking die', ok, why, tool, mat: matCost(blankUtil), util: blankUtil, cycle: cyc, setup: 0.75 * R.smallPress + (S.bends.length ? (0.25 + 0.08 * S.bends.length) * R.brake : 0), lead: '4–8 weeks', note: 'Blank and pierce in one stroke: flat, accurate, burr on one side.' });
-  }
-  // 4 line dies (blank die + form dies)
+  // ---- one die for every step, parts moved by hand ----
+  const D = work('die', 'die'), strikes = S.bends.filter(b => D.strike.includes(b.id)), latePress = D.late.filter(x => x.how === 'station').length;
   if (S.bends.length) {
-    const ok = !drawn && S.L <= 1200 && t <= 10;
-    const tool = ((4000 + 3000 * S100 + 100 * S.nHoles) + nGroups * (3500 + 2500 * S100)) * ft * fm;
-    const cyc = (1 + nGroups) * 8 * R.smallPress / 3600;
-    add({ id: 'line', name: 'Blanking die + form dies (line)', ok, why: ok ? [] : ['size or draw'], tool, mat: matCost(blankUtil), util: blankUtil, cycle: cyc, setup: (0.5 + 0.5 * nGroups) * R.smallPress, lead: '6–10 weeks', note: `${1 + nGroups} single-station dies, parts moved by hand or robot.` });
+    const blank = blankDie(S.outer, S.holes, m, t), forms = S.groups.map(g => formDie(g.bends.map(b => b.length), size, m, t, { cams: 0 })); if (S.wraps) forms.push(formDie([Math.max(...S.bends.map(b => b.length))], size, m, t, { cams: S.wraps })); for (let i = 0; i < 2 * S.hems; i++) forms.push(formDie([S.L], size, m, t)); if (strikes.length) forms.push(formDie(strikes.map(b => b.length), size, m, t, { strike: true })); if (S.forms.length) forms.push(formDie([], size, m, t, { forms: S.forms })); if (latePress) forms.push(blankDie(rect(size), [{ per: 60 }], m, t));
+    const dies = [blank, ...forms], P = pressOf(Math.max(...dies.map(d => d.F.total)));
+    add({ id: 'line', name: 'Separate dies', say: 'a separate die for every step', no: [...thick(10, 'a blanking die takes'), ...long(MAXBLANK, 'one blanking die takes up to')], tools: [{ name: 'Blanking die', v: blank.total, how: `about ${Math.round(blank.kg / 10) * 10} kg` }, ...(forms.length ? [{ name: `${n(forms.length, 'form die')}`, v: forms.reduce((s, d) => s + d.total, 0), how: `bends${S.wraps ? `, ${n(S.wraps, 'side cam')}` : ''}${S.hems ? ', hems' : ''}${strikes.length ? ', restrike' : ''}${S.forms.length ? ', formed features' : ''}` }] : [])], util: blankUtil, steps: [{ name: 'Presses, fed by hand', s: 8 * dies.length, rate: P.rate, what: n(dies.length, 'stroke') }], extra: extras({ late: D.late.filter(x => x.how !== 'station') }), setup: 0.5 * dies.length * P.rate, weeks: leadWeeks({ nSt: dies.length, cams: S.wraps, dies: dies.length }, m), press: P.press, note: `${n(dies.length, 'simple die')}; the parts are moved by hand or by a robot.${S.wraps ? ' Closing the C shape needs a side cam.' : ''}` });
   }
-  // 5 progressive die
+  // ---- progressive die: an estimate until the strip is designed ----
+  add({ id: 'prog', name: 'Progressive die', say: 'a progressive die', no: est.no, tools: est.lines, util: est.util, steps: [{ name: 'Press', s: 60 / est.spm / est.out, rate: est.rate, what: `${Math.round(est.spm)} strokes a minute` }], extra: extras({ late: D.late.filter(x => x.how !== 'station') }), setup: 1.5 * est.rate, weeks: leadWeeks({ nSt: est.nSt, draws: drawn ? drawn.stages.length : 0, kg: est.kg }, m), stations: est.nSt, spm: est.spm, quick: true, note: `About ${est.nSt} stations. The strip is worked out next.` });
+  // ---- transfer die: loose parts carried by grippers through one large press ----
   {
-    const stripW = strips.prog ? strips.prog.best.W : S.W;
-    const ok = stripW <= 500 && pitch <= 400 && t <= 6 && (!drawn || (drawn.d <= 80 && t <= 2.5));
-    const why = []; if (stripW > 500) why.push('strip wider than 500 mm'); if (t > 6) why.push('over 6 mm'); if (drawn && !(drawn.d <= 80 && t <= 2.5)) why.push('draw too large for a strip');
-    const tool = (6000 + nSt * (2200 + 3300 * S100)) * ft * fm;
-    add({ id: 'prog', name: 'Progressive die', ok, why, tool, mat: matCost(progUtil), util: progUtil, cycle: (60 / spm) * R.press / 3600, setup: 1.5 * R.press, spm, stations: nSt, lead: '10–16 weeks', note: `${nSt} stations at about ${Math.round(spm)} strokes/min on a ${frc.press} t press.` });
+    const nOp = drawn ? drawn.stages.length + 3 : 1 + S.groups.length + 2 * S.hems + (strikes.length ? 1 : 0) + (S.forms.length ? 1 : 0) + D.late.length + S.wraps, one = drawn ? [blankDie(S.outer, [], m, t), ...drawn.stages.map(s => drawDie(s.to, drawn.H, drawn.F / 1000 + drawn.BHF / 1000, m, t)), blankDie(circle(drawn.flangeD || drawn.d), S.holes, m, t)] : [blankDie(S.outer, S.holes, m, t), ...S.groups.map(g => formDie(g.bends.map(b => b.length), size, m, t)), ...(S.wraps ? [formDie([S.L], size, m, t, { cams: S.wraps })] : []), ...(strikes.length ? [formDie(strikes.map(b => b.length), size, m, t, { strike: true })] : []), ...(S.forms.length ? [formDie([], size, m, t, { forms: S.forms })] : [])];
+    const kN = one.reduce((s, d) => s + d.F.total, 0), P = quickPress({ kN, L: nOp * (S.L + 150) + 200, W: S.W + 250, H: 400, free: 60, p: 200, form: true }, ctx.presses, scale), rate = R.transfer || Math.round(P.rate * 1.3), spm = Math.max(8, Math.min(30, 3000 / (S.L + 50)));
+    add({ id: 'transfer', name: 'Transfer die', say: 'a transfer die', no: [...thick(10, 'a transfer die takes'), ...long(MAXBLANK, 'one blanking die takes up to'), ...(S.L < 60 ? ['parts below 60 mm are hard to grip'] : [])], tools: [{ name: `${n(one.length, 'die')} in one set`, v: one.reduce((s, d) => s + d.total, 0) * 1.1, how: `${n(nOp, 'operation')}` }, { name: 'Grippers and rails', v: 8000 + 600 * nOp, how: 'one set for this part' }], util: blankUtil * (drawn ? 0.95 : 1), steps: [{ name: 'Transfer press', s: 60 / spm, rate, what: `${Math.round(spm)} strokes a minute` }], extra: 0, setup: 2.5 * rate, weeks: leadWeeks({ nSt: nOp + 3, cams: S.wraps, draws: drawn ? drawn.stages.length : 0, dies: one.length }, m), press: P.press, note: `${n(nOp, 'operation')} in one large press. For parts a strip cannot carry.` });
   }
-  // 6 transfer die
-  {
-    const ok = t <= 10 && S.L <= 2000;
-    const tool = (12000 + nOps * (9000 + 9000 * S100)) * ft * fm;
-    const tspm = Math.max(8, Math.min(30, 3000 / (S.L + 50)));
-    add({ id: 'transfer', name: 'Transfer die', ok, why: ok ? [] : ['size'], tool, mat: matCost(blankUtil * (drawn ? 0.95 : 1)), util: blankUtil, cycle: (60 / tspm) * R.transfer / 3600, setup: 2.5 * R.transfer, lead: '14–22 weeks', note: `${nOps} operations; suits large or deep-drawn parts the strip cannot carry.` });
-  }
-  // 7 fine blanking (flat only)
-  if (S.flat && !drawn) {
-    const ok = t >= 1 && t <= 15 && S.L <= 400;
-    add({ id: 'fine', name: 'Fine blanking', ok, why: ok ? [] : ['thickness or size outside 1–15 mm / 400 mm'], tool: ((4500 + 3500 * S100 + 120 * S.nHoles) * 1.9) * ft * fm, mat: matCost(blankUtil * 0.9), util: blankUtil * 0.9, cycle: (60 / 35) * R.fine / 3600, setup: 1.5 * R.fine, lead: '10–14 weeks', note: 'Fully sheared, square edges and tight flatness; choose when edges are functional.' });
-  }
-  // 8 roll forming
-  if (S.rollable) {
-    const len = Math.max(...S.bends.map(b => b.length));
-    add({ id: 'roll', name: 'Roll forming (pre-punched coil)', ok: true, why: [], tool: (2 * S.bends.length + 4) * 4500 + 8000 + S.nHoles * 150, mat: matCost(0.97), util: 0.97, cycle: (len / 1000 / 15 * 60 + 1.5) * R.roll / 3600, setup: 3 * R.roll, lead: '12–16 weeks', note: 'Constant profile along the length; holes punched in line.' });
-  }
-  // 9 drawn part extras
+  if (S.flat) { const die = blankDie(S.outer, S.holes, m, t, true); add({ id: 'fine', name: 'Fine blanking', say: 'fine blanking', no: [...thick(15, 'fine blanking takes'), ...long(400, 'fine blanking takes up to'), ...(t < 1 ? ['below 1 mm it brings nothing'] : [])], tools: die.lines.map(l => ({ ...l, v: l.v * 1.9 })), util: blankUtil * 0.9, steps: [{ name: 'Fine blanking press', s: 60 / 35, rate: R.fine, what: '35 strokes a minute' }], setup: 1.5 * R.fine, weeks: leadWeeks({ nSt: 5, kg: die.kg }, m), note: 'Smooth, square edges over the whole thickness. Worth it when the edge has to work as a surface.' }); }
+  if (S.rollable) { const len = Math.max(...S.bends.map(b => b.length)), st = 2 * S.bends.length + 4; add({ id: 'roll', name: 'Roll forming', say: 'roll forming', no: thick(6, 'a small roll line takes'), tools: [{ name: 'Rolls', v: st * 4500, how: `${st} stands × ${cash(4500)}` }, { name: 'Punching and cut-off units', v: 8000 + S.nHoles * 150, how: n(S.nHoles, 'hole') }], util: 0.97, steps: [{ name: 'Roll line', s: len / 1000 / 15 * 60 + 1.5, rate: R.roll, what: '15 m a minute' }], setup: 3 * R.roll, weeks: [12, 16], note: 'For one profile along the whole length. Holes are punched before the rolls.' }); }
   if (drawn) {
-    add({ id: 'draw-single', name: 'Single-stage draw dies (hydraulic press)', ok: true, why: [], tool: (5000 + 3000 * S100) * ft * fm + drawn.stages.length * (6000 + 12000 * S100) * ft * fm + (4000 + 2500 * S100) * ft * fm, mat: matCost(blankUtil), util: blankUtil, cycle: (drawn.stages.length + 2) * 10 * R.smallPress / 3600, setup: (0.5 * (drawn.stages.length + 2)) * R.smallPress, lead: '8–12 weeks', note: `Blank, ${drawn.stages.length} draw die(s), trim/pierce die.` });
-    add({ id: 'hydro', name: 'Sheet hydroforming / spinning', ok: drawn.d >= 30, why: drawn.d >= 30 ? [] : ['too small'], tool: (3000 + 4000 * S100) * ft, mat: matCost(blankUtil * 0.95), util: blankUtil * 0.95, cycle: 90 * R.hydro / 3600, setup: 1 * R.hydro, lead: '3–6 weeks', note: 'One rigid tool half; slow cycle, good for prototypes and low volume.' });
+    const n1 = drawn.stages.length, one = [['Blanking die', blankDie(S.outer, [], m, t)], ...drawn.stages.map((s, i) => [i ? `Redraw die ${i}` : 'Draw die', drawDie(s.to, drawn.H, (i ? 0.6 : 1) * (drawn.F + drawn.BHF) / 1000, m, t)]), ['Trimming and piercing die', blankDie(circle(drawn.flangeD || drawn.d), S.holes.filter(h => h.loc !== 'wall'), m, t)]], P = pressOf((drawn.F + drawn.BHF) / 1000);
+    add({ id: 'draw-single', name: 'Separate draw dies', say: 'a separate die for every draw', no: long(MAXBLANK, 'one blanking die takes up to'), tools: one.map(([name, d]) => ({ name, v: d.total, how: `about ${Math.round(d.kg / 10) * 10} kg` })), util: blankUtil, steps: [{ name: 'Hydraulic press', s: (n1 + 2) * 10, rate: P.rate, what: n(n1 + 2, 'stroke') }], setup: 0.5 * (n1 + 2) * P.rate, weeks: leadWeeks({ nSt: n1 + 3, draws: n1, dies: 2 }, m), press: P.press, note: `Blank, ${n(n1, 'draw')}, trim. The parts are moved by hand.` });
+    add({ id: 'hydro', name: 'Hydroforming or spinning', say: 'hydroforming or spinning', no: drawn.d < 30 ? ['cups below Ø30 mm are too small'] : [], tools: [{ name: 'One rigid half of a tool', v: (3000 + 40 * drawn.d) * (1 + 0.12 * Math.max(0, t - 2)), how: 'the other half is oil or a roller' }], util: blankUtil * 0.95, steps: [{ name: 'Press or lathe', s: 90, rate: R.hydro, what: 'one part at a time' }], setup: R.hydro, weeks: [3, 6], note: 'Slow, with a cheap tool. Good for prototypes and small volumes.' });
   }
-  return { list: out, rates: R, netMass };
+  return { list, rates: R, netMass: net };
 }
-const STDP = [1, 1.5, 2, 2.5, 3, 3.2, 3.5, 4, 4.2, 4.5, 5, 5.5, 6, 6.4, 6.5, 6.6, 7, 8, 8.4, 9, 10, 10.5, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40, 45, 50];
+const rect = ([L, W]) => [[0, 0], [L, 0], [L, W], [0, W]], circle = d => Array.from({ length: 72 }, (_, i) => [d / 2 * Math.cos(i * Math.PI / 36), d / 2 * Math.sin(i * Math.PI / 36)]);
+const COMMON = [1, 1.5, 2, 2.5, 3, 3.2, 3.5, 4, 4.2, 4.5, 5, 5.5, 6, 6.4, 6.5, 6.6, 7, 8, 8.4, 9, 10, 10.5, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40, 45, 50];
 
-export function recommend(opts, volume) {
-  const ok = opts.list.filter(o => o.ok);
-  const ranked = ok.map(o => ({ o, unit: o.unit(volume) })).sort((a, b) => a.unit - b.unit);
-  const best = ranked[0];
-  // cost curves and crossovers
-  const vols = []; for (let e = 1.7; e <= 6.0001; e += 0.1) vols.push(Math.round(10 ** e));
-  const curves = ok.map(o => ({ id: o.id, name: o.name, pts: vols.map(V => [V, o.unit(V)]) }));
-  const bestAt = vols.map(V => { let b = null; for (const o of ok) { const u = o.unit(V); if (!b || u < b.u) b = { id: o.id, u }; } return b ? b.id : null; });
-  const cross = []; for (let i = 1; i < vols.length; i++) if (bestAt[i] !== bestAt[i - 1]) cross.push({ V: vols[i], from: bestAt[i - 1], to: bestAt[i] });
-  return { ranked, best, curves, cross, vols };
+// The best way at this volume, and where another one takes over. Prices are estimates, so when a second way is within
+// TIE of the cheapest and ties up far less money in tools, it is the better choice. pick: the process the user wants to look at
+export const TIE = 0.08;
+// where each way is the cheapest, volume by volume: { id, from, to }, to is null at the top
+export function bandsOf(rec) {
+  const at = v => { let b = null; for (const c of rec.curves) { const p = c.pts.find(q => q[0] === v); if (p && (!b || p[1] < b.u)) b = { id: c.id, u: p[1] }; } return b && b.id; }, S = [], V = rec.vols; let cur = null, from = V[0];
+  for (const v of V) { const id = at(v); if (id !== cur) { if (cur) S.push({ id: cur, from, to: v }); cur = id; from = v; } } S.push({ id: cur, from, to: null }); return S;
+}
+export function recommend(opts, volume, pick = null) {
+  const ok = opts.list.filter(o => o.ok), ranked = ok.map(o => ({ o, unit: o.unit(volume) })).sort((a, b) => a.unit - b.unit), low = ranked[0] || null, tie = low && ranked.filter(x => x !== low && x.unit <= low.unit * (1 + TIE) && x.o.tool < 0.6 * low.o.tool && low.o.tool - x.o.tool > 3000).sort((a, b) => a.o.tool - b.o.tool)[0], best = tie || low, chosen = (pick && ranked.find(x => x.o.id === pick)) || best;
+  const vols = []; for (let e = 1.7; e <= 6.0001; e += 0.1) vols.push(Math.round(10 ** e)); const curves = ok.map(o => ({ id: o.id, name: o.name, pts: vols.map(V => [V, o.unit(V)]) }));
+  const at = vols.map(V => { let b = null; for (const o of ok) { const u = o.unit(V); if (!b || u < b.u) b = { id: o.id, u }; } return b ? b.id : null; }), cross = []; for (let i = 1; i < vols.length; i++) if (at[i] !== at[i - 1]) cross.push({ V: vols[i], from: at[i - 1], to: at[i] });
+  return { ranked, low, best, tie: tie ? { over: low, more: tie.unit / low.unit - 1, less: low.o.tool - tie.o.tool } : null, chosen, curves, cross, vols };
 }

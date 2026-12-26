@@ -3,7 +3,7 @@
 // while the tool is laid out, and builds the exact solid at the end.
 import { G } from './geom2d.js';
 import { build, outside, opening, WORLD } from './brep.js';
-import { circleLoop, reverseLoop, loopArea, loopPts, fitLoop, growPoly, union, intersection } from './loops.js';
+import { circleLoop, reverseLoop, loopArea, loopPts, fitLoop, growPoly, shrink, union, intersection } from './loops.js';
 
 const area = gs => gs.reduce((s, g) => s + g.reduce((q, r, i) => q + (i ? -1 : 1) * Math.abs(G.area(r)), 0), 0);
 const cw = L => (loopArea(L) > 0 ? reverseLoop(L) : L), ccw = P => (G.area(P) < 0 ? P.slice().reverse() : P);
@@ -18,6 +18,13 @@ export class Plate {
   bore(secs, tag = '') { const q = merge(secs.filter(s => s.z1 - s.z0 > 1e-6).map(s => ({ z0: Math.max(this.z0, s.z0), z1: Math.min(this.z1, s.z1), loop: cw(s.loop) })).filter(s => s.z1 - s.z0 > 1e-6)); if (!q.length) return; for (const s of q) s.pts = ccw(loopPts(s.loop, 0.15)); this.bores.push({ secs: q, tag, pts: q.reduce((a, b) => (Math.abs(G.area(a.pts)) > Math.abs(G.area(b.pts)) ? a : b)).pts }); }
   round(x, y, secs, tag) { this.bore(secs.map(([z0, z1, r]) => ({ z0, z1, loop: circleLoop(x, y, r) })), tag); }
   turned(x, y, prof, tag = '') { const r = Math.max(...prof.map(s => Math.max(s.a[0], s.b[0]))); this.bores.push({ x, y, prof, tag, secs: [], pts: loopPts(circleLoop(x, y, r), 0.1) }); }
+  // openings of one kind with less than this much steel between them become one: grown until they meet, then made smaller again
+  unite(tag, steel) {
+    for (let again = true; again;) { again = false; const B = this.bores.filter(b => b.tag === tag && b.secs.length === 1), box = B.map(b => G.bbox(b.pts)); for (let i = 0; i < B.length && !again; i++) for (let j = 0; j < i && !again; j++) {
+      const a = B[i], b = B[j], p = box[i], q = box[j]; if (Math.max(p.x0 - q.x1, q.x0 - p.x1, p.y0 - q.y1, q.y0 - p.y1) >= steel) continue; const d = G.inside(a.pts[0], b.pts) || G.inside(b.pts[0], a.pts) ? 0 : G.polyPolyDist(a.pts, b.pts).d; if (d >= steel) continue;
+      const g = d / 2 + 0.3, u = union([a, b].map(x => [growPoly(x.pts, g)])); if (u.length !== 1) continue; const K = toLoop(u[0][0]); this.bores = this.bores.filter(x => x !== a && x !== b); this.bore([{ z0: Math.min(a.secs[0].z0, b.secs[0].z0), z1: Math.max(a.secs[0].z1, b.secs[0].z1), loop: shrink(K, g) || K }], tag); again = true;
+    } }
+  }
   pocket(poly, depth, tag = '') { this.pockets.push({ poly: ccw(poly), depth, tag }); this.groups = null; }
   // distance from a point to the nearest feature, 0 inside one
   gap(x, y) { let m = 1e9; const p = [x, y]; for (const P of [...this.bores.map(b => b.pts), ...this.pockets.map(q => q.poly)]) { const b = G.bbox(P), far = Math.max(b.x0 - x, x - b.x1, b.y0 - y, y - b.y1); if (far > m) continue; m = Math.min(m, G.inside(p, P) ? 0 : G.distToPoly(p, P)); } return m; }

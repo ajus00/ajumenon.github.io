@@ -117,6 +117,12 @@ const chainWalls = (secs, hole, top, bottom) => secs.map((q, i) => { const n = s
 export const outside = secs => chainWalls(secs, false, true, true);
 export const opening = (secs, { top = true, bottom = true } = {}) => chainWalls(secs, true, top, bottom);
 
+// flat face through points that run counter-clockwise seen from outside
+export function facet(S, P) {
+  let n = [0, 0, 0]; for (let i = 1; i + 1 < P.length; i++) n = V.add(n, V.cross(V.sub(P[i], P[0]), V.sub(P[i + 1], P[0]))); const z = V.norm(n), x = V.norm(V.sub(P[1], P[0]));
+  return S.face({ type: 'plane', ax: { o: P[0], x, y: V.cross(z, x), z } }, true, [P.map((a, i) => S.line(a, P[(i + 1) % P.length]))]);
+}
+export { loopEdges, wall, planeAt, flipEdges };
 export const prism = (fr, loop, z0, z1, holes = []) => stepped(fr, [{ z0, z1, loop }], holes.map(h => (Array.isArray(h) && h[0] && h[0].loop ? h : [{ z0, z1, loop: h }])));
 
 // drill a round hole into a finished solid: down from the flat face at z (dir -1), up from one (dir 1), or through to z2
@@ -150,7 +156,7 @@ export function revolveInto(S, fr, prof) {
   return S;
 }
 export const revolve = (fr, prof) => revolveInto(new Solid(), fr, prof);
-export const profile = (P, close = false) => { const out = []; for (let i = 0; i + 1 < P.length; i++) out.push({ a: P[i], b: P[i + 1] }); if (close) out.push({ a: P[P.length - 1], b: P[0] }); return out; };
+export const profile = (P, close = false) => { const out = []; for (let i = 0; i + 1 < P.length; i++) if (Math.hypot(P[i][0] - P[i + 1][0], P[i][1] - P[i + 1][1]) > 1e-9) out.push({ a: P[i], b: P[i + 1] }); if (close) out.push({ a: P[P.length - 1], b: P[0] }); return out; };
 
 // ---------- folded sheet ----------
 // frame of the sheet beyond a bend, from the frame before it; B: { p, u, dir, BA, ang (rad), up, R } in flat coordinates
@@ -162,7 +168,9 @@ export function foldOver(T, B, t) {
 }
 // loops: outline and holes of the flat sheet; bends: { p, dir, u, BA, ang, up, R, s0, s1 } with p on the start line,
 // u across the bend, ang the bend angle at this stage; root: a flat point that stays put; cups: { x, y, r, prof }
-export function foldSheet({ loops, t, bends = [], root, cups = [], fr = WORLD }) {
+// inserts: { li, build } puts a formed shape into the hole that is loop li: build(S, frame) adds its faces and returns
+// the edges of that hole in the top and in the bottom of the sheet
+export function foldSheet({ loops, t, bends = [], root, cups = [], inserts = [], fr = WORLD }) {
   const live = bends.filter(b => b.ang > 1e-6); let segs = []; loops.forEach((L, li) => L.forEach(s => segs.push({ ...s, li })));
   const polys = loops.map(L => loopPts(L, 0.05)), dot = (a, b) => a[0] * b[0] + a[1] * b[1];
   const inMat = p => { if (!G.inside(p, polys[0])) return false; for (let i = 1; i < polys.length; i++) if (G.inside(p, polys[i])) return false; return polys.every(P => G.distToPoly(p, P) > 1e-5); };
@@ -221,7 +229,7 @@ export function foldSheet({ loops, t, bends = [], root, cups = [], fr = WORLD })
     if (!r.B) return segEdge(S, r.T, s, h);
     const B = r.B, d = [s.b[0] - s.a[0], s.b[1] - s.a[1]], l = Math.hypot(d[0], d[1]), along = !s.c && Math.abs(dot(d, B.u)) < 1e-6 * Math.max(1, l), across = !s.c && Math.abs(dot(d, B.dir)) < 1e-6 * Math.max(1, l), pa = pos(r, s.a, h), pb = pos(r, s.b, h);
     if (along) return S.line(pa, pb);
-    if (across) { const T = r.T, v = dot([s.a[0] - B.p[0], s.a[1] - B.p[1]], B.dir), c = put(T, B.p[0] + B.dir[0] * v, B.p[1] + B.dir[1] * v, B.up ? t + B.R : -B.R), z = V.norm(V.cross(V.sub(pa, c), V.sub(pb, c))), rad = B.up ? t + B.R - h : B.R + h; return S.arc(pa, pb, c, z, rad); }
+    if (across) { const T = r.T, v = dot([s.a[0] - B.p[0], s.a[1] - B.p[1]], B.dir), c = put(T, B.p[0] + B.dir[0] * v, B.p[1] + B.dir[1] * v, B.up ? t + B.R : -B.R), far = (s.b[0] - s.a[0]) * B.u[0] + (s.b[1] - s.a[1]) * B.u[1] > 0, U = V.add(V.mul(T.x, B.u[0]), V.mul(T.y, B.u[1])), z = V.mul(V.norm(V.cross(U, T.z)), B.up === far ? 1 : -1), rad = B.up ? t + B.R - h : B.R + h; return S.arc(pa, pb, c, z, rad); } // the axis follows from the side the sheet folds to, so it also holds for a hem folded by 180°
     const { P, D } = trace(r, s, h); return S.spline(P, D);
   };
   // samples and end tangents of a slanted or curved outline laid over the bend
@@ -230,6 +238,7 @@ export function foldSheet({ loops, t, bends = [], root, cups = [], fr = WORLD })
   for (const r of regs) {
     if (!r.T) continue; const top = [], bot = [];
     for (const w of [r, ...r.holes]) {
+      const shape = r.B || w.W[0].c ? null : inserts.find(q => q.li === w.W[0].s.li); if (shape) { const E = shape.build(S, r.T); top.push(E.top); bot.push(E.bot); continue; }
       const lo = w.W.map(q => edgeOf(r, q.s, 0)), hi = w.W.map(q => edgeOf(r, q.s, t)); top.push(hi); bot.push(flipEdges(lo));
       w.W.forEach((q, i) => {
         if (q.c) return; const s = q.s, cup = cupAt(s); if (cup) { revolveInto(S, { ...r.T, o: put(r.T, cup.x, cup.y, 0) }, cup.prof); return; }

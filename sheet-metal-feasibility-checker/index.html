@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheet Metal Feasibility Checker</title>
-<meta name="description" content="Open-source design-for-manufacturing checker and die designer for sheet metal parts: STEP file in; verdict, one-click fixes, the cheapest process, an optimised strip layout and a complete die set in 3D out, with the method and reasons, as STEP files. In the browser, on Windows, in Python and in Jupyter.">
+<meta name="description" content="Open the STEP file of a sheet metal part and find out whether it can be made, which dimensions have to change, what it costs at your volume, and which strip and die it needs. Every answer shows its rule and its source. Free and open source: in the browser, on Windows, in Python and in Jupyter.">
 <meta property="og:title" content="Sheet Metal Feasibility Checker">
-<meta property="og:description" content="Check a sheet metal part before the tooling meeting: verdict, one-click fixes, cost by volume, an optimised strip layout and a complete die set in 3D, each with the reasons behind it.">
-<meta property="og:image" content="assets/card.jpg">
+<meta property="og:description" content="Can this sheet metal part be made? The answer before the tooling meeting: what to change, what it costs, and the strip and the die it needs, each with the rule behind it.">
+<meta property="og:image" content="https://ajumenon.com/sheet-metal-feasibility-checker/assets/card.jpg">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -93,6 +93,18 @@ summary{display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-
 summary::after{content:"+";color:var(--ink-3);font-weight:400}details[open] summary::after{content:"\2212"}details>:not(summary){padding-bottom:20px;color:var(--ink-2)}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
 th{padding:12px 16px;text-align:left;font-size:.875rem;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--line)}td{padding:14px 16px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}.r{text-align:right}
+/* forms and tools */
+label,.label{display:grid;gap:8px;font-size:.9375rem;font-weight:500;color:var(--ink-2)}
+input,select,textarea{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:500 1rem var(--font);font-variant-numeric:tabular-nums}
+textarea{min-height:120px;padding:12px 14px}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--accent-bg)}input[type=checkbox],input[type=radio]{width:20px;min-height:20px;accent-color:var(--accent-bg)}
+.field{position:relative}.field input{padding-right:3.75rem}.unit{position:absolute;right:14px;top:50%;translate:0 -50%;font-size:.9375rem;color:var(--ink-3);pointer-events:none}
+.hint{font-size:.8125rem;font-weight:400;color:var(--ink-3)}.hint.err{color:var(--bad)}.hint:empty{display:none}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:24px;background:var(--well)}
+.seg button{flex:1 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--ink-2);font:500 .9375rem var(--font);cursor:pointer}.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px var(--sh)}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 32px 64px -32px var(--sh)}
+.controls{display:grid;gap:22px;align-content:start;padding:clamp(24px,3vw,40px);border-right:1px solid var(--line)}.readout{display:grid;gap:28px;align-content:start;padding:clamp(24px,3vw,40px)}
+@media(max-width:820px){.tool{grid-template-columns:minmax(0,1fr)}.controls{border-right:0;border-bottom:1px solid var(--line)}}
 /* backgrounds */
 .bg-soft{background:var(--bg-2)}
 .bg-studio{background:radial-gradient(70% 60% at 50% 0%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg) 35%,var(--floor))}
@@ -106,167 +118,241 @@ th{padding:12px 16px;text-align:left;font-size:.875rem;font-weight:600;color:var
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(prefers-reduced-transparency:reduce){.nav,.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media print{.nav{display:none}.band{padding-block:24px}}
-/* page */
-.shot{display:block;width:100%;height:auto;border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--ring),0 40px 80px -40px var(--sh);background:#fff}
-.hero .pic{max-width:900px;margin-inline:auto}
-.hero .pic .shot{border-radius:22px}
-.tile .shotw{margin-top:auto;padding-top:22px}
-.tile .shotw img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:top left;border-radius:16px;box-shadow:0 0 0 1px var(--ring),0 18px 36px -20px var(--sh);background:#fff}
-.tile p{max-width:44ch}
-.tall{aspect-ratio:4/5;object-fit:cover;object-position:top center}
-.chk{display:grid;gap:12px;padding:0;margin-top:26px;list-style:none}
-.chk li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;color:var(--ink-2)}
-.chk svg{margin-top:3px;color:var(--accent)}
-.chk b{color:var(--ink);font-weight:600}
-.run{display:flex;flex-direction:column;gap:12px}
-.run .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:6px}
-.run p{color:var(--ink-2)}
-.run .actions{margin-top:auto;padding-top:14px;gap:10px 20px}
-code,pre{font-family:var(--mono);font-size:.875rem}
-pre{margin:0;padding:16px 18px;border-radius:var(--r-md);background:var(--well);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
-.nav .brand .short{display:none}
-@media(max-width:560px){.nav .brand .full{display:none}.nav .brand .short{display:inline}}
-.method details{background:rgb(255 255 255/.05)}
-.method details code{color:var(--ink)}
-.method .links2{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:28px}
-.cite{max-width:760px;margin-inline:auto}
+/* this page */
+html{scroll-padding-top:60px}@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+:root{--wire:light-dark(#111216,#76808f);--crit:light-dark(#c8232c,#e5484d);--askc:light-dark(#6b46c1,#8b6fe0);--minorc:light-dark(#a35200,#ffb224);--metal-fill:light-dark(#e4e7ec,#2b2f37);--bend-fill:light-dark(rgb(10 91 211/.1),rgb(91 157 255/.16))}
+.nav .brand .short{display:none}@media(max-width:480px){.nav .brand .full{display:none}.nav .brand .short{display:inline}}
+.foot a+a{margin-left:18px}
+/* a question, a part, an answer */
+.ask{padding-block:clamp(32px,4vw,56px) clamp(40px,4.5vw,64px)}
+.ask .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);column-gap:clamp(24px,3vw,48px);align-items:center}
+.ask .lead{margin-top:20px;max-width:32ch}.ask .actions{margin-top:30px}.ask h1{margin-top:12px;font-size:clamp(2.75rem,1.4rem + 4.6vw,4.5rem)}
+.show{display:contents}
+.part{position:relative;container-type:inline-size}.part img{position:relative;display:block;width:100%;height:auto;aspect-ratio:19/13}
+.part::before{content:"";position:absolute;left:50%;top:calc(50% + var(--bh)*.5%);width:calc(var(--bw)*1.02%);aspect-ratio:9/2;translate:-50% -46%;border-radius:50%;background:radial-gradient(closest-side,light-dark(rgb(16 24 40/.2),rgb(0 0 0/.75)),transparent)}
+.part svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;overflow:visible}.part line{stroke:var(--wire);stroke-width:1.25}.part circle{fill:var(--surface);stroke:var(--wire);stroke-width:1.5}
+.pin{position:absolute;left:calc(var(--wx)*1%);top:calc(var(--wy)*1%);translate:-50% -50%;display:grid;place-items:center;width:30px;height:30px;border:2px solid var(--surface);border-radius:50%;background:var(--crit);color:#fff;font:600 .9375rem/1 var(--font);font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgb(0 0 0/.28)}
+.pin.minor{background:var(--minorc);color:light-dark(#fff,#1a1204)}.pin.ask{background:var(--askc)}
+.part .s{display:none}@container (max-width:520px){.part .w{display:none}.part .s{display:inline}.pin{left:calc(var(--sx)*1%);top:calc(var(--sy)*1%)}}
+.reply{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 22px;align-items:center;margin-top:clamp(18px,2vw,28px);padding:20px 28px;min-height:112px}
+.reply .ic{width:40px;height:40px}.reply .yes{color:var(--good)}.reply .if{color:var(--warn)}.reply .ask{color:var(--askc)}.reply .no{color:var(--bad)}
+.reply b{display:block;font-size:1.375rem;font-weight:600;line-height:1.25;letter-spacing:-.018em}.reply p{font-size:.9375rem;line-height:1.45;color:var(--ink-2)}
+.reply dl{display:flex;gap:clamp(20px,2.6vw,40px);margin:0}.reply dl div{display:flex;flex-direction:column-reverse}.reply dd{margin:0;font-size:1.125rem;font-weight:600;letter-spacing:-.015em;white-space:nowrap;font-variant-numeric:tabular-nums}.reply dt{font-size:.875rem;color:var(--ink-3)}
+.try{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:16px}
+.try button{display:grid;gap:4px;justify-items:center;align-content:start;padding:10px 8px 12px;border:0;border-radius:var(--r-md);background:none;color:var(--ink-2);font:500 .875rem/1.3 var(--font);cursor:pointer}.try img{width:min(100%,120px);height:auto}
+.try button:hover{background:color-mix(in srgb,var(--surface) 60%,transparent)}.try button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 2px var(--accent)}
+.fine{grid-column:1/-1;margin-top:14px;font-size:.875rem;color:var(--ink-3)}.fine a{white-space:nowrap}
+@media(max-width:1020px){.reply{grid-template-columns:auto minmax(0,1fr)}.reply dl{grid-column:1/-1;flex-wrap:wrap}}
+@media(max-width:820px){.ask .wrap{grid-template-columns:minmax(0,1fr)}.part{margin-top:20px}.ask .lead{max-width:44ch}.try{display:flex;overflow-x:auto;margin-inline:calc(max(5vw,16px)*-1);padding:4px max(5vw,16px)}.try button{flex:0 0 124px}}
+@media(max-width:480px){.reply{padding:18px 20px;gap:12px 14px}.reply .ic{width:32px;height:32px;align-self:start}.reply dl{display:grid;grid-template-columns:repeat(2,auto);justify-content:space-between;gap:12px 16px}}
+/* one part, step by step: the list stays, the pictures move */
+.story{display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);column-gap:clamp(40px,5.5vw,88px);align-items:start}
+.side{position:sticky;top:96px;display:grid;gap:20px}.side h2{font-size:clamp(1.875rem,1.4rem + 1.4vw,2.375rem)}.side .btn{justify-self:start}
+.toc{display:grid;gap:2px;margin:4px 0 6px -14px;padding:0;list-style:none}.toc a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:14px;color:var(--ink-2);font-size:1rem;font-weight:500;transition:background-color .2s}
+.toc a:hover{background:var(--bg-2);text-decoration:none}.toc a[aria-current]{background:var(--accent-soft);color:var(--accent)}
+.chapters{display:grid;gap:clamp(72px,9vw,120px)}.chapters article{scroll-margin-top:36px}.chapters h3{font-size:clamp(1.625rem,1.3rem + 1.3vw,2.125rem);line-height:1.12;letter-spacing:-.02em}
+.chapters p{margin-top:12px;max-width:60ch;color:var(--ink-2)}.chapters figure{margin-top:clamp(22px,2.6vw,34px)}
+.shot{display:block;width:100%;height:auto;border-radius:22px;box-shadow:0 0 0 1px var(--ring),0 32px 64px -36px var(--sh)}
+.desk{padding:clamp(20px,4vw,48px);border-radius:var(--r-lg);background:var(--bg-2)}.desk img{display:block;width:min(100%,560px);height:auto;margin-inline:auto;border-radius:3px;box-shadow:0 1px 2px rgb(0 0 0/.12),0 24px 48px -20px rgb(16 24 40/.4)}
+@media(max-width:960px){.story{grid-template-columns:minmax(0,1fr);row-gap:56px}.side{position:static}.toc{display:none}}
+/* a finding, taken apart */
+.why{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(36px,6vw,88px);align-items:center}
+.chain{margin:0}.chain div{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:20px;padding:20px 0;border-top:1px solid var(--line)}.chain div:first-child{border-top:0}
+.chain dt{padding-top:3px;font-size:.9375rem;color:var(--ink-3)}.chain dd{margin:0;color:var(--ink-2);text-wrap:pretty}.chain dd b{display:block;color:var(--ink);font-size:clamp(1.375rem,1.1rem + 1vw,1.75rem);font-weight:600;line-height:1.2;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.bg-deep .actions{margin-top:clamp(36px,4vw,56px)}
+@media(max-width:860px){.why{grid-template-columns:minmax(0,1fr)}.why .sk{max-width:460px}}@media(min-width:861px){.why .sk{grid-template-columns:minmax(0,1fr);gap:16px;max-width:360px}}
+@media(max-width:480px){.chain div{grid-template-columns:minmax(0,1fr);gap:4px;padding:18px 0}}
+/* questions of both sides */
+.qa{margin:0}.qa div{padding:18px 0;border-top:1px solid var(--line)}.qa div:last-child{padding-bottom:0}.qa dt{font-weight:600;letter-spacing:-.012em}.qa dd{margin:4px 0 0;color:var(--ink-2);font-size:1rem}
+.sides h3{margin-bottom:20px}.left{max-width:none}.stats+.note{margin-top:clamp(36px,4vw,56px)}
+/* five places */
+.runs{margin:0;padding:0;list-style:none}.runs li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,6fr) 12.5rem;gap:8px 32px;align-items:center;padding:22px 0;border-top:1px solid var(--line)}.runs li:first-child{border-top:0}
+.runs h3{font-size:1.25rem}.runs p{color:var(--ink-2)}.runs code{font:500 .9375rem/1.5 var(--mono);color:var(--ink)}.runs .btn,.runs .more{justify-self:end}.runs .more{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:760px){.runs li{grid-template-columns:minmax(0,1fr)}.runs .btn,.runs .more{justify-self:start}}
+.cite{max-width:760px}.cite pre{margin:28px 0 0;padding:20px 24px;border-radius:var(--r-md);background:var(--bg-2);font:400 .9375rem/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.cite .actions{margin-top:24px}
+/* sketches */
+.sk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}.sk.one{grid-template-columns:minmax(0,1fr);max-width:260px}
+.sk>div{padding:8px 8px 12px;border-radius:14px;background:color-mix(in srgb,var(--ink) 3.5%,transparent);container-type:inline-size}.sk svg{display:block;width:100%;height:auto}
+.sk figcaption{margin-top:6px;padding-top:8px;border-top:3px solid var(--good);font-size:.875rem;line-height:1.35;color:var(--ink);font-weight:500}.sk .skb figcaption{border-color:var(--bad)}
+.skm{fill:var(--metal-fill);stroke:var(--ink);stroke-width:1.3;stroke-linejoin:round}.skh{fill:var(--surface);stroke:var(--ink);stroke-width:1.3}.skh.skbad{stroke:var(--bad);stroke-width:2}.sko{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.2}
+.skt{fill:color-mix(in srgb,var(--ink-3) 38%,var(--surface));stroke:var(--ink-2);stroke-width:1}.skl{fill:none;stroke:var(--ink-3);stroke-width:1}.ska{fill:var(--ink-3)}.skz{fill:var(--bend-fill)}.skx{fill:none;stroke:var(--bad);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.wp{display:block;width:100%;height:auto}.wp .skn{font-size:13px}.skq{fill:var(--accent);stroke:var(--accent);stroke-width:1;stroke-linejoin:round}.skv{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.skd{fill:var(--accent)}.ske,.sks,.skr{fill:none;stroke-linejoin:round;stroke-linecap:butt}.ske{stroke:var(--ink)}.sks{stroke:var(--metal-fill)}.skr{stroke:var(--accent)}
+.skw{fill:none;stroke:var(--metal-edge,#aab2be);stroke-linecap:butt}.skf{fill:color-mix(in srgb,var(--bad) 22%,transparent)}.skg{fill:color-mix(in srgb,var(--good) 30%,transparent)}.skn{font-size:20px;font-weight:500;fill:var(--ink);paint-order:stroke;stroke:color-mix(in srgb,var(--ink) 3.5%,var(--surface));stroke-width:3px;stroke-linejoin:round}
+@container (min-width:145px){.skn{font-size:18px}}@container (min-width:165px){.skn{font-size:16px}}@container (min-width:200px){.skn{font-size:14px}} /* the size is in units of the drawing: it is shown at 13 px or more at every width */
+/* end sketches */
 </style>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="#top"><img src="assets/favicon.svg" width="26" height="26" alt=""><span class="full">Sheet Metal Feasibility Checker</span><span class="short">Feasibility Checker</span></a>
-  <nav class="links" aria-label="Sections"><a href="#features">Features</a><a href="#die">Die set</a><a href="#physics">Physics</a><a href="#run">Run it</a><a href="#method">Method</a></nav>
+  <nav class="links" aria-label="Sections"><a href="#one">One part</a><a href="#why">Reasons</a><a href="#sides">Both sides</a><a href="#tested">Tested</a><a href="#run">Run it</a></nav>
   <a class="btn" href="app/">Open the app</a>
 </header>
 <main>
 
-<section class="band hero bg-studio" id="top"><div class="wrap">
-  <p class="eyebrow">Sheet metal design for manufacturing</p>
-  <h1>Check the part before the tooling meeting</h1>
-  <p class="lead">Drop in a STEP file and get the verdict, one-click fixes, the strip layout and the complete die, each with the rule behind it.</p>
-  <div class="actions"><a class="btn" href="app/">Open the app</a><a class="more" href="#features">See what it checks</a></div>
-  <figure class="pic"><img class="shot" src="assets/app-tray.jpg" width="1600" height="1037" alt="The checker with a tray read from a STEP file: 3D view, settings and a score of 55 out of 100, not manufacturable as designed"></figure>
+<section class="band ask bg-studio" id="top"><div class="wrap wide">
+  <div>
+    <p class="eyebrow">For sheet metal parts and their tools</p>
+    <h1>Can this part be made?</h1>
+    <p class="lead">Open its STEP file and see what has to change, what a part costs, and which strip and die it needs.</p>
+    <div class="actions"><a class="btn" href="app/">Open the app</a><a class="more" href="#one">Follow one part</a></div>
+  </div>
+<!-- parts -->
+  <div class="show" id="show-faulty">
+    <figure class="part" style="--bw:71.1;--bh:84"><img src="assets/part-faulty.webp" width="1520" height="1040" alt="Bracket with mistakes, 2 mm DC01"><svg viewBox="0 0 760 520" aria-hidden="true"><g class="w"><line x1="610" y1="258" x2="566" y2="259"/><circle cx="566" cy="259" r="3.5"/><line x1="265" y1="401" x2="290" y2="371"/><circle cx="290" cy="371" r="3.5"/><line x1="479" y1="216" x2="435" y2="228"/><circle cx="435" cy="228" r="3.5"/><line x1="593" y1="227" x2="549" y2="234"/><circle cx="549" cy="234" r="3.5"/></g><g class="s"><line x1="660" y1="272" x2="565" y2="258"/><circle cx="565" cy="258" r="6"/><line x1="241" y1="431" x2="291" y2="370"/><circle cx="291" cy="370" r="6"/><line x1="518" y1="197" x2="435" y2="228"/><circle cx="435" cy="228" r="6"/><line x1="633" y1="213" x2="548" y2="233"/><circle cx="548" cy="233" r="6"/></g></svg><span class="pin crit" aria-hidden="true" style="--wx:80.3;--wy:49.7;--sx:86.8;--sy:52.4">1</span><span class="pin crit" aria-hidden="true" style="--wx:34.9;--wy:77.1;--sx:31.7;--sy:82.8">2</span><span class="pin crit" aria-hidden="true" style="--wx:63;--wy:41.5;--sx:68.1;--sy:37.8">3</span><span class="pin crit" aria-hidden="true" style="--wx:78;--wy:43.7;--sx:83.3;--sy:40.9">4</span></figure>
+    <div class="reply glass"><svg class="ic if" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><div><b>Yes, if you change 4 things</b><p>Bend 2: the 6 mm flange is too short, and 3 more. <a href="app/?sample=faulty">Open this part</a></p></div><dl><div><dt>a part</dt><dd>$0.63 to 0.89</dd></div><div><dt>for tools</dt><dd>$32,000 to 49,000</dd></div><div><dt>to first parts</dt><dd>11 to 14 weeks</dd></div></dl></div>
+  </div>
+  <div class="show" id="show-l-bracket" hidden>
+    <figure class="part" style="--bw:86;--bh:76.5"><img src="assets/part-l-bracket.webp" width="1520" height="1040" loading="lazy" alt="Good bracket, 2 mm DC01"></figure>
+    <div class="reply glass"><svg class="ic yes" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><div><b>Yes, it can be made</b><p>Cheapest at this volume: a progressive die. <a href="app/?sample=l-bracket">Open this part</a></p></div><dl><div><dt>a part</dt><dd>$0.40 to 0.56</dd></div><div><dt>for tools</dt><dd>$25,000 to 39,000</dd></div><div><dt>to first parts</dt><dd>11 to 14 weeks</dd></div></dl></div>
+  </div>
+  <div class="show" id="show-drawn-cup" hidden>
+    <figure class="part" style="--bw:63.3;--bh:84"><img src="assets/part-drawn-cup.webp" width="1520" height="1040" loading="lazy" alt="Drawn cup, 1 mm DC04"></figure>
+    <div class="reply glass"><svg class="ic yes" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><div><b>Yes, it can be made</b><p>Cheapest at this volume: a progressive die, with 2 draws and a restrike. <a href="app/?sample=drawn-cup">Open this part</a></p></div><dl><div><dt>a part</dt><dd>$0.78 to 1.10</dd></div><div><dt>for tools</dt><dd>$48,000 to 72,000</dd></div><div><dt>to first parts</dt><dd>14 to 19 weeks</dd></div></dl></div>
+  </div>
+  <div class="show" id="show-tray" hidden>
+    <figure class="part" style="--bw:86;--bh:77.1"><img src="assets/part-tray.webp" width="1520" height="1040" loading="lazy" alt="Tray, 1.2 mm DC01"><svg viewBox="0 0 760 520" aria-hidden="true"><g class="w"><line x1="220" y1="281" x2="261" y2="269"/><circle cx="261" cy="269" r="3.5"/><line x1="30" y1="150" x2="74" y2="164"/><circle cx="74" cy="164" r="3.5"/></g><g class="s"><line x1="181" y1="293" x2="261" y2="270"/><circle cx="261" cy="270" r="6"/><line x1="38" y1="138" x2="75" y2="165"/><circle cx="75" cy="165" r="6"/></g></svg><span class="pin crit" aria-hidden="true" style="--wx:29;--wy:54;--sx:23.8;--sy:56.4">1</span><span class="pin crit" aria-hidden="true" style="--wx:4;--wy:28.9;--sx:5;--sy:26.5">2</span></figure>
+    <div class="reply glass"><svg class="ic if" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><div><b>Yes, if you change 2 things</b><p>Hole Ø5 lies in bend 3, and 1 more. <a href="app/?sample=tray">Open this part</a></p></div><dl><div><dt>a part</dt><dd>$0.87 to 1.23</dd></div><div><dt>for tools</dt><dd>$42,000 to 64,000</dd></div><div><dt>to first parts</dt><dd>10 to 13 weeks</dd></div></dl></div>
+  </div>
+  <div class="show" id="show-u-channel" hidden>
+    <figure class="part" style="--bw:86;--bh:64.1"><img src="assets/part-u-channel.webp" width="1520" height="1040" loading="lazy" alt="Aluminium channel, 2 mm 6061-T6"><svg viewBox="0 0 760 520" aria-hidden="true"><g class="w"><line x1="657" y1="400" x2="619" y2="383"/><circle cx="619" cy="383" r="3.5"/></g><g class="s"><line x1="694" y1="417" x2="619" y2="383"/><circle cx="619" cy="383" r="6"/></g></svg><span class="pin crit" aria-hidden="true" style="--wx:86.4;--wy:76.9;--sx:91.3;--sy:80.2">1</span></figure>
+    <div class="reply glass"><svg class="ic if" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><div><b>Yes, if you change one thing</b><p>Bends 1 and 2: radius 1 mm is too tight for 6061-T6. <a href="app/?sample=u-channel">Open this part</a></p></div><dl><div><dt>a part</dt><dd>$0.58 to 0.81</dd></div><div><dt>for tools</dt><dd>$34,000 to 52,000</dd></div><div><dt>to first parts</dt><dd>11 to 14 weeks</dd></div></dl></div>
+  </div>
+  <div class="show" id="show-flat-plate" hidden>
+    <figure class="part" style="--bw:86;--bh:66.4"><img src="assets/part-flat-plate.webp" width="1520" height="1040" loading="lazy" alt="Flat plate, 1.5 mm DC01"><svg viewBox="0 0 760 520" aria-hidden="true"><g class="w"><line x1="486" y1="124" x2="452" y2="157"/><circle cx="452" cy="157" r="3.5"/></g><g class="s"><line x1="520" y1="90" x2="451" y2="157"/><circle cx="451" cy="157" r="6"/></g></svg><span class="pin crit" aria-hidden="true" style="--wx:64;--wy:23.8;--sx:68.4;--sy:17.4">1</span></figure>
+    <div class="reply glass"><svg class="ic if" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><div><b>Yes, if you change one thing</b><p>Slot 4 × 14 is 1.4 mm from the edge. <a href="app/?sample=flat-plate">Open this part</a></p></div><dl><div><dt>a part</dt><dd>$0.26 to 0.37</dd></div><div><dt>for tools</dt><dd>$12,500 to 21,000</dd></div><div><dt>to first parts</dt><dd>6 to 8 weeks</dd></div></dl></div>
+  </div>
+  <div class="show" id="show-z-bracket" hidden>
+    <figure class="part" style="--bw:86;--bh:59.9"><img src="assets/part-z-bracket.webp" width="1520" height="1040" loading="lazy" alt="Z-bracket, 1.5 mm DC01"></figure>
+    <div class="reply glass"><svg class="ic yes" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><div><b>Yes, it can be made</b><p>Cheapest at this volume: a progressive die. <a href="app/?sample=z-bracket">Open this part</a></p></div><dl><div><dt>a part</dt><dd>$0.37 to 0.52</dd></div><div><dt>for tools</dt><dd>$26,000 to 40,000</dd></div><div><dt>to first parts</dt><dd>11 to 14 weeks</dd></div></dl></div>
+  </div>
+  <div class="try" role="group" aria-label="Sample parts"><button type="button" data-part="faulty" aria-pressed="true"><img src="app/samples/faulty.png" width="264" height="176" alt="">Bracket with mistakes</button><button type="button" data-part="l-bracket" aria-pressed="false"><img src="app/samples/l-bracket.png" width="264" height="176" alt="">Good bracket</button><button type="button" data-part="drawn-cup" aria-pressed="false"><img src="app/samples/drawn-cup.png" width="264" height="176" alt="">Drawn cup</button><button type="button" data-part="tray" aria-pressed="false"><img src="app/samples/tray.png" width="264" height="176" alt="">Tray</button><button type="button" data-part="u-channel" aria-pressed="false"><img src="app/samples/u-channel.png" width="264" height="176" alt="">Aluminium channel</button><button type="button" data-part="flat-plate" aria-pressed="false"><img src="app/samples/flat-plate.png" width="264" height="176" alt="">Flat plate</button><button type="button" data-part="z-bracket" aria-pressed="false"><img src="app/samples/z-bracket.png" width="264" height="176" alt="">Z-bracket</button></div>
+  <p class="fine">Estimates with the starting values of the app, at 20,000 parts a year. <a href="app/">Check your own part</a></p>
+<!-- end parts -->
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="one"><div class="wrap wide story">
+  <div class="side">
+    <h2>One bracket, from file to signature</h2>
+    <p class="muted">It has four mistakes in it. These are the steps of the app, and what they say about it.</p>
+    <ol class="toc">
+      <li><a href="#change"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 11h6M9 15.5h4"/></svg>What to change</a></li>
+      <li><a href="#metal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/></svg>Material and radius</a></li>
+      <li><a href="#price"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/><path d="M2 20h20"/></svg>Process and price</a></li>
+      <li><a href="#strip"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h20v10H2z"/><circle cx="6.5" cy="12" r="1.6"/><path d="M11.5 7v10M17 7v3M17 14v3"/></svg>Strip</a></li>
+      <li><a href="#die"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v4H4zM4 17h16v4H4z"/><path d="M8 7v5h8V7M8 17v-2M16 17v-2"/></svg>Die</a></li>
+      <li><a href="#sign"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M9 8.5h7M9 12h4"/></svg>For the meeting</a></li>
+    </ol>
+    <a class="btn soft" href="app/?sample=faulty">Open this bracket</a>
+  </div>
+  <div class="chapters">
+    <article id="change"><h3>Dimensions to change, not a score</h3>
+      <p>Every finding names the dimension in your model, what it is now and what it has to be, drawn with your own numbers. A suggested change has been tried on the part before you see it.</p>
+      <figure><picture><source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/change-phone-dark.jpg" width="700" height="1540"><source media="(max-width:640px)" srcset="assets/change-phone.jpg" width="700" height="1540"><source media="(prefers-color-scheme:dark)" srcset="assets/change-dark.jpg" width="2168" height="1340"><img class="shot" src="assets/change.jpg" width="2168" height="1340" loading="lazy" alt="The bracket with four numbered findings. The first is open: the flange at bend 2 is 6 mm and needs at least 8 mm, with a drawing of both and a button to accept the change"></picture></figure></article>
+    <article id="metal"><h3>What this grade allows</h3>
+      <p>The smallest inside radius along and across the grain, the springback and the shortest flange. The physics behind them is one click away: flow curve, forming limit and yield locus.</p>
+      <figure><picture><source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/metal-phone-dark.jpg" width="780" height="902"><source media="(max-width:640px)" srcset="assets/metal-phone.jpg" width="780" height="902"><source media="(prefers-color-scheme:dark)" srcset="assets/metal-dark.jpg" width="1736" height="986"><img class="shot" src="assets/metal.jpg" width="1736" height="986" loading="lazy" alt="What DC01 allows at 2 mm: a scale of inside radii with the bends of this part on it, springback of 1 to 3 degrees, a shortest flange of 8 mm, and the flow curve at three speeds"></picture></figure></article>
+    <article id="price"><h3>The cheapest way at your volume</h3>
+      <p>At <span data-n="volume">20,000</span> parts a year, the bracket costs about <span data-n="price">$0.72</span> from a progressive die. Up to <span data-n="cross">7,900</span> a year, laser and press brake are cheaper. Every price opens into its lines, and the app lists what would make the part cheaper.</p>
+      <figure><picture><source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/price-phone-dark.jpg" width="780" height="1958"><source media="(max-width:640px)" srcset="assets/price-phone.jpg" width="780" height="1958"><source media="(prefers-color-scheme:dark)" srcset="assets/price-dark.jpg" width="1736" height="1863"><img class="shot" src="assets/price.jpg" width="1736" height="1863" loading="lazy" alt="Six ways of making the bracket with their prices, tooling and weeks, next to a chart of the price of one part against the yearly volume"></picture></figure></article>
+    <article id="strip"><h3>The best of <span data-n="layouts">631</span> strip layouts</h3>
+      <p>Every station says why it is there. Then the strip is checked as if somebody else had drawn it: the cuts have to free the whole part, or the app refuses the layout.</p>
+      <figure><picture><source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/strip-phone-dark.jpg" width="708" height="866"><source media="(max-width:640px)" srcset="assets/strip-phone.jpg" width="708" height="866"><source media="(prefers-color-scheme:dark)" srcset="assets/strip-dark.jpg" width="1688" height="795"><img class="shot" src="assets/strip.jpg" width="1688" height="795" loading="lazy" alt="The strip of the bracket with six stations: holes, slot, notches, two bends and the cut-off"></picture></figure></article>
+    <article id="die"><h3>A die you can open in CAD</h3>
+      <p><span data-n="pieces">176</span> pieces, each sized by a rule you can read. <span data-n="checks">19</span> checks look at the finished die, from the thinnest punch to the stroke of the press. Save it as a STEP file: a first design to talk about with your toolmaker.</p>
+      <figure><picture><source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/die-phone-dark.jpg" width="740" height="1646"><source media="(max-width:640px)" srcset="assets/die-phone.jpg" width="740" height="1646"><source media="(prefers-color-scheme:dark)" srcset="assets/die-dark.jpg" width="1696" height="1420"><img class="shot" src="assets/die.jpg" width="1696" height="1420" loading="lazy" alt="The die of the bracket taken apart in the 3D view: upper shoe, punches, stripper, strip, die plates, springs and lower shoe"></picture></figure></article>
+    <article id="sign"><h3>One page to sign</h3>
+      <p>The part with its numbers, a drawing for every agreed change, what is still open and what nobody has checked, with room for two signatures. Look at <a href="examples/faulty-page-to-sign.html">the page to sign</a> and <a href="examples/faulty-feasibility-report.html">the full report</a> of this bracket.</p>
+      <figure class="desk"><img src="assets/sign.jpg" width="1588" height="2246" loading="lazy" alt="The page to sign: yes, it can be made, after 4 changes, beside a picture of the bracket with the numbers 1 to 4. Below it the price, the four changes with a drawing of each, eight open questions, what was not checked, and two lines for signatures"></figure></article>
+  </div>
+</div></section>
+
+<section class="band bg-deep bg-grid" id="why"><div class="wrap">
+  <div class="head left"><h2>No answer without its reason</h2><p class="lead">This is how the first finding came about. Every other result opens up the same way.</p></div>
+  <div class="why">
+<!-- sketch -->
+    <figure class="sk"><div class="skb"><svg viewBox="0 0 200 136" role="img" aria-label="As drawn"><path class="skt" d="M14 38L74 38L74 38L76.5 38.1L78.9 38.6L81.3 39.2L83.5 40.2L85.7 41.4L87.7 42.8L89.6 44.4L91.2 46.3L92.6 48.3L93.8 50.5L94.8 52.7L95.4 55.1L95.9 57.5L96 60L96 134L14 134Z"/><path class="skm" d="M14 16L74 16L78.9 16.3L83.8 17.1L88.5 18.5L93.1 20.4L97.4 22.7L101.4 25.6L105.1 28.9L108.4 32.6L111.3 36.6L113.6 40.9L115.5 45.5L116.9 50.2L117.7 55.1L118 60L118 82L96 82L96 60L95.9 57.5L95.4 55.1L94.8 52.7L93.8 50.5L92.6 48.3L91.2 46.3L89.6 44.4L87.7 42.8L85.7 41.4L83.5 40.2L81.3 39.2L78.9 38.6L76.5 38.1L74 38L14 38Z"/><path class="skt" d="M119 64L141 64L141 124L119 124Z"/><path class="skl" d="M118 16L156 16"/><path class="skl" d="M118 82L156 82"/><path class="skl" d="M152 16L152 82"/><path class="ska" d="M154.6 22L152 16L149.4 22Z"/><path class="ska" d="M149.4 76L152 82L154.6 76Z"/><text class="skn" x="158" y="54.5" text-anchor="start">6</text></svg><figcaption>As drawn</figcaption></div><div class="skgood"><svg viewBox="0 0 200 136" role="img" aria-label="At least 8 mm"><path class="skt" d="M14 38L74 38L74 38L76.5 38.1L78.9 38.6L81.3 39.2L83.5 40.2L85.7 41.4L87.7 42.8L89.6 44.4L91.2 46.3L92.6 48.3L93.8 50.5L94.8 52.7L95.4 55.1L95.9 57.5L96 60L96 134L14 134Z"/><path class="skm" d="M14 16L74 16L78.9 16.3L83.8 17.1L88.5 18.5L93.1 20.4L97.4 22.7L101.4 25.6L105.1 28.9L108.4 32.6L111.3 36.6L113.6 40.9L115.5 45.5L116.9 50.2L117.7 55.1L118 60L118 104L96 104L96 60L95.9 57.5L95.4 55.1L94.8 52.7L93.8 50.5L92.6 48.3L91.2 46.3L89.6 44.4L87.7 42.8L85.7 41.4L83.5 40.2L81.3 39.2L78.9 38.6L76.5 38.1L74 38L14 38Z"/><path class="skt" d="M119 62L141 62L141 122L119 122Z"/><path class="skl" d="M118 16L156 16"/><path class="skl" d="M118 104L156 104"/><path class="skl" d="M152 16L152 104"/><path class="ska" d="M154.6 22L152 16L149.4 22Z"/><path class="ska" d="M149.4 98L152 104L154.6 98Z"/><text class="skn" x="158" y="65.5" text-anchor="start">8</text></svg><figcaption>At least 8 mm</figcaption></div></figure>
+<!-- end sketch -->
+<!-- chain -->
+    <dl class="chain">
+      <div><dt>Measured</dt><dd><b>6 mm</b>Flange at bend 2, outside. Read from the model.</dd></div>
+      <div><dt>Rule</dt><dd><b>At least 8 mm</b>A wiping die needs 3 t + R = 8 mm, measured outside.</dd></div>
+      <div><dt>Reason</dt><dd>The bending punch needs a straight piece of flange to push on.</dd></div>
+      <div><dt>Source</dt><dd>Press shop practice for wiping dies: 3 t + R, measured outside. A starting value of this app: confirm it with your toolmaker.</dd></div>
+      <div><dt>Change</dt><dd><b>Flange 2 mm longer</b>Tried on the part before it is suggested: the finding is gone with it.</dd></div>
+    </dl>
+<!-- end chain -->
+  </div>
+  <div class="actions"><a class="btn" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/design-rules.md"><span>Read all <span data-n="rules">61</span> rules</span></a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/method.md">The method</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/strip-and-die.md">Strip and die</a></div>
+</div></section>
+
+<section class="band bg-soft" id="sides"><div class="wrap">
+  <div class="head left"><h2>For both sides of the table</h2><p class="lead">Fewer meetings, because design and tooling start from the same facts.</p></div>
+  <div class="grid g2 sides">
+    <article class="card"><h3>The designer, the evening before</h3>
+      <dl class="qa">
+        <div><dt>Which dimension do I change?</dt><dd>Its name, its value now and the value it needs.</dd></div>
+        <div><dt>What will tooling ask me?</dt><dd>The <span data-n="questions">8</span> questions of every first meeting, with room for your answers.</dd></div>
+        <div><dt>What did nobody check?</dt><dd>A list that is always there, also when the answer is yes.</dd></div>
+        <div><dt>What does that word mean?</dt><dd><a href="examples/press-shop-words.html">The words of the press shop</a> are explained where they stand, most with a drawing.</dd></div>
+        <div><dt>What changed in the new version?</dt><dd>Two STEP files compared, and the agreed changes ticked off.</dd></div>
+      </dl></article>
+    <article class="card"><h3>The toolmaker, on Monday morning</h3>
+      <dl class="qa">
+        <div><dt>Does it fit my presses?</dt><dd>Enter your own presses, rates, grades and measured springback.</dd></div>
+        <div><dt>Does the strip let the part go?</dt><dd><span data-n="proofs">7</span> proofs for every strip. A strip that fails one is not shown.</dd></div>
+        <div><dt>Why this punch, why this plate?</dt><dd>The rule, the formula and the source, for every piece of the die.</dd></div>
+        <div><dt>Does the thinnest punch survive?</dt><dd>Stress, buckling and the guided length of its tip count before the answer says yes.</dd></div>
+        <div><dt>What if the app does not know?</dt><dd>Then it says so: ask tooling. It never guesses.</dd></div>
+      </dl></article>
+  </div>
+</div></section>
+
+<section class="band" id="tested"><div class="wrap">
+  <div class="head left"><h2>Tested on paper, not yet in a press</h2><p class="lead">Anybody can run the tests. None of the dies has been compared with a tool that was built.</p></div>
   <div class="stats">
-    <div class="stat"><b class="num">37</b><span>Design checks, each with its source and most with a one-click fix</span></div>
-    <div class="stat"><b class="num">10</b><span>Process routes, from laser cutting to transfer dies, costed by volume</span></div>
-    <div class="stat"><b class="num">631</b><span>Strip layouts priced for one bent part, to find the cheapest</span></div>
-    <div class="stat"><b class="num">5</b><span>Ways to run it: browser, Windows, Python, command line and notebooks</span></div>
+    <div class="stat"><b data-n="rules">61</b><span>Design rules, each tried on a part that was drawn with a known fault</span></div>
+    <div class="stat"><b>9,600</b><span>Pieces of strips and dies opened in a second CAD kernel: all valid, none in the way of another</span></div>
+    <div class="stat"><b>0</b><span>Dies from this app known to have been built. Take one as a first design, not as a released drawing</span></div>
   </div>
+  <p class="note">Not judged at all: strength in use, flatness, and wrinkles in box-shaped draws. A tolerance is judged when you enter it. Prices are estimates from starting values, until you enter your own.</p>
 </div></section>
 
-<section class="band bg-soft" id="features"><div class="wrap">
-  <div class="head"><h2>From STEP file to change list</h2><p class="lead">Each panel answers a question tooling would ask in the review.</p></div>
-  <div class="grid g2">
-    <article class="tile"><h3>Findings with one-click fixes</h3><p class="muted">Holes near bends, short flanges, missing reliefs, tight radii. Each finding names its rule and fixes in one click.</p><div class="shotw"><img src="assets/app-checks.jpg" width="1600" height="1739" loading="lazy" alt="Design checks: a critical cut-out across a bend and two missing bend reliefs, each with fix buttons, next to the flat pattern"></div></article>
-    <article class="tile"><h3>Bends and the flat blank</h3><p class="muted">Bend allowance from DIN 6935, springback, the V-die, minimum flange and press brake force for every bend.</p><div class="shotw"><img src="assets/app-bends.jpg" width="1600" height="1213" loading="lazy" alt="Flat blank size, cut length and mass, and a table of the four bends with springback and V-die"></div></article>
-    <article class="tile"><h3>The cheapest process at your volume</h3><p class="muted">Ten routes costed from 50 to a million parts a year, with the volumes where the best one changes.</p><div class="shotw"><img src="assets/app-cost.jpg" width="1600" height="1514" loading="lazy" alt="Progressive die at 20,000 a year: 0.97 dollars a part and 48,600 dollars of tooling, with the cost of every route by volume"></div></article>
-    <article class="tile"><h3>The strip layout, with its reasons</h3><p class="muted">Hundreds of layouts are priced. The cheapest is drawn station by station, next to the reason for every choice.</p><div class="shotw"><img src="assets/app-strip.jpg" width="1600" height="2381" loading="lazy" alt="Strip with five stations and 77 percent material use, the best of 631 layouts tried, with the tools of every station marked"></div></article>
-  </div>
-</div></section>
-
-<section class="band" id="die"><div class="wrap">
-  <div class="head"><h2>The complete die, ready for CAD</h2><p class="lead">Every punch, plate, spring and screw is sized, modelled and placed. Save the die and the strip as STEP files.</p>
-  <div class="actions"><a class="btn" href="app/">Design a die</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/strip-and-die.md">How it is designed</a></div></div>
-  <figure><img class="shot" src="assets/app-die.jpg" width="1600" height="1063" loading="lazy" alt="The tray's progressive die taken apart in the 3D view: upper shoe, punch plate, stripper, strip, die plate and lower shoe, with the list of its five stations"></figure>
-  <div class="stats" style="margin-top:clamp(40px,5vw,64px)">
-    <div class="stat"><b class="num">195</b><span>Pieces in this die, each with its size, steel, hardness and mass</span></div>
-    <div class="stat"><b class="num">62</b><span>Strip and die rules, each with its formula, reason and source</span></div>
-    <div class="stat"><b class="num">13</b><span>Checks on the finished die, from punch buckling to press load</span></div>
-  </div>
-</div></section>
-
-<section class="band bg-aurora" id="physics"><div class="wrap">
-  <div class="split">
-    <div>
-      <h2>Physics behind every verdict</h2>
-      <p class="lead" style="margin-top:16px">How the material flows decides which radii crack, how far bends spring back and how deep a cup can be drawn.</p>
-      <ul class="chk">
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Forming limit diagram</b> with the Keeler–Brazier limit and a 10&nbsp;% margin.</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Flow curve</b> calibrated to Rp, Rm and n, at test, press brake and press speeds.</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Springback</b> against bend radius, with the overbend for each bend.</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Yield locus</b> after Hill 1948, from the r-values.</span></li>
-        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Draw plan</b> from the limiting draw ratio, with Siebel's blank-holder pressure.</span></li>
-      </ul>
-    </div>
-    <figure><img class="shot tall" src="assets/app-physics.jpg" width="1600" height="2390" loading="lazy" alt="Forming limit diagram, flow curves at three strain rates, springback against radius and the yield locus"></figure>
-  </div>
-</div></section>
-
-<section class="band" id="run"><div class="wrap">
-  <div class="head"><h2>Run it where you work</h2><p class="lead">The same engine everywhere, so the numbers are the same everywhere.</p></div>
-  <div class="grid g2">
-    <article class="card run">
-      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/></svg></div>
-      <h3>In the browser</h3>
-      <p>Nothing to install. Open a STEP file or a sample part. Your files stay on your computer.</p>
-      <div class="actions"><a class="btn" href="app/">Open the app</a></div>
-    </article>
-    <article class="card run">
-      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/></svg></div>
-      <h3>On Windows</h3>
-      <p>One file, no installation, works offline. It is not signed: if Windows stops it, choose More info, then Run anyway.</p>
-      <div class="actions"><a class="btn" href="https://github.com/ajus00/sheet-metal-feasibility-checker/releases/latest">Download for Windows</a></div>
-    </article>
-    <article class="card run">
-      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg></div>
-      <h3>Python and the command line</h3>
-      <pre>pip install -e "python[plots]"
-sheetmetal-check part.step --tooling out</pre>
-      <div class="actions"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/how-to-use.md#2-the-python-package">Python guide</a></div>
-    </article>
-    <article class="card run">
-      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 11h6M9 15h6"/></svg></div>
-      <h3>Jupyter notebooks</h3>
-      <p>Seven notebooks walk through geometry, bending, material flow, deep drawing, strip, die and cost.</p>
-      <div class="actions"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/tree/main/python/notebooks">Open the notebooks</a></div>
-    </article>
-  </div>
-</div></section>
-
-<section class="band bg-soft"><div class="wrap">
-  <div class="head"><h2>A design review in four steps</h2><p class="lead">Fewer meetings, because both sides start from the same facts.</p></div>
-  <ol class="steps">
-    <li><b>Check</b><p>Design opens the STEP file and reads the verdict and findings.</p></li>
-    <li><b>Fix</b><p>One-click fixes, or pierce after forming where a hole must stay.</p></li>
-    <li><b>Send</b><p>The report, the change list and the STEP files go to tooling in one email.</p></li>
-    <li><b>Agree</b><p>Tooling opens the strip and the die in CAD and checks them against its own presses.</p></li>
-  </ol>
-</div></section>
-
-<section class="band bg-deep bg-grid method" id="method"><div class="wrap">
-  <div class="split">
-    <div>
-      <h2>Rules and models you can check</h2>
-      <p class="lead" style="margin-top:16px">Public design guidelines and textbook forming models, written out in full with their sources.</p>
-      <div class="links2"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/method.md">Method</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/strip-and-die.md">Strip and die</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/design-rules.md">Design rules</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/references.md">Research and sources</a></div>
-    </div>
-    <div>
-      <details open><summary>Geometry and unfolding</summary><div><p>Faces that face each other at one distance give the thickness and the two skins; side-A cylinders are bends. The flat pattern uses <code>BA = θ (R + K t)</code> with K from DIN 6935. The mesher matches OpenCascade within 0.18&nbsp;% per face.</p></div></details>
-      <details><summary>Design rules</summary><div><p>Holes at least t, 2&nbsp;t from edges, other holes and bends; flanges at least the larger of 4&nbsp;t and 70&nbsp;% of the V-die; reliefs at least t wide; the minimum radius from Datsko–Yang and bend tables, raised along the grain.</p></div></details>
-      <details><summary>Process and cost</summary><div><p><code>unit(V) = material + cycle + set-up / batch + tooling / (V · years)</code> for every feasible route, with tooling scaled by part size, stations, thickness and material. Planning figures for ranking, not quotes.</p></div></details>
-      <details><summary>Strip layout</summary><div><p>Six ways of carrying the part, each at every 2° of part angle. The pitch is the smallest that leaves the gap the punch needs, <code>w = ∛(24 τ t L² S / π² E)</code>. The lowest price wins, and layouts that are harder to run get a share added first.</p></div></details>
-      <details><summary>Die set</summary><div><p>Cutting force <code>F = 1.1 τ L t</code> per station, plus stripping, forming and holding. Punches are checked for buckling and pressure, the die plate for its thickness and thinnest wall, the springs for their force. The solids are exact and were tested in OpenCascade.</p></div></details>
-      <details><summary>Forming physics</summary><div><p>Swift flow curve with strain-rate sensitivity, Hill 1948 yield locus, Keeler–Brazier forming limits, Gardiner–Kalpakjian springback, the limiting draw ratio from r̄ and Siebel's blank-holder pressure.</p></div></details>
-    </div>
-  </div>
+<section class="band bg-soft" id="run"><div class="wrap">
+  <div class="head left"><h2>The same answer in five places</h2><p class="lead">One engine runs in all of them, so the numbers never differ.</p></div>
+  <ul class="runs">
+    <li><h3>In the browser</h3><p>Nothing to install. Your STEP file stays on your computer.</p><a class="btn" href="app/">Open the app</a></li>
+    <li><h3>On Windows</h3><p>One file that works without internet. It is not signed: choose More info, then Run anyway.</p><a class="btn soft" href="https://github.com/ajus00/sheet-metal-feasibility-checker/releases/latest">Download</a></li>
+    <li><h3>In Python</h3><p><code>check("part.step")</code> returns the answer, the prices, the strip and the die as plain data.</p><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/how-to-use.md#2-the-python-package">Python guide</a></li>
+    <li><h3>On the command line</h3><p><code>node tools/check.mjs part.step</code> prints the answer in a terminal or a build pipeline.</p><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/how-to-use.md#3-the-command-line">Command line guide</a></li>
+    <li><h3>In notebooks</h3><p>Seven notebooks explain the method step by step, with the code and its output.</p><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/tree/main/python/notebooks">Open the notebooks</a></li>
+  </ul>
 </div></section>
 
 <section class="band"><div class="wrap cite">
-  <div class="head"><h2>Open source and citable</h2><p class="lead">MIT licence. The tool grew out of research on knowledge reuse in sheet metal tooling design at Jönköping University.</p></div>
-  <pre>Menon, A. S. (2026). Sheet Metal Feasibility Checker (version 1.1.0).
+  <div class="head left"><h2>Open source and citable</h2><p class="lead">MIT licence. The tool grew out of research on knowledge reuse in sheet metal tooling design at Jönköping University.</p></div>
+  <pre>Menon, A. S. (2026). Sheet Metal Feasibility Checker (version <span data-n="version">2.0.0</span>).
 https://github.com/ajus00/sheet-metal-feasibility-checker</pre>
-  <div class="actions" style="justify-content:center;margin-top:24px"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker">Source code on GitHub</a><a class="more" href="https://doi.org/10.3390/met16091043">The research paper</a></div>
+  <div class="actions"><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker">Source code on GitHub</a><a class="more" href="https://doi.org/10.3390/met16091043">The research paper</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/references.md">All sources</a></div>
 </div></section>
 
 <section class="band bg-accent"><div class="wrap">
-  <div class="head"><h2>Try it on your own part</h2><p class="lead">No STEP file to hand? Six sample parts are built in.</p>
+  <div class="head" style="margin-bottom:0"><h2>Try it on your own part</h2><p class="lead">No STEP file at hand? Seven sample parts are built in.</p>
   <div class="actions"><a class="btn" href="app/">Open the app</a><a class="more" href="https://github.com/ajus00/sheet-metal-feasibility-checker/blob/main/docs/how-to-use.md">How to use it</a></div></div>
 </div></section>
 
 </main>
-<footer class="foot"><span>Sheet Metal Feasibility Checker 1.1.0 · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/sheet-metal-feasibility-checker">Source code on GitHub</a></footer>
+<footer class="foot"><span>Sheet Metal Feasibility Checker <span data-n="version">2.0.0</span> · Aju Sukumaran Menon, Jönköping University</span><a href="https://github.com/ajus00/sheet-metal-feasibility-checker">Source code on GitHub</a></footer>
+<script>
+{
+// another sample part in the first band
+const shows = [...document.querySelectorAll('.show')], picks = [...document.querySelectorAll('.try button')];
+for (const b of picks) b.addEventListener('click', () => { for (const s of shows) s.hidden = s.id !== `show-${b.dataset.part}`; for (const q of picks) q.setAttribute('aria-pressed', String(q === b)); });
+// the step that is on the screen is marked in the list beside it
+const links = new Map([...document.querySelectorAll('.toc a')].map(a => [a.hash.slice(1), a])), seen = new Set();
+const watch = new IntersectionObserver(L => { for (const e of L) seen[e.isIntersecting ? 'add' : 'delete'](e.target.id); const now = [...links.keys()].find(id => seen.has(id)); for (const [id, a] of links) id === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }, { rootMargin: '-30% 0px -55%' });
+for (const id of links.keys()) watch.observe(document.getElementById(id));
+}
+</script>
 </body>
 </html>

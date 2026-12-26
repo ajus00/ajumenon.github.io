@@ -1,0 +1,33 @@
+# Tests the engine under Node.js and the Python package against it, at every push that touches one of them.
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["app/js/**", "app/lib/**", "samples/**", "tests/**", "tools/**", "python/**", "docs/**", "assets/**", "examples/**", "*.md", "index.html", "CITATION.cff", ".github/workflows/tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Every part, strip, die and saved file
+        run: node tests/js/run.mjs
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -e "python[plots,test]"
+      - name: Compare the Python modules with the engine
+        working-directory: python
+        run: pytest -q

@@ -187,15 +187,48 @@ def u_channel():
         body = body.cut(cyl(Lb/2, 15 + k * 30, -1, 3.0, t + 2, (0, 0, 1)))
     return body
 
+# 7. Bracket with the four mistakes that designers make most often: an opening beside a bend, an opening beside an
+#    edge, a flange that is too short, and a bend that ends in the middle of an edge without a relief
+def faulty():
+    t, R = 2.0, 2.0
+    Ro = R + t
+    L, Wd = 96.0, 58.0
+    body = cq.Workplane("XY").box(L, Wd, t, centered=False).val()
+    # tall flange along the long edge
+    c = (Wd, Ro)
+    bend = (cq.Workplane("YZ").moveTo(Wd, 0).threePointArc(arc_mid(c, Ro, -math.pi/2, 0), (Wd + Ro, Ro))
+            .lineTo(Wd + R, Ro).threePointArc(arc_mid(c, R, 0, -math.pi/2), (Wd, t)).close().extrude(L).val())
+    wall = cq.Workplane("XY").box(L, t, 46.0 - Ro, centered=False).translate((0, Wd + R, Ro)).val()
+    # short flange in the middle of the short edge, 6 mm high outside, no relief beside it
+    y0, y1, H = 13.0, 43.0, 6.0
+    c = (L, Ro)
+    bend2 = (cq.Workplane("XZ", origin=(0, y0, 0)).moveTo(L, 0).threePointArc(arc_mid(c, Ro, -math.pi/2, 0), (L + Ro, Ro))
+             .lineTo(L + R, Ro).threePointArc(arc_mid(c, R, 0, -math.pi/2), (L, t)).close().extrude(-(y1 - y0)).val())
+    wall2 = cq.Workplane("XY").box(t, y1 - y0, H - Ro, centered=False).translate((L + R, y0, Ro)).val()
+    for q in (bend, wall, bend2, wall2):
+        body = body.fuse(q)
+    body = body.clean()
+    # base: two holes that are fine, a large opening, one hole 1.2 mm from the bend
+    for (x, y, r) in [(12, 12, 2.75), (78, 12, 2.75), (46, 27, 11.0), (78, 53.5, 3.3)]:
+        body = body.cut(cyl(x, y, -1, r, t + 2, (0, 0, 1)))
+    # tall flange: two holes that are fine, a slot 1.2 mm from the upper edge
+    for (x, z, r) in [(14, 30, 3.3), (82, 30, 3.3)]:
+        body = body.cut(cyl(x, Wd + R - 1, z, r, t + 2, (0, 1, 0)))
+    slot = cq.Workplane("XZ", origin=(48, Wd + R - 1, 46.0 - 1.2 - 3.0)).slot2D(24, 6, 0).extrude(-(t + 2)).val()
+    return body.cut(slot)
+
 parts = {
-  'l-bracket': l_bracket(),
-  'z-bracket': z_bracket(),
-  'tray': tray(),
-  'drawn-cup': cup(),
-  'flat-plate': plate(),
-  'u-channel': u_channel(),
+  'faulty': faulty,
+  'l-bracket': l_bracket,
+  'z-bracket': z_bracket,
+  'tray': tray,
+  'drawn-cup': cup,
+  'flat-plate': plate,
+  'u-channel': u_channel,
 }
-for name, shp in parts.items():
+# python tools/make_samples.py FOLDER [name ...]: without names, all of them
+for name in sys.argv[2:] or parts:
+    shp = parts[name]()
     ok = shp.isValid()
     exporters.export(cq.Workplane().add(shp), f"{OUT}/{name}.step")
     bb = shp.BoundingBox()

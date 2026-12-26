@@ -1,592 +1,494 @@
 # Working principles and method
 
-This document explains how the checker gets from a STEP file to a verdict, design fixes, a
-manufacturing route, a strip layout and the forming physics, with every formula and threshold
-it uses. The web app (`app/js`) and the Python package (`python/sheetmetal_checker`) implement
-the same method line by line; file names below are given for both.
+This page explains how the checker gets from a STEP file to an answer, a price, a strip and a die, with every formula and
+every limit it uses. Two pages go deeper: [the rule book](design-rules.md) lists every rule that is checked on a part, and
+[how the strip and the die are designed](strip-and-die.md) covers the tool.
 
-The strip layout and the die set that the app designs in full have a page of their own:
-[How the strip and the die are designed](strip-and-die.md).
+There is one engine, in `app/js`. The web page, the Windows app, the command line and the Python package all run it, so they
+give the same answer. The Python package also has readable modules that rebuild the reading, the unfolding and the material
+physics step by step; tests compare them with the engine.
 
-* [1. Data flow](#1-data-flow)
+* [1. From the file to the answer](#1-from-the-file-to-the-answer)
 * [2. Reading STEP](#2-reading-step)
 * [3. Meshing](#3-meshing)
 * [4. Recognising sheet metal](#4-recognising-sheet-metal)
-* [5. Unfolding and the K-factor](#5-unfolding-and-the-k-factor)
-* [6. Design model and one-click fixes](#6-design-model-and-one-click-fixes)
-* [7. Measurements and design rules](#7-measurements-and-design-rules)
-* [8. Deep-drawn parts](#8-deep-drawn-parts)
-* [9. Strip layout](#9-strip-layout)
-* [10. Die stations, forces and press size](#10-die-stations-forces-and-press-size)
-* [11. Process routes and cost](#11-process-routes-and-cost)
-* [12. Forming physics](#12-forming-physics)
-* [13. Material data](#13-material-data)
-* [14. Validation](#14-validation)
-* [15. Limits](#15-limits)
+* [5. The flat pattern, and its proof](#5-the-flat-pattern-and-its-proof)
+* [6. Measuring, and changing the part](#6-measuring-and-changing-the-part)
+* [7. The answer](#7-the-answer)
+* [8. Bending: radius, springback, force](#8-bending-radius-springback-force)
+* [9. Round drawn cups](#9-round-drawn-cups)
+* [10. Material flow and forming limits](#10-material-flow-and-forming-limits)
+* [11. Ways of making and their price](#11-ways-of-making-and-their-price)
+* [12. For the meeting](#12-for-the-meeting)
+* [13. Grades](#13-grades)
+* [14. How it was tested](#14-how-it-was-tested)
+* [15. What it leaves out](#15-what-it-leaves-out)
 
-## 1. Data flow
+## 1. From the file to the answer
 
 ```
-STEP text ──► parse entities ──► B-rep (faces, loops, edges, surfaces)          step.js / step.py
-          ──► mesh every face from its surface equation                         tess.js / mesh.py
-          ──► thickness, skins, sides, bends, drawn walls, unfolded flat        sheet.js / recognition.py
-          ──► editable design (bends, outline, holes) + one-click changes       rules.js / rules.py
-          ──► measurements ──► design rules ──► findings with fixes, verdict    rules.js, drawn.js
-          ──► strip layouts (blanking, progressive)                             strip.js / strip.py
-          ──► die stations, forces, press size                                  process.js / process.py
-          ──► process routes, cost against volume, recommendation               process.js / process.py
-          ──► every way of carrying the part, priced; the best strip            layout.js, stations.js
-          ──► die set: tools, plates, springs, checks, exact solids             dieset.js, brep.js
-          ──► STEP files, parts list, report                                    stepout.js, export.js
+STEP text ─► entities ─► exact faces, edges and curves                      step.js
+          ─► every face meshed from its own surface equation                tess.js
+          ─► thickness, the two sides of the sheet, bends, formed shapes    sheet.js, features.js
+          ─► flat pattern ─► folded back and compared with the model        sheet.js, analyse.js, brep.js
+          ─► design model + the changes you accept                          rules.js
+          ─► measurements ─► rules for the chosen way of making             rules.js, checks.js, drawn.js
+          ─► ways of making, price against volume, best way                 process.js, cost.js
+          ─► the answer, what it depends on, what nobody has checked        answer.js
+          ─► every way of carrying the part on a strip, priced and proved   layout.js, stations.js, proof.js
+          ─► die set as exact solids, and the press                         dieset.js, press.js
+          ─► what would make it cheaper, each idea calculated in full       ideas.js
+          ─► numbers on the part, small drawings, names, plain words        pins.js, sketch.js, names.js, wordpics.js, glossary.js
+          ─► report, page to sign, flat pattern, strip, die, parts list     export.js, stepout.js
 ```
 
-`pipeline.evaluate(analysis, design, settings)` runs everything after recognition in one call
-for one material, annual volume, list of design changes, K-factor override and set of rates.
-Recognition runs once per file; `evaluate` runs again for every change, which takes well under
-a second in the browser. The last three steps are described in
-[strip-and-die.md](strip-and-die.md). They exist once, in `app/js`; Python runs that same code
-through Node.js (`Result.plan_tooling`).
+Reading runs once for a file, in about 0.2 s. Everything after it runs again for every change, every grade and every volume.
+There is no random start and no learned model: the same part always gives the same answer.
+
+**Rules and way of making depend on each other.** A flange of 7 mm is too short for a press brake and fine in a die. So the app
+first prices every way of making the part, checks the part for the cheapest one, adds what the rules ask for (a restrike, a hole
+pierced after bending) to the price, and repeats this until the way no longer changes.
 
 ## 2. Reading STEP
 
-A STEP file (ISO 10303-21) is a list of numbered entities such as
-`#12 = CARTESIAN_POINT('', (0., 0., 1.2));`. The reader tokenises the data section, keeps
-every entity by number (including complex entities written as `( A(...) B(...) )`) and resolves
-references when they are used. Supported application protocols are AP203, AP214 and AP242
-(they share the geometry and topology schema).
+A STEP file (ISO 10303-21) is a list of numbered entities such as `#12 = CARTESIAN_POINT('', (0., 0., 1.2));`. The reader
+splits the data section into these entities and follows the references when they are used. AP203, AP214 and AP242 share the
+same description of geometry and all work.
 
-* **Units.** The length unit comes from `SI_UNIT` with its prefix or from a
-  `CONVERSION_BASED_UNIT` (inch, foot); everything is converted to millimetres.
-* **Topology.** `MANIFOLD_SOLID_BREP` (and `BREP_WITH_VOIDS`) → `CLOSED_SHELL` →
-  `ADVANCED_FACE` (with its `same_sense` flag) → `FACE_BOUND` / `FACE_OUTER_BOUND` →
-  `EDGE_LOOP` → `ORIENTED_EDGE` → `EDGE_CURVE` → `VERTEX_POINT`.
-* **Surfaces.** `PLANE`, `CYLINDRICAL_SURFACE`, `CONICAL_SURFACE`, `SPHERICAL_SURFACE`,
-  `TOROIDAL_SURFACE`, `B_SPLINE_SURFACE_WITH_KNOTS` (rational or not), placed by
-  `AXIS2_PLACEMENT_3D`.
-* **Curves.** `LINE`, `CIRCLE`, `ELLIPSE`, `B_SPLINE_CURVE_WITH_KNOTS` (rational or not),
-  `SURFACE_CURVE` / `SEAM_CURVE`, `TRIMMED_CURVE`. Each edge is sampled into a polyline:
-  circles by angle (about 6° a segment), B-splines by evaluating the de Boor algorithm.
-* **Bodies.** Every solid in the file becomes a body; the app and `load_part` analyse the body
-  with the most faces and let the user pick another.
+* **Units** come from the file (`SI_UNIT`, `CONVERSION_BASED_UNIT`); everything is converted to millimetres. A sheet thinner
+  than 0.15 mm that would be 0.3 to 25 mm thick in inches gets a question before anything is priced.
+* **Bodies.** Every solid becomes a body. The largest is checked first, and you can choose another. A file with surfaces only,
+  or a faceted (tessellated) one, is refused with the reason and the export setting that solves it.
+* **Surfaces.** Plane, cylinder, cone, sphere, torus and B-spline (rational or not).
+* **Curves.** Line, circle, ellipse, B-spline, and the seam, surface and trimmed curves around them. Circles are sampled about
+  every 6° for display, and the exact arcs are fitted back for every distance and for the DXF and STEP files.
 
 ## 3. Meshing
 
-Every face is meshed from its own surface equation (no external CAD kernel):
-
-1. The face's loops (outer boundary and holes) are mapped into the parameter plane of the
-   surface: (u, v) on a plane frame, (angle, height) on a cylinder or cone, (longitude,
-   latitude) on a sphere, (two angles) on a torus, and a closest-point inversion for B-spline
-   surfaces. Angles are unwrapped so that loops which cross the seam stay continuous, and the
-   parameters are scaled by typical lengths so the triangles are close to isotropic.
-2. Large or curved faces are split into a grid of cells; each loop polygon is clipped to each
-   cell (polygon-clipping in the browser, shapely in Python).
-3. Each cell is triangulated (earcut in the browser, a constrained Delaunay triangulation in
-   Python) and the vertices are mapped back to 3D with the exact surface equation and its
-   analytic normal.
-
-From the mesh every face gets an area and up to 60 normal samples. Against OpenCascade's
-mesher the face areas agree within 0.18 % on every sample face (0.022 % over the whole part),
-and the analysis results are identical (see [Validation](#14-validation)).
+Every face is meshed from its own surface equation; no CAD kernel is needed. The loops of a face are mapped into the
+parameter plane of its surface, split into cells, triangulated (earcut) and mapped back with the exact equation and its normal.
+From the mesh every face gets its area and up to 60 sample points with normals. Against the mesher of OpenCascade the areas
+agree within 0.2 % for every face of the sample parts.
 
 ## 4. Recognising sheet metal
 
-`recognition.analyze_body` (`sheet.js: analyzeBody`) decides whether the body is sheet metal
-and extracts what the rules need.
-
-**Thickness.** The candidate wall thicknesses come from face pairs that face each other at a
-constant distance:
-
-* two parallel planes with opposite normals whose outlines overlap (the share of sample points
-  of the smaller face that fall inside the larger one weights the pair);
-* two coaxial cylinders, one convex and one concave, that overlap in angle (the difference of
-  the radii is the distance);
-* concentric spheres and tori (formed corners).
-
-The distances are clustered (tolerance `max(0.003 mm, 0.6 %)`), and the cluster with the largest
-paired area gives the thickness `t`. Pairs at other distances that cover more than 1 % of the
-area raise a warning (coining, machining, countersinks).
-
-**Skins and sides.** Faces that belong to a pair at distance `t` are skin faces; neighbouring
-faces that meet at less than 15° belong to the same smooth patch (union-find over the edges).
-The skin patches are 2-coloured through the pair relation (breadth-first search), which gives
-side A and side B of the sheet; the remaining faces are cut edges. The part is sheet metal when
+**Thickness.** Pairs of faces that look at each other at a constant distance are collected: parallel planes that overlap,
+cylinders, spheres and tori on one centre. The distance with the largest paired area is the thickness `t`. The part is sheet
+metal when
 
 ```
-skin area / total area > 0.6   and   t ≤ 25 mm   and   t < 0.35 × second-largest bounding-box size
+paired area / whole surface ≥ 0.6     and     t ≤ 25 mm     and     t < 0.35 × second longest side
 ```
 
-Otherwise the verdict is *Not a sheet metal part* with the reason.
+Large areas at a second distance mean two thicknesses, or a milled or coined pocket. Both stop the answer, because a sheet has
+one thickness.
 
-**Bends.** Side-A cylindrical skin faces with the same axis line and radius form one bend
-(split bends are merged). The inside radius is `Ri = r` for a concave face and `r − t` for a
-convex one, the bend angle comes from the angular coverage of the faces (1° bins), the length
-from their axial extent, and up or down from whether side A is on the inside.
+**Two sides.** Neighbouring faces that meet at less than 15° belong together. The pairs then tell the two sides of the sheet
+apart; what is left are the cut edges.
 
-**Formed and drawn surfaces.** Skin area on cones, spheres, tori and B-splines counts as
-formed (embossed, beaded or drawn) area. Full cylindrical walls around an axis with planar
-skin faces at their ends are recognised as a drawn shell (`drawnWalls`), which switches the part
-to the deep-drawing module (section 8).
+**Bends.** Cylinder pieces on one axis that join the same two flat faces are one bend, even when a hole or a relief splits
+them. Two tabs on one line are two bends. A cylinder whose side runs on into a torus or a sphere belongs to a drawn shape. The
+inside radius, the angle, the length and the direction are read from the faces. When inside and outside radius do not differ by
+`t`, the app says so and offers to read the bend with the right radius.
 
-## 5. Unfolding and the K-factor
+**Formed shapes.** What stands out of a flat face is an island. Its walls, its free edges and its height say what it is:
 
-The bend allowance, the length of the bend zone in the flat, is
-
-```
-BA = θ · (Ri + K · t)          θ in radians
-```
-
-The K-factor (position of the neutral fibre) follows DIN 6935:
-
-```
-k = 0.65 + 0.5 · lg(Ri / t),     K = k / 2,     0.1 ≤ K ≤ 0.5
-```
-
-so K ≈ 0.25 at Ri/t = 0.5 and K = 0.5 from Ri/t ≈ 5. A K-factor can be set by hand in the
-settings (`k_factor` in Python) when the shop has its own value.
-
-The unfolding starts from the largest planar side-A face and walks the face graph breadth
-first. Each planar face gets a rigid transform into the flat; crossing a bend applies a rotation
-by the bend angle about the bend line plus a shift of `BA` perpendicular to it. The side-A loops
-of all faces are mapped into the flat, the cut-edge boundary is traced into one outer outline
-and its holes, and every bend gets its entry and exit lines and centre line in the flat.
-
-## 6. Design model and one-click fixes
-
-`build_design` turns the unfolded part into an editable model: bends (radius, angle, K, BA,
-lines in the flat, parent and child face), the outline, the holes and the flat polygon of every
-face. Every fix is a small record (a *mod*) applied to this model by `apply_mods`, so changes
-can be stacked, undone and evaluated again:
-
-| Mod | Effect |
+| Shape | How it is recognised |
 |---|---|
-| `thickness` | new sheet thickness (bend allowances and every rule follow) |
-| `material` | another grade |
-| `bendRadius`, `allRadius` | new inside radius for one or all bends; flanges shift by the change of BA |
-| `extendFlange` | lengthens a flange: the outline beyond the bend moves out |
-| `moveHole` | moves a hole or cut-out in the flat |
-| `resizeHole` | changes a round hole to a standard punch diameter |
-| `relief` | cuts a rectangular bend relief (width ≥ t, reaching 0.5 t + 0.25 mm past the bend zone) |
-| `pierceAfterForm` | marks a hole to be cam-pierced after forming (accepted near or across a bend) |
-| `drawR` | new punch or die radius of a drawn shell |
+| Collar | a round wall around an opening, with one free ring at its end |
+| Emboss | a raised or sunk face, parallel to the sheet, closed all round, with rounded or sharp edges |
+| Louvre, bridge | a curved shell with one free slit, or with two |
+| Lanced tab | a bend and a tab inside a slit that is open on three sides; wide ends of the slit are bend reliefs |
+| Countersink, counterbore | a cone or a step in the wall of an opening |
+| Hem | a bend of more than 165° |
+| Offset | two opposite bends with less than 6 t between them |
 
-**Apply all fixes** takes the first fix of every finding, applies them, checks again and
-repeats (three passes in the app, four in `fix_all`), because a fix can uncover another rule.
+Every opening is read from its walls, so a drilled hole, a slot, a window and sharp corners are told apart. A shape that fits
+none of these is shown as unknown, and the answer is then *Ask tooling*, never *Yes*.
 
-## 7. Measurements and design rules
+**Corners and tubes.** Two walls that are both bent up and touch are a closed corner: no blank can be cut for it, so the app asks for a
+gap. Walls that run all the way round, and a sheet that is one round curve, are tubes; for a round one the app gives the
+size of the flat piece it is rolled from.
 
-`measure` (`rules.js` / `rules.py`) measures the flat pattern after the design changes. Every
-distance is taken in the flat, in millimetres:
+## 5. The flat pattern, and its proof
 
-| Measurement | How it is taken |
+The bend allowance is the length of the bend zone in the flat:
+
+```
+BA = θ · (R + K·t)                       θ in radians
+K  = (0.65 + 0.5·log10(R / t)) / 2       DIN 6935, between 0.1 and 0.5
+BA = 2·(R + t) − 0.43·t                  for a flat hem, R ≤ 0.5 t, which is pressed together
+```
+
+You can enter your own K-factor. The unfolding starts from the largest flat face and walks from face to face. Every flat face gets a
+rigid movement into the flat; every bend turns by its angle and adds its allowance.
+
+**Proof.** The app then folds its own flat pattern back into a solid and compares it with your model. The largest gap in
+millimetres and the difference in volume are shown under *Your part*. The same solid is what you see when the slider folds the
+part, and what stands on the strip.
+
+## 6. Measuring, and changing the part
+
+The flat pattern, the bends, the openings and the formed shapes make up a design model. It is measured, not the drawing:
+
+| What | How it is measured |
 |---|---|
-| Flange length of every bend | 15 rays from the bend's exit line (and from its entry line) across the flat polygon of the flange; shortest, median and longest hit |
-| Hole to edge | shortest distance between the hole outline and the outer outline |
-| Hole to bend | shortest distance from the hole outline to the bend-zone lines; zero, marked *crosses*, when the hole reaches into the bend zone |
-| Hole to hole | outline-to-outline distance for every pair whose bounding boxes are closer than 3 t + 2 mm |
-| Webs | rays inwards from every loop, one every max(0.4 mm, t/2), that hit an opposite edge |
-| Gaps (slots and notches) | rays outwards from the outer outline that hit the outline again |
-| Bend relief | at both ends of every bend line: the sheet goes on past the end (no relief), a cut-out of width *w* and depth starts there (relief), or the bend runs out at the edge |
-| Overlap in the flat | a 5 × 5 grid of points of every smaller face polygon, tested against every larger one |
-| Area and cut length | outline area minus the holes; outline plus hole perimeters |
+| Opening to edge, to another opening, to a bend | the shortest distance between the true arcs and lines, in the flat pattern |
+| Length of a flange | 15 rays from the bend across the flange, given as an outside dimension of the bent part |
+| Webs and slots | rays from every edge into the metal and out of it |
+| Reliefs | what lies beside both ends of every bend: metal, a relief, or the edge of the part |
+| Overlaps | the exact area that two faces share in the flat |
+| Channels and offsets | pairs of parallel bends on one face |
+| Formed shapes | distance of their foot to edges, openings, bends and each other |
 
-The checks (`run_checks`) turn these numbers into findings. A finding has a code, a severity
-(critical, major, minor or info), a title, a plain-words detail, the source of the rule, the
-place to highlight on the part and in the flat, and zero or more fixes. A fix is a mod from
-section 6, so the app can apply it, check again and show the cost effect. The full list of
-rules with their limits and sources is in [design-rules.md](design-rules.md).
+**Changes.** Every suggestion is a small change to this model: a radius, a longer flange, a moved or larger hole, a relief, a
+corner radius, a countersink depth, a grade, a thickness, or a hole made after bending. When you accept one, everything is
+calculated again. Suggested moves are tried against all rules first, so a hole that moves away from a bend does not end up beside an
+edge. An opening that you lock is never moved or resized. Every change is given as the dimension you would type in CAD: what it is
+now and what it needs. Your STEP file is not changed.
 
-The material checks use the rolling direction of the best blank layout (section 9): the strip
-runs along the rolling direction, so the bend lines' angle to the strip says which bends are
-parallel to the grain.
+## 7. The answer
 
-The verdict counts the findings:
-
-```
-score = max(0, 100 − 25 · critical − 10 · major − 3 · minor)
-```
-
-| Findings | Verdict |
+| Answer | When |
 |---|---|
-| any critical | Not manufacturable as designed |
-| major, no critical | Manufacturable with changes |
-| only minor | Manufacturable, minor improvements |
-| none, or info only | Manufacturable |
+| Yes, it can be made | Every rule for this way of making is kept |
+| Yes, if you change … | A rule is broken, and a change would solve it |
+| Ask tooling first | The app sees something it cannot judge |
+| No, not as it is drawn | Something stops the part, for example a corner without a radius |
 
-## 8. Deep-drawn parts
+A price, a strip and a die are only given when the part is understood. Beside the answer stand the questions that are still open, and
+a list of what nobody has checked: strength in use, tolerances, burr side and marks, flatness, threads. That list is there after a *Yes* too.
 
-Parts with a full cylindrical wall (`drawnWalls`) go through `drawn.py` (`drawn.js`), which
-handles round cups and flanged cups.
+**How sure.** *Fairly sure* needs a confirmed grade and your own presses. *Estimate* is the usual case. *Rough* means that something is
+only settled in the try-out: formed shapes, hems, a very thin drawn blank, or a high-strength grade.
 
-**Blank.** The mid-surface area is the mean of the side-A and side-B skin areas, plus the
-area of every hole (holes are pierced after drawing, so the blank is solid there). Constant
-surface area gives
+## 8. Bending: radius, springback, force
 
-```
-D0 = √(4 · A_mid / π)
-```
-
-Each side gets a trim allowance of `max(2 t, 0.025 · D0)`, raised to the expected ear height
-plus 0.5 mm when that is larger, and the blank diameter is rounded up to 0.5 mm. The ear height
-from planar anisotropy is estimated as `0.25 · |Δr| · (D_blank − D_out) / 2` when `|Δr| ≥ 0.1`,
-with four ears at 0° and 90° to the rolling direction for Δr > 0 and at 45° for Δr < 0.
-
-**Radii and holes.** Toroidal skin faces give the punch radius (inside the wall diameter) and
-the die radius (outside it). Cut loops in the bottom, the flange or the wall are holes; their
-distances to the drawn radii and to the flange edge are measured.
-
-**Draw plan.** The limiting draw ratio comes from the normal anisotropy (Hosford and Caddell):
+**Smallest inside radius.** The larger of the value from mill data for the grade and thickness and the relation of Datsko and Yang:
 
 ```
-LDR = exp(0.74 · √((1 + r̄) / 2))
-first draw   β1 ≤ 0.93 · LDR
-each redraw  βn ≤ 1 + 0.27 · (LDR − 1)
+R_min / t = max(table, 50 / RA − 1)                RA: reduction of area in the tensile test, %
 ```
 
-The plan adds draws from the blank diameter until the punch diameter `d` is reached (at most
-eight). The forces are
+Along the rolling direction it is multiplied by 1.25 (mild and micro-alloyed steel), 1.5 (all other grades) or 2 (spring strip and
+bronze), and is at least 0.5 t. A bend within 40° of the rolling direction counts as running along it, so a blank at 45° keeps two crossing
+bends clear of it. A press brake route chooses the direction of its blank freely; in a die the strip decides it, and the app turns the part on
+the strip accordingly.
+
+The stretch on the outside of a bend is `ε = ln((R + t) / (R + t/2))`.
+
+**Springback.** The textbook formula for a free bend, `Ri/Rf = 4x³ − 3x + 1` with `x = R·Y / (E·t)`, holds for a sheet that stays
+round. A press shop measures far more. So every grade carries a band from published V-bend tests and mill tables, for a 90° bend
+with `R = t`, scaled with the radius and the angle:
 
 ```
-punch force          F   = π · d · t · Rm · (β − 0.7)                          (Kalpakjian)
-blank-holder press.  pBH = 0.0025 · ((β − 1)³ + 0.005 · d / t) · Rm            (Siebel)
-blank-holder force   BHF = pBH · π/4 · (D_blank² − (d + 10 t)²)
+springback = band · (0.4 + 0.6·R/t) · angle / 90°
 ```
 
-Siebel's formula is printed with the power 3 in some books and 2 in others; the app uses 3. The
-power 2 gives up to a third more pressure, so set the blank holder in the try-out.
+The sources are listed in [references.md](references.md#springback). Grades without published values get a band from their strength:
+`S = (Rp + Rm) / 540 · 210 / E`, from 1.0·S to 2.6·S; this is the app's own fit. When you enter angles measured on your own test
+strips, they replace the band for that grade.
 
-**Thinning.** The thinning at the punch radius is an empirical estimate: about 6 % at a light
-first draw rising to about 20 % at the limit,
+When the middle of the band is above 2°, or the grade is a dual-phase steel, the app adds a restrike station and its price. It then expects about
+±0.5° (±1° in advanced high-strength steel and titanium). Overbending alone leaves half the width of the band, at least ±1°. Up to ±2° the app says so: if the drawing
+allows that much, the bend needs no second hit. The textbook value is shown beside the band, so the difference can be seen.
 
-```
-thin = (0.06 + 0.14 · min(1.2, β1 / β1,max)³) · (1 + 0.3 · max(0, (4 t − r_punch) / (4 t)))
-```
-
-and the plane-strain point `(ε1 = −ln(1 − thin), ε2 = 0)` is checked against the forming limit
-curve (section 12). The relative blank thickness `100 · t / D0` is the wrinkling indicator.
-
-The drawn checks are: hole too small to punch, hole too close to a drawn radius or to the
-flange edge, side holes that need a cam, the number of draws, wrinkling, punch radius below
-4 t, die radius below 5 t, earing and thinning against the FLC. The punch and die radius
-findings carry one-click fixes (`drawR`).
-
-## 9. Strip layout
-
-> This section and the next describe the quick estimate that the process comparison starts from, in
-> the app and in Python. The app then designs the progressive strip and its die in full and replaces
-> these figures; Python does the same on request with `plan_tooling()`. How that works is on its
-> [own page](strip-and-die.md).
-
-`strip.py` (`strip.js`) nests the flat blank for a blanking die and for a progressive die.
-
-For every rotation from 0° to 178° in 2° steps, the blank is cut into thin horizontal bands
-(band height `max(0.05 mm, size / 260)`); in each band the material occupies a set of
-x-intervals. The smallest pitch `p` at which a copy shifted by `p` keeps at least the bridge
-width `b` from the original, in every band and in the neighbouring bands within `b`, is the
-no-fit pitch. Then
+**Press brake.** In air bending the inside radius follows the die: `R ≈ a·V`, with `a` from 0.13 to 0.24 by grade. The app takes the
+smallest standard V-die of at least `R / a`, between 6 t and 12 t. The force is
 
 ```
-strip width  W = blank height + 2 · edge allowance (+ carrier)
-utilisation  u = blank area / (p · W)
+F = k · Rm · L · t² / W        k = 1.33 for a V-die, 0.33 for a wiping die, W = V or R + 4t
 ```
 
-| | Blanking die | Progressive die |
+**Cutting.** `F = τ·L·t`, with `τ / Rm` from the table of grades. The smallest hole that can be punched keeps the punch below
+1,800 MPa: `d_min = 4·τ·t / 1800`. In thin or soft sheet the tip buckles before that. The shortest tip that can be guided is `l = t + 4.5 mm` long, and it has to
+be 1.5 times safe: `d_min = ∛(48·l²·τ·t / π²·E)`. The larger of the two counts, so every hole that this rule accepts gets a punch that holds.
+
+## 9. Round drawn cups
+
+A round wall with a bottom, with or without a flange, is checked as a drawn cup. Boxes, pans and free shapes are not: they need a forming simulation,
+and the app says so.
+
+**Blank.** Drawing moves metal and does not make any, so the blank has the area of the middle of the sheet:
+
+```
+D0 = √(4·A / π)     + a trim of max(2t, 0.025·D0) on every side, or the height of the ears + 0.5 mm
+ears = 0.25 · |Δr| · draw-in
+```
+
+**Number of draws.** The limiting draw ratio follows from the r-values (Hosford and Caddell). A press shop reaches less, and a thin blank
+less again, because friction under the blank holder takes a larger share of the force:
+
+```
+LDR         = exp(0.74 · √((1 + r̄) / 2))
+first draw  β ≤ 0.85·LDR − 0.0011·(d/t − 100)
+redraws     β ≤ min(1 + 0.27·(LDR − 1), 1.3 in mild steel or 1.25 in other metals), and 0.05 less for every further one
+```
+
+The plan adds draws until the diameter of the cup is reached. When one draw is not enough, the first stays 6 % below its limit. The app also says how much
+lower the cup has to be to save a draw: every millimetre of wall takes `4·d` from the square of the blank diameter.
+
+**Forces.** Punch: `F = π·d·t·Rm·(β − 0.7)`. Blank holder: Siebel's pressure `p = 0.0025·Rm·((β − 1)³ + 0.005·d/t)` on the ring outside the
+die radius. Some books print the power 2 instead of 3, which gives up to a third more; the springs are set in the try-out.
+
+**Thinning.** The bottom corner is stretched most. The app estimates 6 % for a light draw up to about 20 % at the limit, more for a tight radius,
+and compares this point with the forming limit curve. When a larger bottom radius keeps it 10 % away from the limit, that radius is named. When not, the app
+looks for a grade of the same family that does, and says how many draws it would take with a smaller first draw. Within 5 % of the limit it asks tooling.
+
+**Thin blanks.** Below 0.5 % of its diameter a blank folds into wrinkles so easily that the holder force has to be controlled. That depends on the press, so it
+is a question for tooling and not a change of the part.
+
+## 10. Material flow and forming limits
+
+**Flow curve.** Stress against true strain follows Swift's law with a term for the speed:
+
+```
+σ = K · (ε0 + ε)ⁿ · (rate / 0.001)ᵐ        K = Rm·(e/n)ⁿ,  ε0 = (Rp/K)^(1/n)
+```
+
+`K` is set so that the sheet necks at its tensile strength, and `ε0` so that the curve starts at the yield strength. The page draws it for a tensile
+test (0.001 per second), a press brake (about 1) and a stamping press (about 30). A press stroke raises the stress in steel by 10 to 15 %, in
+aluminium by about 2 %.
+
+**Rolling direction.** The r-values at 0°, 45° and 90° say how the sheet resists thinning:
+
+```
+r̄ = (r0 + 2·r45 + r90) / 4          high: draws deep
+Δr = (r0 + r90 − 2·r45) / 2          far from zero: a wavy rim (ears)
+σ1² − 2r̄/(1 + r̄)·σ1·σ2 + σ2² = σY²  yield locus of Hill (1948) in plane stress
+```
+
+**Forming limit curve.** For steels its lowest point is the relation of Keeler and Brazier,
+
+```
+FLC0 = (23.3 + 14.13·t) · n / 0.21 %        t up to 3 mm, n up to 0.27, at most 60 %
+```
+
+Other metals carry a typical value from tables, raised by 7.5 % for every mm above 1 mm, at most 15 %. To the left the curve follows constant
+thinning, to the right it rises with slope 0.6. Within 10 % of it a point counts as too close.
+
+## 11. Ways of making and their price
+
+| Way | Offered when | Machine time |
 |---|---|---|
-| Bridge between blanks | max(1.2 t, 1 mm) | max(1.5 t, 1.5 mm) |
-| Edge allowance | max(1.2 t, 1 mm) | max(1.5 t, 1.5 mm) |
-| Carrier | none | max(6 mm, 4 t + 4 mm) |
-| Two rows | yes: second row turned 180°, 24 phases along the pitch, best offset across | no |
+| Laser cutting, and a press brake for bends | sheet up to 25 mm in steel, 20 stainless, 15 aluminium, 12 titanium, 8 copper; blank up to 3,000 mm | cut length / speed, (0.3 + 0.35 t) s a start, 4 s handling, deburring |
+| Punching machine, and a press brake | up to 6 mm (4 in stainless, 3 in titanium and high-strength steel), blank up to 2,500 mm, no hole that breaks its punch | 0.6 s a hit, 6 s handling, deburring |
+| Blanking die, and a press brake | up to 10 mm, blank up to 800 mm | 3.5 s |
+| A separate die for every step | bent parts up to 10 mm, blank up to 800 mm | 8 s a die, moved by hand |
+| Progressive die | strip up to 500 mm wide, pitch up to 400 mm, and a strip that passes its proof | one stroke, or half a stroke for two parts |
+| Transfer die | up to 10 mm, blank 60 to 800 mm long | one stroke, 8 to 30 a minute |
+| Fine blanking | flat parts of 1 to 15 mm, up to 400 mm | 35 strokes a minute |
+| Roll forming | all bends parallel over the whole length, longer than 250 mm, up to 6 mm | 15 m a minute |
+| Separate draw dies | round cups, blank up to 800 mm | 10 s a stroke on a hydraulic press |
+| Hydroforming or spinning | round cups from 30 mm | 90 s |
 
-The two-row layout is used when it beats the best single row by more than 2 %. Layouts that
-put tight bends (R < 2 Rmin + t) within 45° of the rolling direction lose 0.04 of utilisation
-score per bend, so the optimiser prefers rotations that keep the bend lines across the grain.
+On a press brake a stroke takes 10 s. Bends on one line that one stroke makes together count once, an offset once, a hem twice.
+Hemming tools carry about 1,000 kN a metre. To close a hem over a gap takes `0.36 · Rm · t` a metre and to press it flat
+`0.95 · Rm · t`, after the table of a tool maker, so a flat hem in steel thicker than about 3 mm is left to a die.
 
-## 10. Die stations, forces and press size
-
-`station_plan` lays out a progressive die:
-
-1. pilots and piercing (split over two stations when two holes are closer than 3 t + 2 mm);
-2. notching and trimming the outline (a second trim station when the outline has more than
-   eight sharp concave corners);
-3. an idle station before forming;
-4. one forming station per bend group (same direction, parallel bend lines), deepest flange
-   first, with a pre-form station for bends over 95° and a flattening station for
-   hems over 135°;
-5. cam piercing for holes marked to be pierced after forming;
-6. a restrike when a bend springs back more than 3° or R < 0.5 t;
-7. cut-off and eject.
-
-Drawn parts get pilots, a lanced carrier, the draw stages, a restrike, piercing (cam piercing
-for wall holes) and the trim.
-
-**Forces.**
+**The price of one part**
 
 ```
-shearing      F = (τ/Rm) · Rm · L_cut · t · 1.1          τ/Rm = 0.62 … 0.80 by material
-wipe forming  F = 0.33 · Rm · L_bend · t² / W_die · 1.3   W_die = R + 4 t
-air bending   F = 1.33 · Rm · L_bend · t² / V             (press brake, per bend)
+metal    = gross weight · price − (gross − net) · price · share that comes back for scrap
+machine  = Σ seconds · cost of an hour / 3600
+set-up   = hours · cost of an hour / batch            batch: one month of demand, 25 to 20,000 parts
+tools    = price of the tools / (parts a year · years)
 ```
 
-Trim stations cut 60 % of the outline (40 % for the second step), cut-off cuts the carrier
-tabs, the draw stations use the punch force plus the blank-holder force, and the restrike of a
-drawn cup is `0.6 · π · d · t · Rm`. The total press force adds 15 % for strippers and
-springs; the press is the next standard size (10 to 2000 t) with 25 % reserve. For the press
-brake the V-die opening comes from the bend radius (section 12) and the tonnage is given per
-bend and per metre.
+A blank for the laser uses the sheet a little better than a blanking strip, at most 88 %. For the progressive die the first price is an
+estimate; it is replaced as soon as the strip and the die are designed.
 
-The stroke rate of the progressive die is estimated as
+**The price of a die** is built from what it consists of. All values are starting values of this app, set with the help of a review by an AI model in
+the role of a toolmaker. No public price list for dies was found, and quotes of different shops differ by more than 50 %.
 
-```
-spm = min(120, max(15, 9000 / (pitch + 50)))   × 0.8 when the die forms or draws
-```
-
-The planned strip replaces the pitch, the strip width, the stations, the forces and the price of the
-die. There the press is the next size of which the load is at most 80 %, and the stripping force is
-calculated from the cuts instead of adding 15 %.
-
-## 11. Process routes and cost
-
-`process_options` costs every route that could make the part. Every route has a feasibility
-flag with reasons, tooling cost, material cost, cycle cost, set-up cost and lead time.
-
-**Material.** With the net mass `m = area · t · ρ` and the utilisation `u` of the route,
-
-```
-gross mass   g = m / u
-material     = g · price − (g − m) · price · scrap credit
-```
-
-The scrap credit is 12 % of the sheet price for steels, 35 % for stainless and aluminium,
-60 % for copper alloys and 20 % for titanium. Laser and turret parts nest on sheets at
-`min(0.88, blank utilisation + 0.06)`.
-
-**Tooling scale.** Tooling grows with the part size `S = max(0.3, √(L · W) / 100)`, with
-thickness `f_t = 1 + 0.12 · max(0, t − 2)` and with the material
-(`f_m` = 1 steel and aluminium and copper, 1.3 stainless, 1.4 AHSS, 1.6 titanium).
-
-| Route | Feasible when | Tooling | Time per part |
-|---|---|---|---|
-| Laser cut (+ press brake) | not drawn, t ≤ laser limit (25 mm steel, 20 stainless, 15 aluminium, 12 titanium, 8 copper), part ≤ 3000 × 1500 mm | 3000 for formed features, 2500 for short flanges | cut length / speed + piercings · (0.3 + 0.35 t) s + 4 s; brake 10 s a bend + 8 s + 0.004 s per mm of part diagonal; deburring |
-| Turret punch (+ press brake) | not drawn, t ≤ 6 mm (4 stainless, 2 titanium), no hole below the punch limit, L ≤ 2500 mm | 400 a non-standard punch, 1800 formed features, 2500 short flanges | 0.6 s a hit + 6 s; brake; deburring |
-| Compound blanking die (+ press brake) | not drawn, L ≤ 600 mm, t ≤ 8 mm | (4500 + 3500 S + 120 a hole) · f_t · f_m | 3.5 s on a small press; brake |
-| Blanking die + form dies (line) | bent, not drawn, L ≤ 1200 mm, t ≤ 10 mm | (4000 + 3000 S + 100 a hole + groups · (3500 + 2500 S)) · f_t · f_m | 8 s a die |
-| Progressive die | strip ≤ 500 mm, pitch ≤ 400 mm, t ≤ 6 mm; drawn only if d ≤ 80 mm and t ≤ 2.5 mm | (6000 + stations · (2200 + 3300 S)) · f_t · f_m | 60 / spm s |
-| Transfer die | t ≤ 10 mm, L ≤ 2000 mm | (12000 + operations · (9000 + 9000 S)) · f_t · f_m | 60 / clamp(3000 / (L + 50), 8, 30) s |
-| Fine blanking | flat parts, 1 ≤ t ≤ 15 mm, L ≤ 400 mm | 1.9 × the compound die | 60 / 35 s |
-| Roll forming | all bends parallel, running the full length, longer than 250 mm | (2 · bends + 4) · 4500 + 8000 + 150 a hole | length at 15 m/min + 1.5 s |
-| Single-stage draw dies | drawn parts | blank die + one die a draw + trim die | (draws + 2) · 10 s |
-| Sheet hydroforming or spinning | drawn, d ≥ 30 mm | (3000 + 4000 S) · f_t | 90 s |
-
-For the progressive die, the app uses the planned strip: its own pitch, width, stations and die price,
-6000 + stations · (1400 + 800 · parts a stroke + 3300 S)
-([strip-and-die.md, section 5](strip-and-die.md#5-the-price-of-a-layout)). The first price in the
-table above assumes a typical number of stations.
-
-Cycle cost is time × machine-hour rate; set-up cost is set-up hours × rate. Defaults (USD an
-hour): laser 110, turret 85, press brake 75, stamping press 120, small press 75, transfer press
-180, deburring 45, roll forming 150, fine blanking 160, hydroforming 95. In the app three rate
-fields drive them all: turret = 0.77 × laser, small press = 0.62 × press and transfer =
-1.5 × press (`app_rates` in Python).
-
-**Unit cost against volume.** For an annual volume `V` and `Y` production years,
-
-```
-batch    = clamp(V / 12, 25, 20 000)          (monthly batches)
-unit(V)  = material + cycle + setup / batch + tooling / (V · Y)
-```
-
-`recommend` ranks the feasible routes at the chosen volume, draws `unit(V)` from 50 to
-1 000 000 parts a year on a log scale and lists the volumes where the cheapest route changes.
-The cost figures are planning estimates for ranking routes and finding crossovers, not quotes.
-
-**Cheaper options.** The app also re-runs the whole evaluation for a few what-if changes:
-applying all suggested fixes, every other grade in the same material group, and the next
-thinner standard sheet. It lists those that save more than 0.5 % a part without adding
-critical or major findings (thinner sheet comes with a reminder to check stiffness with R&D).
-
-## 12. Forming physics
-
-All of this is in `materials.py` (`materials.js`); notebooks 03 to 05 plot every relation.
-
-**Flow curve.** The true stress–strain curve is a Swift law with a strain-rate term:
-
-```
-σ(ε, ε̇) = K · (ε0 + ε)ⁿ · (ε̇ / 0.001 s⁻¹)ᵐ
-K  = Rm · (e / n)ⁿ        so that necking (uniform strain = n) happens at the tensile strength
-ε0 = (Rp / K)^(1/n)       so that the curve starts at the yield strength
-```
-
-The app draws it at 0.001 s⁻¹ (tensile test), about 1 s⁻¹ (press brake) and about 30 s⁻¹
-(stamping press). Even with the small strain-rate sensitivity of steels (m ≈ 0.01) a press
-stroke raises the flow stress by about 10 to 15 % over the tensile test; aluminium
-(m ≈ 0.002) gains only about 2 %.
-
-**Anisotropy.** From the Lankford coefficients at 0°, 45° and 90° to the rolling direction:
-
-```
-r̄  = (r0 + 2 r45 + r90) / 4        normal anisotropy: resistance to thinning, sets the LDR
-Δr = (r0 + r90 − 2 r45) / 2         planar anisotropy: sets the earing
-```
-
-The yield locus is Hill's 1948 criterion in plane stress with normal anisotropy,
-
-```
-σ1² − (2 r̄ / (1 + r̄)) · σ1 σ2 + σ2² = σY²
-```
-
-which for r̄ > 1 is longer in the equibiaxial direction (equibiaxial yield
-`σb / σY = √((1 + r̄) / 2)`) than the von Mises ellipse: the sheet resists thinning, which
-is why high-r̄ steels draw deeper.
-
-**Forming limit curve.** The plane-strain limit FLC0 (engineering major strain) is the
-Keeler–Brazier (NADDRG) relation
-
-```
-FLC0 (%) = (23.3 + 14.13 · t) · n / 0.21        t capped at 3 mm, n capped at 0.27, FLC0 ≤ 60 %
-```
-
-for materials without an FLC0 of their own (the mild, galvanised and HSLA steels and 430
-stainless). DP600, 304, the aluminium alloys, the copper alloys and titanium carry a typical
-tabulated FLC0, raised by 7.5 % per mm of thickness above 1 mm (at most 15 %). The left side
-of the curve follows constant thinning (`ε1 + ε2 = ln(1 + FLC0)` in true strain); the right
-side rises with slope 0.6 in engineering strain up to a minor strain of 20 %, then 0.2. A
-strain point is *safe*, *marginal* (within 10 % engineering major strain of the curve) or
-*fail*.
-
-**Bending.** The outer fibre of a bend with inside radius `R` is strained by
-
-```
-ε_outer = ln((R + t) / (R + t/2))
-```
-
-The minimum inside radius is the larger of the Datsko–Yang relation and the material's bend
-table, and grows when the bend line runs parallel to the rolling direction:
-
-```
-Rmin / t = max(50 / RA − 1, table value)        RA = reduction of area in %
-parallel to the grain: × 1.25 for steels, × 1.5 for other metals (+ 0.5 when it was 0)
-```
-
-Springback follows the elastic–plastic bending model in Kalpakjian and Schmid (after
-Gardiner):
-
-```
-Ri / Rf = 4 x³ − 3 x + 1,      x = Ri · Y / (E' · t)  (x ≤ 0.5)
-Y  = 2/√3 · (Rp + σ(ε_outer)) / 2     mean plane-strain flow stress over the bend
-E' = E / (1 − ν²)                     plane-strain modulus
-final angle = angle · (Ri + t/2) / (Rf + t/2)
-```
-
-The angle lost and the overbend that gives the wanted angle are reported for every bend and
-plotted against the radius.
-
-**Press brake tooling.** In air bending the inside radius follows the die, not the punch:
-`R_air ≈ a · V` with `a` = 0.13 to 0.22 by material (0.16 for mild steel). The app picks the
-smallest standard V-die at or above `R / a`, with `R / a` kept between 6 t and 12 t. The
-bending force is
-
-```
-F = k · Rm · L · t² / W        k = 1.33 V-die, 0.7 U-die, 0.33 wipe die
-```
-
-**Cutting.** The shearing force is `τ · L · t` with `τ = (0.62 … 0.80) · Rm` by material. The
-smallest round hole that can be punched keeps the punch's compressive stress below about
-1800 MPa: `d_min = 4 · τ · t / 1800 MPa`. Laser cutting speeds are table values for a fibre
-laser of about 4 kW (mm/s by thickness, separate tables for mild steel, stainless, aluminium,
-copper alloys and titanium).
-
-## 13. Material data
-
-Fourteen sheet materials with typical handbook values. They are good enough to rank designs
-and routes; replace them with mill-certificate data for real decisions (in Python, pass your
-own record instead of a material id, or append to `MATERIALS`).
-
-**Strength and anisotropy**
-
-| Id | Material | E (GPa) | Rp0.2 (MPa) | Rm (MPa) | A | n | m | r0 / r45 / r90 | r̄ | Δr |
-|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| `dc01` | DC01 cold-rolled mild steel | 210 | 210 | 330 | 0.33 | 0.18 | 0.012 | 1.4 / 1 / 1.6 | 1.25 | +0.50 |
-| `dc04` | DC04 deep-drawing steel | 210 | 170 | 310 | 0.4 | 0.21 | 0.013 | 1.8 / 1.4 / 2.1 | 1.67 | +0.55 |
-| `dc06` | DC06 IF extra-deep-drawing steel | 210 | 140 | 290 | 0.44 | 0.23 | 0.014 | 2 / 1.7 / 2.5 | 1.98 | +0.55 |
-| `dx51` | DX51D+Z galvanised steel | 210 | 250 | 340 | 0.26 | 0.17 | 0.012 | 1 / 1 / 1.3 | 1.07 | +0.15 |
-| `s355mc` | S355MC high-strength low-alloy steel | 210 | 380 | 480 | 0.22 | 0.14 | 0.01 | 0.9 / 1 / 1 | 0.97 | -0.05 |
-| `dp600` | DP600 dual-phase steel | 210 | 380 | 620 | 0.2 | 0.16 | 0.009 | 0.8 / 0.9 / 1 | 0.90 | +0.00 |
-| `ss304` | 1.4301 / 304 stainless (annealed) | 195 | 290 | 620 | 0.5 | 0.4 | 0.01 | 1 / 1.1 / 0.9 | 1.03 | -0.15 |
-| `ss430` | 1.4016 / 430 ferritic stainless | 200 | 280 | 480 | 0.25 | 0.2 | 0.01 | 1.2 / 1 / 1.5 | 1.18 | +0.35 |
-| `al5052` | EN AW-5052-H32 aluminium | 70 | 195 | 230 | 0.12 | 0.11 | 0.002 | 0.6 / 0.7 / 0.8 | 0.70 | +0.00 |
-| `al5754` | EN AW-5754-O aluminium | 70 | 100 | 220 | 0.22 | 0.28 | 0.001 | 0.7 / 0.75 / 0.8 | 0.75 | +0.00 |
-| `al6061t6` | EN AW-6061-T6 aluminium | 69 | 276 | 310 | 0.1 | 0.06 | 0.002 | 0.6 / 0.6 / 0.7 | 0.62 | +0.05 |
-| `cu` | Cu-ETP copper, half hard (R240) | 117 | 200 | 260 | 0.15 | 0.2 | 0.005 | 0.9 / 0.9 / 0.9 | 0.90 | +0.00 |
-| `brass` | CuZn37 brass, half hard (R350) | 110 | 250 | 370 | 0.25 | 0.35 | 0.006 | 0.9 / 0.95 / 1 | 0.95 | +0.00 |
-| `ti2` | Titanium grade 2 | 105 | 345 | 445 | 0.25 | 0.15 | 0.015 | 3 / 3.5 / 4 | 3.50 | +0.00 |
-
-**Forming, cutting and cost**
-
-| Id | RA (%) | Rmin/t from the bend table | Datsko–Yang Rmin/t | FLC0 at 1 mm | Shear/Rm | Air-bend R/V | ρ (kg/m³) | USD/kg |
-|---|--:|---|--:|--:|--:|--:|--:|--:|
-| `dc01` | 65 | ≤ 3 mm: 0, ≤ 6 mm: 0.5, thicker: 1 | 0.00 | 32 % | 0.78 | 0.16 | 7850 | 0.95 |
-| `dc04` | 70 | ≤ 3 mm: 0, ≤ 6 mm: 0.5, thicker: 1 | 0.00 | 37 % | 0.78 | 0.15 | 7850 | 1 |
-| `dc06` | 72 | ≤ 3 mm: 0, ≤ 6 mm: 0.5, thicker: 1 | 0.00 | 41 % | 0.78 | 0.15 | 7850 | 1.08 |
-| `dx51` | 60 | ≤ 3 mm: 0.5, ≤ 6 mm: 1, thicker: 1.5 | 0.00 | 30 % | 0.78 | 0.16 | 7850 | 1.1 |
-| `s355mc` | 55 | ≤ 3 mm: 0.5, ≤ 6 mm: 1, thicker: 1.5 | 0.00 | 25 % | 0.78 | 0.18 | 7850 | 0.98 |
-| `dp600` | 45 | ≤ 3 mm: 1, ≤ 6 mm: 1.5, thicker: 2 | 0.11 | 25 % | 0.75 | 0.2 | 7850 | 1.25 |
-| `ss304` | 65 | ≤ 3 mm: 0.5, ≤ 6 mm: 1, thicker: 1.5 | 0.00 | 40 % | 0.8 | 0.21 | 7900 | 3.2 |
-| `ss430` | 60 | ≤ 3 mm: 0.5, ≤ 6 mm: 1, thicker: 1.5 | 0.00 | 36 % | 0.8 | 0.18 | 7700 | 2.2 |
-| `al5052` | 40 | ≤ 1.6 mm: 0.5, ≤ 3.2 mm: 1, ≤ 6.4 mm: 1.5, thicker: 2 | 0.25 | 20 % | 0.62 | 0.14 | 2680 | 4 |
-| `al5754` | 55 | ≤ 3 mm: 0.5, ≤ 6 mm: 1, thicker: 1.5 | 0.00 | 25 % | 0.62 | 0.13 | 2670 | 4.2 |
-| `al6061t6` | 35 | ≤ 1 mm: 1, ≤ 1.6 mm: 1.5, ≤ 3.2 mm: 2.5, ≤ 6.4 mm: 3.5, thicker: 4.5 | 0.43 | 12 % | 0.65 | 0.16 | 2700 | 4.5 |
-| `cu` | 60 | ≤ 3 mm: 0.5, ≤ 6 mm: 1, thicker: 1.5 | 0.00 | 25 % | 0.7 | 0.14 | 8940 | 10.5 |
-| `brass` | 55 | ≤ 3 mm: 0.5, ≤ 6 mm: 1, thicker: 1.5 | 0.00 | 30 % | 0.7 | 0.15 | 8440 | 8 |
-| `ti2` | 45 | ≤ 1.6 mm: 2, ≤ 3.2 mm: 2.5, thicker: 3 | 0.11 | 22 % | 0.7 | 0.22 | 4510 | 32 |
-
-`A` is the elongation at fracture, `n` the strain-hardening exponent, `m` the strain-rate
-sensitivity, `RA` the reduction of area in a tensile test, shear/Rm the shear-strength ratio
-used for cutting forces, and R/V the air-bent radius as a fraction of the V-die opening.
-FLC0 is at 1 mm; it rises with thickness as described in section 12.
-
-## 14. Validation
-
-| Check | Result |
+<!-- prices -->
+| Line | Starting value |
 |---|---|
-| Python port against the web app (`python/tests`, 13 tests) | Recognition, findings, fixes, scores, strip layouts and route costs agree with the app's own output on all six sample parts, through every pass of *Apply all fixes* (relative difference below 1e-6, formed-area share within 0.002); the material physics agrees to 1e-12 |
-| Meshing against OpenCascade (occt-import-js) | Face areas within 0.18 % on every face of the samples, 0.022 % over the whole part |
-| Unfolding against a hand calculation (notebook 02) | U-channel flat width 46.711 mm by DIN 6935 by hand and from the unfolder |
-| Flow-curve calibration (notebook 04) | The Swift curve's engineering stress peaks within 1 % of Rm for most grades (4 % at most, brass) at a true strain just below n |
-| Fix loop in the browser engine (`tests/js/fix_loop.mjs`) | Every sample ends at a score of 90 or more |
-| Strip and die of every layout of the samples (`tests/js/tooling.mjs`, 28 dies) | Closed solids, no openings that touch, no failed check, a reason for every choice, STEP files that can be read back |
-| Strip and die from Python (`python/tests/test_tooling.py`, 7 tests) | The same strips and dies as in the app; solids checked in OpenCascade when CadQuery is installed |
-| 45 die sets and strips in OpenCascade (20 parts, 7 metals) | Every solid valid, no two of more than 7 000 placed parts overlap ([details](strip-and-die.md#11-how-it-was-tested)) |
+| Design | $1,800 + $700 a station |
+| Steel, plates and bought parts | $1,500 + $9 a kg of the die |
+| Cutting punches and their openings | $450 a punch + $3 a mm of cut |
+| Bending tools | $1,200 a bend + $12 a mm of bend; half of it for a restrike |
+| Drawing tools | $3,000 a draw + $35 a mm of diameter |
+| Forming tools | collar $2,400, emboss $1,900, louvre $2,200, bridge $2,200, lanced tab $2,100, countersink $1,300 |
+| Side cam | $5,000 each |
+| Assembly | $900 a station |
+| Sensors for feed and part-out | $1,200 |
+| Try-out | 12 % of the lines above; × 1.25 for stainless, aluminium and titanium, × 1.7 for advanced high-strength steel, and + 0.5 for a drawn part |
+| Checking gauge and first samples | $2,000 + $800 |
+| Spare punches | 5 % of the punches |
 
-Results on the sample parts (DC01, DC04 for the cup, 20 000 parts a year):
+Punches, bending, drawing and forming tools are multiplied with 1 + 0.12 for every mm of sheet above 2 mm, and with a factor for the metal: advanced high-strength steel 1.25, stainless 1.15, titanium 1.4, all others 1.
 
-| Sample | t (mm) | Bends | Score as designed | After *Apply all fixes* | Cheapest route at 20 000 a year | Price a part, quick estimate | With the planned strip |
-|---|--:|--:|--:|--:|---|--:|--:|
-| Flat plate | 1.5 | 0 | 90 | 100 | Compound blanking die | 0.20 USD | not used |
-| L-bracket | 2.0 | 1 | 97 | 100 | Progressive die | 0.48 USD | 0.53 USD |
-| U-channel | 2.0 | 2 | 80 | 100 | Progressive die | 0.53 USD | 0.55 USD |
-| Z-bracket | 1.5 | 2 | 100 | 100 | Progressive die | 0.43 USD | 0.46 USD |
-| Tray | 1.2 | 4 | 55 | 100 | Progressive die | 1.00 USD | 0.97 USD |
-| Drawn cup (DC04) | 1.0 | drawn | 91 | 94 | Progressive die | 0.78 USD | 0.76 USD |
+Share of the metal price that comes back for scrap: steel 12 %, advanced high-strength steel 12 %, stainless 35 %, aluminium 35 %, copper 60 %, titanium 20 %.
+<!-- end prices -->
 
-## 15. Limits
+**Cost of an hour**
 
-The checker is an early-stage estimate built from public design guidelines and textbook
-forming models, meant to start the conversation between design and tooling with the facts on
-the table. Confirm with your toolmaker before you commit.
+<!-- rates -->
+| Machine and operator | $ an hour |
+|---|--:|
+| Laser cutting machine | 110 |
+| Punching machine | 85 |
+| Press brake | 75 |
+| Small press, fed by hand | 75 |
+| Deburring | 45 |
+| Roll forming line | 150 |
+| Fine blanking press | 160 |
+<!-- end rates -->
 
-* **Geometry.** One solid body of constant thickness is analysed at a time. Bends must be
-  cylindrical. Formed features (embossings, beads, louvers) are recognised as formed area and
-  costed, but not checked rule by rule. Drawn parts must be round (cups and flanged cups);
-  rectangular drawn boxes and stepped draws are not modelled.
-* **Files.** STEP AP203, AP214 and AP242 only (no IGES or native CAD formats). B-spline faces
-  are meshed through a closest-point inversion, which is slower and less exact than for
-  analytic surfaces.
-* **Physics.** The FLC, thinning and springback are textbook relations, not a finite element
-  simulation; they flag risk, they do not replace a forming simulation for critical parts.
-  Material values are typical, not certified.
-* **Cost.** Rates, tooling and times are planning figures in USD for ranking routes and
-  finding crossover volumes. They are not quotes. Set your own rates.
-* **Strip and die.** A first design for discussion with the toolmaker, not a released drawing. The
-  strip is not simulated, and side cams, sensors and slug chutes are not designed
-  ([what is left to the toolmaker](strip-and-die.md#13-what-is-left-to-the-toolmaker)).
-* **Not covered.** Tolerances and GD&T, welding and assembly, coatings, part stiffness and
-  strength, and tool life.
+A stamping press costs `$60 + $0.47 for every tonne above 35`, a quarter more when it is a fast one.
+
+**Which way wins.** The cheapest. When a second way costs at most 8 % more and needs much less money for tools, it wins instead, because the prices are
+estimates and the tool is paid first. The page shows the price of every way from 50 to 1,000,000 parts a year and where another one takes over.
+
+**Range.** Prices are shown as a range: −12 to +18 % for a part and −18 to +25 % for a tool, wider for formed shapes, high-strength grades, a grade that
+is not confirmed and a die that is estimated instead of drawn. The page says which of these count.
+
+**Time to the first parts.** 6 weeks for design, steel and bought parts, 0.75 weeks a station, 1.5 a side cam, 1.5 a draw, 1 for stainless or titanium
+and 4 for advanced high-strength steel; up to 35 % less for a small die. The longer figure adds 20 % for corrections after the first parts.
+
+**CO₂.** The metal of one part, scrap included, × 2.5 kg of CO₂e a kg of steel, 3.7 of stainless and 10.5 of aluminium. These are averages from
+[worldsteel, worldstainless and European Aluminium](references.md#co2). Scrap that is melted again is not credited. Copper alloys and titanium have no
+value.
+
+**What would make it cheaper.** Seven kinds of ideas, each calculated on top of the changes that are necessary anyway. The app lists those that save
+at least 2 % and bring no new finding:
+
+* a cheaper grade that is at least as strong and resists rust as well;
+* for a cup, a softer deep-drawing grade that needs fewer draws, with a note that the cup gets softer too;
+* a stronger grade in thinner sheet that is as strong in bending: yield strength × thickness² does not fall. Stiffness goes with thickness³, so the text
+  says how many times as far the part bends under the same load. Above 2.5 times it is not offered;
+* a change that the app only advises;
+* a wider tolerance of the angles, when ±1° to ±2° without a restrike would do. It saves that station and its tools;
+* flanges that stop short of a closed corner. There, the flange that is bent first stands in the way of the tool for the next one, and no strip can make
+  both. The app shortens the later flanges by 2, 3, 4 mm and so on, up to 15 mm, until every tool has room, designs that strip and its die, and compares
+  the prices;
+* twice the volume.
+
+**The press** for the die is the cheapest one that takes it. Seven tests decide: force (at most 80 %), table, height of the closed die, time to feed the
+strip (180° of the turn is comfortable, 150° the least), force at the height where a draw needs it, work in one stroke, and strip lift and sheet
+thickness for a fast press. Enter your own presses and only those are used.
+
+<!-- presses -->
+| Press | Table, mm | Height for the die, mm | Stroke, mm | Strokes a minute | Full force from, mm | $ an hour | Data |
+|---|--:|--:|--:|--:|--:|--:|---|
+| 30 t high-speed | 700 × 420 | 230 | 30 | 100 to 500 | 1.6 | 75 | starting value |
+| 60 t high-speed | 1000 × 600 | 280 | 40 | 80 to 350 | 2 | 90 | starting value |
+| 35 t, short stroke | 730 × 310 | 200 | 70 | 90 to 150 | 2.6 | 60 | AIDA NC1 |
+| 35 t, long stroke | 730 × 380 | 250 | 120 | 55 to 115 | 2.6 | 60 | AIDA NC1 |
+| 45 t, short stroke | 810 × 360 | 250 | 80 | 65 to 130 | 3.2 | 65 | AIDA NC1 |
+| 45 t, long stroke | 810 × 440 | 270 | 120 | 50 to 105 | 3.2 | 65 | AIDA NC1 |
+| 60 t, short stroke | 870 × 400 | 270 | 90 | 60 to 120 | 4 | 72 | AIDA NC1 |
+| 60 t, long stroke | 870 × 520 | 300 | 140 | 45 to 95 | 4 | 72 | AIDA NC1 |
+| 80 t, short stroke | 950 × 460 | 300 | 100 | 55 to 110 | 5 | 81 | AIDA NC1 |
+| 80 t, long stroke | 950 × 600 | 320 | 160 | 40 to 85 | 5 | 81 | AIDA NC1 |
+| 110 t, short stroke | 1070 × 520 | 320 | 110 | 50 to 100 | 5 | 95 | AIDA NC1 |
+| 110 t, long stroke | 1070 × 680 | 350 | 180 | 35 to 70 | 5 | 95 | AIDA NC1 |
+| 150 t, short stroke | 1170 × 600 | 350 | 130 | 40 to 85 | 6 | 114 | AIDA NC1 |
+| 150 t, long stroke | 1170 × 760 | 400 | 200 | 30 to 60 | 6 | 114 | AIDA NC1 |
+| 200 t, short stroke | 1390 × 680 | 410 | 160 | 35 to 70 | 6 | 138 | AIDA NC1 |
+| 200 t, long stroke | 1390 × 840 | 450 | 250 | 25 to 50 | 6 | 138 | AIDA NC1 |
+| 250 t, long stroke | 1750 × 900 | 540 | 300 | 20 to 40 | 6.5 | 161 | AIDA NC1 |
+| 315 t, two-point | 2200 × 1000 | 600 | 300 | 20 to 40 | 7 | 192 | starting value |
+| 400 t, two-point | 2500 × 1100 | 650 | 300 | 20 to 35 | 7 | 232 | starting value |
+| 500 t, two-point | 2700 × 1200 | 700 | 350 | 15 to 30 | 7 | 279 | starting value |
+| 630 t, two-point | 3000 × 1300 | 750 | 400 | 15 to 25 | 10 | 340 | starting value |
+| 800 t, two-point | 3400 × 1400 | 800 | 400 | 12 to 20 | 10 | 420 | starting value |
+| 1000 t, two-point | 3800 × 1500 | 900 | 500 | 10 to 18 | 13 | 514 | starting value |
+<!-- end presses -->
+
+## 12. For the meeting
+
+* **Tolerances.** For the usual pairs of features the app says whether a die or a press brake holds your tolerance, and if not, what would: piercing after the
+  bend, a side cam, a restrike. A die is expected to hold ±0.05 mm for a hole or between two holes on one face, ±0.15 mm from a hole to a bend, ±0.2 mm
+  across one bend, ±0.3 mm across two, ±0.2 mm for the edge of a flange, ±0.2 mm flatness over 100 mm, and ±1° or better for an angle; a press brake 1.5 to 2 times as
+  much. Values grow with the thickness above 3 mm and for advanced high-strength steel. They are starting values: your shop measures its own.
+* **Two versions of a part.** The app finds where the new file lies, pairs bends, openings, shapes, reliefs and outlines, and lists what changed as
+  dimensions. It checks every agreed change against the new file. When a die exists for the old version, both strips are designed in the same
+  layout and compared punch by punch: which stations have to be opened, and which stay.
+* **The page to sign** carries the answer, the price range, what was agreed, what is open and what was not checked.
+
+## 13. Grades
+
+Typical values from handbooks, standards and mill data sheets. They are good enough to compare designs and ways of making. For a decision, use the values of your
+mill certificate: enter the grade under **Your shop data**.
+
+**Strength and rolling direction**
+
+<!-- strength -->
+| Grade | E, GPa | Rp, MPa | Rm, MPa | A | n | m | r0 / r45 / r90 | r̄ | Δr | Density, kg/m³ |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| DC01 cold-rolled mild steel (`dc01`) | 210 | 210 | 330 | 33 % | 0.18 | 0.012 | 1.4 / 1 / 1.6 | 1.25 | 0.5 | 7850 |
+| DC04 deep-drawing steel (`dc04`) | 210 | 170 | 310 | 40 % | 0.21 | 0.013 | 1.8 / 1.4 / 2.1 | 1.67 | 0.55 | 7850 |
+| DC06 IF extra-deep-drawing steel (`dc06`) | 210 | 140 | 290 | 44 % | 0.23 | 0.014 | 2 / 1.7 / 2.5 | 1.98 | 0.55 | 7850 |
+| DX51D+Z galvanised steel (`dx51`) | 210 | 250 | 340 | 26 % | 0.17 | 0.012 | 1 / 1 / 1.3 | 1.07 | 0.15 | 7850 |
+| S355MC high-strength low-alloy steel (`s355mc`) | 210 | 380 | 480 | 22 % | 0.14 | 0.01 | 0.9 / 1 / 1 | 0.97 | -0.05 | 7850 |
+| S420MC high-strength low-alloy steel (`s420mc`) | 210 | 450 | 540 | 19 % | 0.13 | 0.01 | 0.9 / 1 / 1 | 0.97 | -0.05 | 7850 |
+| S500MC high-strength low-alloy steel (`s500mc`) | 210 | 530 | 610 | 16 % | 0.11 | 0.009 | 0.9 / 1 / 1 | 0.97 | -0.05 | 7850 |
+| S700MC ultra-high-strength steel (`s700mc`) | 210 | 740 | 830 | 12 % | 0.08 | 0.008 | 0.8 / 1 / 0.9 | 0.92 | -0.15 | 7850 |
+| DP600 dual-phase steel (`dp600`) | 210 | 380 | 620 | 20 % | 0.16 | 0.009 | 0.8 / 0.9 / 1 | 0.9 | 0 | 7850 |
+| DP800 dual-phase steel (`dp800`) | 210 | 490 | 830 | 14 % | 0.12 | 0.008 | 0.8 / 0.9 / 1 | 0.9 | 0 | 7850 |
+| DP1000 dual-phase steel (`dp1000`) | 210 | 660 | 1040 | 10 % | 0.08 | 0.007 | 0.8 / 0.9 / 1 | 0.9 | 0 | 7850 |
+| 1.4301 / 304 stainless (annealed) (`ss304`) | 195 | 290 | 620 | 50 % | 0.4 | 0.01 | 1 / 1.1 / 0.9 | 1.03 | -0.15 | 7900 |
+| 1.4016 / 430 ferritic stainless (`ss430`) | 200 | 280 | 480 | 25 % | 0.2 | 0.01 | 1.2 / 1 / 1.5 | 1.18 | 0.35 | 7700 |
+| 1.4310 / 301 spring strip (C1300) (`ss4310`) | 185 | 1150 | 1380 | 10 % | 0.1 | 0.005 | 0.8 / 1 / 0.9 | 0.92 | -0.15 | 7900 |
+| EN AW-5052-H32 aluminium (`al5052`) | 70 | 195 | 230 | 12 % | 0.11 | 0.002 | 0.6 / 0.7 / 0.8 | 0.7 | 0 | 2680 |
+| EN AW-5754-O aluminium (`al5754`) | 70 | 100 | 220 | 22 % | 0.28 | 0.001 | 0.7 / 0.75 / 0.8 | 0.75 | 0 | 2670 |
+| EN AW-6061-T6 aluminium (`al6061t6`) | 69 | 276 | 310 | 10 % | 0.06 | 0.002 | 0.6 / 0.6 / 0.7 | 0.63 | 0.05 | 2700 |
+| Cu-ETP copper, half hard (R240) (`cu`) | 117 | 200 | 260 | 15 % | 0.2 | 0.005 | 0.9 / 0.9 / 0.9 | 0.9 | 0 | 8940 |
+| CuZn37 brass, half hard (R350) (`brass`) | 110 | 250 | 370 | 25 % | 0.35 | 0.006 | 0.9 / 0.95 / 1 | 0.95 | 0 | 8440 |
+| CuSn6 bronze strip (R420) (`cusn6`) | 118 | 390 | 470 | 17 % | 0.12 | 0.005 | 0.9 / 0.95 / 1 | 0.95 | 0 | 8800 |
+| Titanium grade 2 (`ti2`) | 105 | 345 | 445 | 25 % | 0.15 | 0.015 | 3 / 3.5 / 4 | 3.5 | 0 | 4510 |
+<!-- end strength -->
+
+**Forming and cutting**
+
+<!-- forming -->
+| Grade | Smallest R / t across the rolling direction | Along it | Springback at R = t, 90° | FLC0 at 1 mm | Limiting draw ratio | Shear / Rm | Clearance per side | R / V in a V-die | Sold from … to | Price, $/kg |
+|---|---|--:|--:|--:|--:|--:|--:|--:|---|--:|
+| DC01 | ≤ 3 mm 0, ≤ 6 mm 0.5, thicker 1 | × 1.25 | 1 to 3° | 32 % | 2.19 | 0.78 | 7 % | 0.16 | 0.35 … 3 mm | 0.95 |
+| DC04 | ≤ 3 mm 0, ≤ 6 mm 0.5, thicker 1 | × 1.25 | 0.8 to 2.5° | 37 % | 2.35 | 0.78 | 6 % | 0.15 | 0.35 … 3 mm | 1 |
+| DC06 | ≤ 3 mm 0, ≤ 6 mm 0.5, thicker 1 | × 1.25 | 0.8 to 2.5° | 41 % | 2.47 | 0.78 | 6 % | 0.15 | 0.35 … 3 mm | 1.08 |
+| DX51D | ≤ 3 mm 0.5, ≤ 6 mm 1, thicker 1.5 | × 1.25 | 1 to 3° | 30 % | 2.12 | 0.78 | 7 % | 0.16 | 0.4 … 6 mm | 1.1 |
+| S355MC | ≤ 3 mm 0.3, ≤ 6 mm 0.5, thicker 0.8 | × 1.25 | 2 to 4° | 25 % | 2.09 | 0.78 | 8 % | 0.18 | 1.5 … 20 mm | 0.98 |
+| S420MC | ≤ 3 mm 0.4, ≤ 6 mm 0.5, thicker 0.8 | × 1.25 | 2.5 to 5° | 23 % | 2.09 | 0.78 | 9 % | 0.18 | 1.5 … 20 mm | 1.02 |
+| S500MC | ≤ 3 mm 0.6, ≤ 6 mm 0.8, thicker 1.2 | × 1.25 | 3.5 to 6° | 20 % | 2.09 | 0.76 | 10 % | 0.19 | 1.5 … 16 mm | 1.08 |
+| S700MC | ≤ 3 mm 0.8, ≤ 6 mm 1.2, thicker 1.6 | × 1.5 | 5.5 to 8° | 12 % | 2.07 | 0.72 | 12 % | 0.21 | 2 … 10 mm | 1.3 |
+| DP600 | ≤ 3 mm 1, ≤ 6 mm 1.5, thicker 2 | × 1.5 | 4 to 6.5° | 25 % | 2.06 | 0.75 | 11 % | 0.2 | 0.5 … 3 mm | 1.25 |
+| DP800 | ≤ 3 mm 1.5, thicker 2 | × 1.5 | 6 to 9° | 18 % | 2.06 | 0.72 | 13 % | 0.22 | 0.5 … 2.5 mm | 1.4 |
+| DP1000 | ≤ 3 mm 2, thicker 3 | × 1.5 | 8 to 12° | 12 % | 2.06 | 0.68 | 14 % | 0.24 | 0.5 … 2.1 mm | 1.55 |
+| 304 stainless | ≤ 3 mm 0.5, ≤ 6 mm 1, thicker 1.5 | × 1.5 | 2 to 4° | 40 % | 2.11 | 0.8 | 9 % | 0.21 | 0.1 … 20 mm | 3.2 |
+| 430 stainless | ≤ 3 mm 0.5, ≤ 6 mm 1, thicker 1.5 | × 1.5 | 1 to 3° | 36 % | 2.16 | 0.8 | 8 % | 0.18 | 0.3 … 6 mm | 2.2 |
+| 1.4310 spring | ≤ 0.25 mm 1.5, ≤ 0.5 mm 2, ≤ 0.75 mm 2.5, thicker 3 | × 2 | 5 to 14° | 10 % | 2.07 | 0.65 | 12 % | 0.24 | 0.05 … 2.5 mm | 6.5 |
+| 5052-H32 | ≤ 1.6 mm 0.5, ≤ 3.2 mm 1, ≤ 6.4 mm 1.5, thicker 2 | × 1.5 | 1.5 to 4° | 20 % | 1.98 | 0.62 | 5 % | 0.14 | 0.3 … 10 mm | 4 |
+| 5754-O | ≤ 3 mm 0.5, ≤ 6 mm 1, thicker 1.5 | × 1.5 | 1.5 to 3° | 25 % | 2 | 0.62 | 5 % | 0.13 | 0.3 … 12 mm | 4.2 |
+| 6061-T6 | ≤ 1 mm 1, ≤ 1.6 mm 1.5, ≤ 3.2 mm 2.5, ≤ 6.4 mm 3.5, thicker 4.5 | × 1.5 | 3.3 to 8.5° | 12 % | 1.95 | 0.65 | 6 % | 0.16 | 0.4 … 25 mm | 4.5 |
+| Cu-ETP | ≤ 3 mm 0.5, ≤ 6 mm 1, thicker 1.5 | × 1.5 | 0.3 to 1° | 25 % | 2.06 | 0.7 | 5 % | 0.14 | 0.05 … 10 mm | 10.5 |
+| CuZn37 | ≤ 3 mm 0.5, ≤ 6 mm 1, thicker 1.5 | × 1.5 | 0.5 to 1.5° | 30 % | 2.08 | 0.7 | 6 % | 0.15 | 0.1 … 10 mm | 8 |
+| CuSn6 | ≤ 0.5 mm 0.5, ≤ 1 mm 1, thicker 1.5 | × 2 | 2.8 to 7° | 18 % | 2.08 | 0.68 | 7 % | 0.17 | 0.05 … 5 mm | 14 |
+| Ti grade 2 | ≤ 1.6 mm 2, ≤ 3.2 mm 2.5, thicker 3 | × 1.5 | 2.9 to 7.5° | 22 % | 3.03 | 0.7 | 8 % | 0.22 | 0.3 … 20 mm | 32 |
+<!-- end forming -->
+
+`R / V` is the inside radius that air bending gives, as a share of the V-die opening. The springback band is the starting value; see
+[section 8](#8-bending-radius-springback-force).
+
+## 14. How it was tested
+
+| Test | What it shows |
+|---|---|
+| `node tests/js/run.mjs` | About 9,600 checks on 7 sample parts and 68 test parts: every answer, finding and price range is the expected one, every rule of the rule book is reached by a part with a known fault, every suggested change works, every strip and die passes its own checks, and every saved file can be read back |
+| `pytest` in `python/` | The page's engine from Python, and the readable Python modules for reading, unfolding and material physics against it, part by part |
+| OpenCascade | 73 strips and 73 die sets of 45 parts in eight grades, opened in a real CAD kernel: all solids valid, no two parts overlap |
+| Fold-back proof | Every flat pattern folded into the part again and compared with the model, on every file you open |
+
+The app was also reviewed twice, by AI agents in the role of a toolmaker with 20 to 30 years in the trade and of a designer in their first two years. Version 2.0 is built on
+their 70 points. That is no replacement for a real toolmaker: no strip or die from this app has been built and run yet, and the prices were not compared with quotes.
+
+## 15. What it leaves out
+
+* **Strength in use.** Only the making is judged.
+* **Forming simulation.** Drawing is judged with formulas for round cups. Wrinkles, tears and exact thinning need a simulation.
+* **Tolerances and surface** are not read from the file. You enter what matters.
+* **Flatness, burr side, marks, coating, threads**: named in the list of what was not checked.
+* **Coils.** Grades vary from coil to coil, most of all in springback.
+* **Prices** are estimates to compare ways of making, not quotes.

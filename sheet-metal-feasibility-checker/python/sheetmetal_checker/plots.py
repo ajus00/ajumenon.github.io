@@ -1,9 +1,10 @@
-"""Matplotlib figures: the part, its flat pattern with findings, strip layouts, forming
-limit diagram, flow curves, yield locus, springback, cost curves and die forces.
+"""Matplotlib figures: the part, its flat pattern, forming limit diagram, flow curves, yield
+locus and springback from the plain Python modules; price against volume, forces of the
+stations and the draw plan from a :class:`~sheetmetal_checker.engine.Check`.
 
 Colours follow a colour-blind-checked categorical order (blue, orange, aqua, yellow,
-magenta, green, violet, red); severity colours are reserved for findings and always come
-with a text label.
+magenta, green, violet, red). The strip and the flat pattern with every formed shape are
+drawn by the engine: ``Check.file("strip.svg")`` and ``Check.file("flat.svg")``.
 """
 from __future__ import annotations
 
@@ -16,7 +17,6 @@ from ._util import fmt
 
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 STATUS = {"good": "#0aac23", "warning": "#fbb315", "serious": "#f18a59", "critical": "#dc3c3d"}
-SEV_COLOR = {"critical": STATUS["critical"], "major": STATUS["serious"], "minor": STATUS["warning"], "info": "#666666"}
 INK, INK2, GRID, AXIS, STEEL = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#9aa3ad"
 
 
@@ -101,104 +101,40 @@ def plot_part(part, ax=None, bend_color=SERIES[0], elev=28, azim=-58):
 
 
 # ---------------------------------------------------------------- flat pattern
-def plot_flat_pattern(res, ax=None, findings=True, annotate_bends=True):
-    """Flat blank with holes, bend zones (blue up, orange down) and numbered findings."""
+def plot_flat_pattern(part, ax=None, annotate_bends=True):
+    """Flat blank of a :class:`~sheetmetal_checker.part.Part` with holes and bend zones (blue up, orange down)."""
+    from matplotlib.lines import Line2D
     ax = _ax(ax, (7.5, 5.2))
-    r = res.raw if hasattr(res, "raw") else res
-    d = r.design
-    outer = d.outer[0].pts if d.outer else []
-    if len(outer):
-        P = np.asarray(outer)
-        ax.fill(P[:, 0], P[:, 1], color="#eef1f5", zorder=0)
-        _poly(ax, outer, color=INK, linewidth=1.4)
-    for h in d.inner:
-        H = np.asarray(h.pts)
-        ax.fill(H[:, 0], H[:, 1], color="white", zorder=1)
-        _poly(ax, h.pts, color=INK, linewidth=1.1)
-    for b in d.bends:
+    fl = part.flat
+    if not fl or not fl.outer:
+        raise ValueError("This part has no flat pattern")
+    for k, loop in enumerate([*fl.outer, *fl.inner]):
+        P = np.asarray(loop.pts)
+        ax.fill(P[:, 0], P[:, 1], color="#eef1f5" if k < len(fl.outer) else "white", zorder=0 if k < len(fl.outer) else 1)
+        _poly(ax, loop.pts, color=INK, linewidth=1.4 if k < len(fl.outer) else 1.1)
+    for b in part.bends:
+        if not b.get("flat"):
+            continue
         col = SERIES[0] if b.direction == "up" else SERIES[1]
-        e0, e1 = b.entry, b.exit
+        e0, e1 = b.flat.entry, b.flat.exit
         zone = np.array([e0[0], e0[1], e1[1], e1[0]])
         ax.fill(zone[:, 0], zone[:, 1], color=col, alpha=0.16, linewidth=0)
-        m0 = [(e0[0][0] + e1[0][0]) / 2, (e0[0][1] + e1[0][1]) / 2]
-        m1 = [(e0[1][0] + e1[1][0]) / 2, (e0[1][1] + e1[1][1]) / 2]
+        m0, m1 = b.flat.center
         ax.plot([m0[0], m1[0]], [m0[1], m1[1]], color=col, linewidth=1.6, dashes=(6, 3))
         if annotate_bends:
-            # label at 30 % along the bend line: finding markers sit at the bend's middle and ends
             mid = [m0[0] + 0.3 * (m1[0] - m0[0]), m0[1] + 0.3 * (m1[1] - m0[1])]
-            ax.annotate(f"B{b.id + 1} {b.direction} {fmt(b.angle, 0)}° R{fmt(b.R, 1)}", xy=mid, ha="center",
+            ax.annotate(f"B{b.id + 1} {b.direction} {fmt(b.angle, 0)}° R{fmt(b.Ri, 1)}", xy=mid, ha="center",
                         va="center", fontsize=7.5, color=INK2, zorder=4,
                         bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
-    shown = []
-    if findings:
-        k = 0
-        for i in r.issues:
-            w = i.get("where")
-            if not w or w.get("p2") is None or i.sev == "info":
-                continue
-            k += 1
-            p = w["p2"]
-            ax.plot(p[0], p[1], "o", ms=13, mfc=SEV_COLOR[i.sev], mec="white", mew=1.5, zorder=5)
-            ax.text(p[0], p[1], str(k), ha="center", va="center", fontsize=7.5, color="white" if i.sev != "minor"
-                    else INK, fontweight="bold", zorder=6)
-            shown.append(f"{k}  [{i.sev}] {i.title}")
     ax.set_aspect("equal")
     style(ax, grid=False)
     ax.set_xlabel("mm")
-    ax.set_title(f"Flat pattern, {fmt(r.meas.area / 100, 1)} cm² net, cut length {fmt(r.meas.cut, 0)} mm",
+    ax.set_title(f"Flat pattern, {fmt(fl.area / 100, 1)} cm² net, cut length {fmt(fl.cutLength, 0)} mm",
                  fontsize=11, loc="left")
-    from matplotlib.lines import Line2D
-    handles = [Line2D([], [], color=SERIES[0], dashes=(6, 3), label="Bend up"),
-               Line2D([], [], color=SERIES[1], dashes=(6, 3), label="Bend down")]
-    ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.0, 1.0), fontsize=8, frameon=False)
-    if shown:
-        ax.text(0, -0.1, "\n".join(shown), transform=ax.transAxes, va="top", fontsize=8, color=INK)
-    return ax
-
-
-# ---------------------------------------------------------------- strip layout
-def plot_strip(res, kind="blank", n=4, ax=None):
-    """Nested strip: ``kind='blank'`` (blanking, one or two rows) or ``'prog'``
-    (progressive die with a carrier web along the lower edge)."""
-    ax = _ax(ax, (9, 3.4))
-    r = res.raw if hasattr(res, "raw") else res
-    s = r.strips[kind].best
-    t = r.t
-    P = np.asarray(s.poly)
-    parts = []
-    for k in range(n):
-        parts.append(P + [k * s.p, 0])
-        if s.kind == "double":
-            Q = np.asarray(s.polyQ)
-            dx, dy = s.rows[1].dx, s.rows[1].dy
-            parts.append(Q + [k * s.p + dx, dy])
-    ys = np.concatenate([q[:, 1] for q in parts])
-    y0, y1 = ys.min(), ys.max()
-    carrier = max(6, 4 * t + 4) if kind == "prog" else 0.0
-    e = (s.W - (y1 - y0) - carrier) / 2
-    lo, hi = y0 - e - carrier, y1 + e
-    x0, x1 = min(q[:, 0].min() for q in parts) - s.p * 0.35, max(q[:, 0].max() for q in parts) + s.p * 0.35
-    ax.fill([x0, x1, x1, x0], [lo, lo, hi, hi], color="#eef1f5", zorder=0)
-    ax.plot([x0, x1], [lo, lo], color=INK2, linewidth=1)
-    ax.plot([x0, x1], [hi, hi], color=INK2, linewidth=1)
-    if carrier:
-        ax.fill([x0, x1, x1, x0], [lo, lo, lo + carrier, lo + carrier], color=SERIES[2], alpha=0.18, linewidth=0)
-        ax.text(x0 + 2, lo + carrier / 2, "carrier", va="center", fontsize=8, color=INK2)
-    for q in parts:
-        ax.fill(q[:, 0], q[:, 1], color=SERIES[0], alpha=0.25, linewidth=0)
-        _poly(ax, q, color=SERIES[0], linewidth=1.2)
-    off = 0.06 * (hi - lo)
-    ax.annotate("", xy=(s.p, hi + off), xytext=(0, hi + off), arrowprops=dict(arrowstyle="<->", color=INK2, lw=1))
-    ax.text(s.p / 2, hi + 1.4 * off, f"pitch {fmt(s.p, 1)} mm", ha="center", va="bottom", fontsize=8.5, color=INK)
-    ax.set_ylim(lo - off, hi + 4 * off)
-    ax.set_aspect("equal")
-    style(ax, grid=False)
-    ax.set_yticks([])
-    ax.set_xlabel("mm along the strip (rolling direction)")
-    label = "Progressive die strip" if kind == "prog" else ("Two-row blanking strip" if s.kind == "double"
-                                                             else "Blanking strip")
-    ax.set_title(f"{label}: width {fmt(s.W, 1)} mm, part at {fmt(s.deg, 0)}°, "
-                 f"material use {fmt(s.util * 100, 1)} %", fontsize=11, loc="left")
+    if part.bends:
+        ax.legend(handles=[Line2D([], [], color=SERIES[0], dashes=(6, 3), label="Bend up"),
+                           Line2D([], [], color=SERIES[1], dashes=(6, 3), label="Bend down")],
+                  loc="upper left", bbox_to_anchor=(1.0, 1.0), fontsize=8, frameon=False)
     return ax
 
 
@@ -292,86 +228,87 @@ def plot_yield_locus(material, ax=None):
 
 
 # ---------------------------------------------------------------- springback
-def plot_springback(materials=("dc01", "dp600", "ss304", "al6061t6"), t=1.5, angle=90, ax=None):
-    """Angle lost to springback against R/t for a bend of ``angle`` degrees."""
-    ax = _ax(ax, (6.4, 4.2))
-    rt = np.linspace(0.5, 20, 120)
+def plot_springback(materials=("dc01", "dp600", "ss304"), t=1.5, angle=90, ax=None, free_bend=True):
+    """Springback against R/t: the band a press shop measures and, dashed, the formula for a free bend that stays round.
+
+    Where the two are far apart, the bend does not stay round: the punch presses a sharper corner than the formula sees.
+    """
+    ax = _ax(ax, (6.8, 4.2))
+    rt = np.linspace(0.5, 6, 80)
     for k, mid in enumerate(materials):
         m = Mt.by_id(mid)
-        ax.plot(rt, [Mt.springback(m, t, x * t, angle).dAng for x in rt], color=SERIES[k % len(SERIES)], linewidth=2,
-                label=m["short"])
+        band = [Mt.spring_band(m, t, x * t, angle) for x in rt]
+        ax.fill_between(rt, [b.lo for b in band], [b.hi for b in band], color=SERIES[k % len(SERIES)], alpha=0.22,
+                        linewidth=0, label=f"{m['short']}, measured in practice")
+        if free_bend:
+            ax.plot(rt, [Mt.springback(m, t, x * t, angle).dAng for x in rt], color=SERIES[k % len(SERIES)], linewidth=2,
+                    dashes=(4, 2), label=f"{m['short']}, free bend")
     ax.set_xlabel("Inside radius / thickness, R/t")
-    ax.set_ylabel(f"Springback at {angle}°, degrees")
-    ax.set_title(f"Springback, t = {fmt(t, 1)} mm (Gardiner / Kalpakjian)", fontsize=11, loc="left")
-    ax.legend(fontsize=8, frameon=False)
-    ax.set_xlim(0, 20)
+    ax.set_ylabel(f"Springback of a {angle}° bend, degrees")
+    ax.set_title(f"Springback, t = {fmt(t, 1)} mm", fontsize=11, loc="left")
+    ax.legend(fontsize=8, frameon=False, loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    ax.set_xlim(rt[0], rt[-1])
     ax.set_ylim(0, None)
     return style(ax)
 
 
-# ---------------------------------------------------------------- costs
-def plot_cost(res, ax=None, volume=None):
-    """Unit cost against annual volume for every feasible route (log-log), with the
-    chosen volume and the volumes where the cheapest route changes."""
+# ---------------------------------------------------------------- results of a check
+def plot_cost(res, ax=None, most=6):
+    """Price of a part against the yearly volume for every way of making it that works (log-log)."""
     ax = _ax(ax, (7.2, 4.6))
-    r = res.raw if hasattr(res, "raw") else res
-    vol = volume or (res.settings.volume if hasattr(res, "settings") else 20000)
-    for k, c in enumerate(r.rec.curves):
-        P = np.asarray(c.pts, dtype=float)
-        ax.plot(P[:, 0], P[:, 1], color=SERIES[k % len(SERIES)], linewidth=2, label=c.name)
+    ways = [q for q in res.processes if q["possible"]][:most]
+    if not ways:
+        raise ValueError("No way of making this part works")
+    order = sorted(q["id"] for q in ways)
+    for q in ways:
+        P = np.asarray(q["price_by_volume"], dtype=float)
+        ax.plot(P[:, 0], P[:, 1], color=SERIES[order.index(q["id"]) % len(SERIES)], linewidth=2, label=q["name"])
     ax.set_xscale("log")
     ax.set_yscale("log")
+    vol = res.data["parts_a_year"]
     ax.axvline(vol, color=INK2, linewidth=1, dashes=(3, 3))
     ax.text(vol, ax.get_ylim()[1], f" {int(vol):,} a year", va="top", fontsize=8.5, color=INK2)
-    for cr in r.rec.cross:
-        o = next(x for x in r.opts.list if x.id == cr.to)
-        ax.plot(cr.V, o.unit(cr.V), "o", color=INK, ms=4)
-    ax.set_xlabel("Annual volume, parts")
-    cur = r.opts.rates.get("currency", "USD")
-    ax.set_ylabel(f"Cost per part, {cur}")
-    ax.set_title("Cost per part by route; dots mark where the cheapest route changes", fontsize=11, loc="left")
+    ax.set_xlabel("Parts a year")
+    ax.set_ylabel(f"Price of a part, {res.data['currency']}")
+    ax.set_title(f"Price of a part, {res.name}", fontsize=11, loc="left")
     ax.legend(fontsize=8, frameon=False, loc="upper left", bbox_to_anchor=(1.0, 1.0))
     return style(ax)
 
 
-def plot_forces(res, ax=None):
-    """Force per die station and the press size."""
-    ax = _ax(ax, (7, 3.8))
-    r = res.raw if hasattr(res, "raw") else res
-    st = r.frc.stations
-    y = np.arange(len(st))[::-1]
-    ax.barh(y, [s.F for s in st], color=SERIES[0], height=0.62)
-    for yy, s in zip(y, st):
-        ax.text(s.F, yy, f" {fmt(s.F, 1)} kN", va="center", fontsize=8, color=INK)
+def _bars(ax, names, values, notes, title, label, color, room=1.35):
+    y = np.arange(len(names))[::-1]
+    ax.barh(y, values, color=color, height=0.62)
+    for yy, v, txt in zip(y, values, notes):
+        ax.text(v, yy, "  " + txt, va="center", fontsize=8.5, color=INK)
     ax.set_yticks(y)
-    ax.set_yticklabels([s.name for s in st], fontsize=8.5)
-    ax.set_xlabel("Force, kN")
-    ax.set_title(f"Die stations: total {fmt(r.frc.totalKN, 0)} kN with strippers, {r.frc.press} t press",
-                 fontsize=11, loc="left")
+    ax.set_yticklabels(names, fontsize=8.5)
+    ax.set_xlim(0, max(values) * room or 1)
+    ax.set_xlabel(label)
+    ax.set_title(title, fontsize=11, loc="left")
     return style(ax)
+
+
+def plot_forces(res, ax=None):
+    """Force of every station of the designed strip, and the press."""
+    if not res.strip or not res.strip["possible"]:
+        raise ValueError("This part has no strip")
+    st = res.strip["stations"]
+    f = res.strip["forces_kN"]
+    return _bars(_ax(ax, (7, 0.42 * len(st) + 1.2)), [f"{s['n']}. {s['name']}" for s in st],
+                 [s["force_kN"] or 0 for s in st], [f"{fmt(s['force_kN'] or 0, 0)} kN" for s in st],
+                 f"Stations: {fmt(f['total'], 0)} kN with stripping" + (f", {res.die['press']['size_t']} t press"
+                                                                         if res.die else ""), "Force, kN", SERIES[0])
 
 
 def plot_draw_plan(res, ax=None):
-    """Diameter at each draw stage, from the blank to the punch, with the draw ratio of
-    every step and its limit (deep-drawn parts)."""
-    ax = _ax(ax, (7, 3.2))
-    r = res.raw if hasattr(res, "raw") else res
-    d = r.ctx.get("draw")
+    """Diameter after every draw, from the blank to the cup, with the draw ratio of each step and its limit."""
+    d = res.data.get("drawn")
     if not d:
-        raise ValueError("Not a drawn part")
-    names = ["Blank"] + ["First draw" if k == 0 else f"Redraw {k}" for k in range(len(d.stages))]
-    vals = [d.Dblank] + [s.to for s in d.stages]
-    notes = [f"Ø{fmt(d.Dblank, 1)} mm"] + [
-        f"Ø{fmt(s.to, 1)} mm, β {fmt(s.beta, 2)} (limit {fmt(d.b1 if k == 0 else d.bn, 2)})"
-        for k, s in enumerate(d.stages)]
-    y = np.arange(len(vals))[::-1]
-    ax.barh(y, vals, color=[STEEL] + [SERIES[0]] * len(d.stages), height=0.6)
-    for yy, v, txt in zip(y, vals, notes):
-        ax.text(v, yy, "  " + txt, va="center", fontsize=8.5, color=INK)
-    ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=9)
-    ax.set_xlim(0, max(vals) * 1.75)
-    ax.set_xlabel("Diameter, mm")
-    ax.set_title(f"Draw plan: total β = {fmt(d.beta, 2)}, LDR {fmt(d.ldr, 2)}, t = {fmt(d.t, 2)} mm",
-                 fontsize=11, loc="left")
-    return style(ax)
+        raise ValueError("Not a drawn cup")
+    st = d["every_draw"]
+    names = ["Blank"] + ["First draw" if k == 0 else f"Redraw {k}" for k in range(len(st))]
+    return _bars(_ax(ax, (7, 0.6 * len(names) + 1.2)), names, [d["blank_diameter_mm"]] + [s["to_mm"] for s in st],
+                 [f"Ø{fmt(d['blank_diameter_mm'], 1)} mm"]
+                 + [f"Ø{fmt(s['to_mm'], 1)} mm, ratio {fmt(s['ratio'], 2)} (limit {fmt(s['limit'], 2)})" for s in st],
+                 f"Draw plan: total ratio {fmt(d['draw_ratio'], 2)}, t = {fmt(res.data['thickness_mm'], 2)} mm",
+                 "Diameter, mm", [STEEL] + [SERIES[0]] * len(st), room=1.75)

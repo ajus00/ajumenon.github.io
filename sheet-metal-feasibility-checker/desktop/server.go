@@ -57,7 +57,7 @@ type server struct {
 
 func init() {
 	// Windows takes these from the registry, where other programs may have changed them
-	for ext, t := range map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2"} {
+	for ext, t := range map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2"} {
 		if err := mime.AddExtensionType(ext, t); err != nil {
 			panic(err)
 		}

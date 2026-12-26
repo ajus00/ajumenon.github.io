@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Sheet metal feasibility checker</title>
-<meta name="claude:search" content="Sheet metal feasibility checker: upload a STEP file to check manufacturability against design rules, get one-click design fixes, the cheapest process and tooling cost by volume, an optimised strip layout with its reasons, a complete progressive die set in 3D, STEP files of the strip and the die, and the forming physics (springback, forming limits, anisotropy, deep drawing).">
-<meta name="description" content="Upload a STEP file of a sheet metal part: design-rule findings with one-click fixes, the cheapest process, an optimised strip layout and a complete die set in 3D, both explained and saved as STEP files, and the forming physics.">
+<meta name="claude:search" content="Sheet metal feasibility checker: open a STEP file to see whether the part can be made, which dimensions have to change, what a part and its tools cost at your yearly volume, the best strip layout with its proof, a complete progressive die in 3D as a STEP file, springback, bend radius and forming limits of the grade, and a page for design and tooling to sign. Every answer shows its rule, its numbers and its source.">
+<meta name="description" content="Open the STEP file of a sheet metal part and see whether it can be made, which dimensions have to change, what a part costs at your volume, and which strip and die it needs. Every answer shows its rule, its numbers and its source.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
@@ -115,365 +115,193 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 @media(prefers-reduced-transparency:reduce){.nav,.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media print{.nav{display:none}.band{padding-block:24px}}
 
-/* page: sheet metal feasibility checker */
+/* page: sheet metal check. A workspace: steps on the left, the part in the middle, one step in words on the right, the answer below */
 :root{--metal-fill:light-dark(#e4e7ec,#2b2f37);--part-fill:light-dark(#cfd5de,#444a55);--formed-fill:light-dark(#d6e4fb,#23395c);--bend-fill:light-dark(rgb(10 91 211/.1),rgb(91 157 255/.16));--bent-fill:light-dark(#aac8f4,#33548a);--tool-cut:light-dark(#d65410,#ff8a4c);--tool-form:light-dark(#0a5bd3,#5b9dff);--tool-pilot:light-dark(#0b7a4b,#3dd68c);
 --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
 --q1:light-dark(#84b9f3,#9dc8f7);--q2:light-dark(#257de0,#338ced);--q3:light-dark(#0e3d7e,#1b64be);
---st-crit:#dc3c3d;--st-serious:#f18a59;--st-warn:#fbb315;--st-good:#0aac23}
-.nav .brand svg{color:var(--accent)}
-.claude-ui{display:flex;align-items:center;gap:8px}
-.hero .head{margin-bottom:clamp(28px,3.5vw,44px)}
-.hero h1{max-width:20ch}
-.tool{text-align:left}
-.tool .controls{gap:20px}
-.drop{position:relative;display:grid;place-items:center;gap:6px;padding:26px 18px;border:1.5px dashed color-mix(in srgb,var(--ink) 22%,transparent);border-radius:var(--r-md);background:color-mix(in srgb,var(--accent) 4%,transparent);text-align:center;cursor:pointer;color:var(--ink-2);transition:border-color .2s,background-color .2s}
-.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
-.drop b{color:var(--ink);font-size:1.0625rem}
-.drop svg{color:var(--accent)}
-.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
-.detected{font-size:.9375rem;color:var(--ink-2)}
-.detected b{color:var(--ink);font-weight:600}
-.readout{gap:22px}
-.viewer{position:relative;aspect-ratio:4/3;border-radius:var(--r-md);overflow:hidden;background:radial-gradient(70% 70% at 40% 20%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg-2),var(--floor));touch-action:none}
-.viewer canvas{display:block;width:100%;height:100%;cursor:grab}.viewer canvas:active{cursor:grabbing}
-.vstatus{position:absolute;inset:auto 16px 16px 16px;display:flex;align-items:center;gap:10px;font-size:.9375rem;color:var(--ink-2)}
-.vstatus .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(1turn)}}
-.vtools{position:absolute;top:12px;right:12px;display:flex;gap:8px}
-.vtools button{min-height:36px;padding:0 14px;font-size:.875rem}
-.vkey{position:absolute;left:14px;right:112px;top:12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8125rem;color:var(--ink-3)}
-.vkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.foldrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;font-size:.9375rem;color:var(--ink-2)}
-.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 22px;align-items:center}
-.verdict .big{font-size:clamp(3rem,2rem + 3vw,4.25rem)}
-.vlabel{display:flex;align-items:center;gap:8px;font-size:1.125rem;font-weight:600;color:var(--ink)}
-.vlabel svg{flex:none}
-.vsub{font-size:.9375rem;color:var(--ink-2)}
-.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:16px 20px}
-.mini b{white-space:nowrap}
-.mini b{display:block;font-size:1.375rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
-.mini span{font-size:.875rem;color:var(--ink-3)}
-.sample-note{margin-top:18px;text-align:center}
-/* issues */
-.split.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
-@media(max-width:900px){.split.even{grid-template-columns:minmax(0,1fr)}}
-.issues{list-style:none;padding:0;display:grid;gap:14px}
-.issue{display:grid;gap:10px;padding:20px 22px;border-radius:var(--r-md);background:var(--surface);box-shadow:0 0 0 1px var(--ring)}
-.bg-soft .issue{box-shadow:0 0 0 1px var(--ring),0 12px 24px -18px var(--sh)}
-.issue.sel{box-shadow:0 0 0 2px var(--accent)}
-.issue h3{font-size:1.0625rem;line-height:1.35;letter-spacing:-.01em}
-.issue p{font-size:.9375rem;color:var(--ink-2)}
-.issue .src{font-size:.8125rem;color:var(--ink-3)}
-.issue .acts{display:flex;flex-wrap:wrap;gap:8px}
-.issue .acts .btn{min-height:40px;padding:0 16px;font-size:.9375rem}
-.issue .adv{font-size:.875rem;color:var(--ink-2);font-style:italic}
-.sev{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:600;color:var(--ink-2)}
-.sev svg{flex:none}
-.cnt{font-size:.8125rem;color:var(--ink-3);font-weight:500}
-.ihead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}
-.sticky{position:sticky;top:84px;display:grid;gap:18px}
-@media(max-width:900px){.sticky{position:static}}
-.flatcard{padding:20px 20px 14px}
-.flatcard figcaption{margin-top:6px}
-.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:18px;margin:14px 0 6px}
-.cmp b{display:block;font-size:1.5rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
-.cmp span{font-size:.875rem;color:var(--ink-3)}
-.cmp .was{font-size:.875rem;color:var(--ink-3);text-decoration:line-through;margin-right:6px;font-weight:500}
-.modlist{margin:12px 0 0;padding-left:20px;display:grid;gap:6px;font-size:.9375rem;color:var(--ink-2)}
-.alts{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:12px}
-.alts li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
-.alts li:first-child{border-top:0;padding-top:4px}
-.alts b{font-weight:600;color:var(--ink)}
-.alts p{grid-column:1;font-size:.875rem;color:var(--ink-3)}
-.alts .btn{grid-row:1/span 2;grid-column:2;min-height:40px;padding:0 16px;font-size:.9375rem}
-.save{color:var(--good);font-weight:600;font-variant-numeric:tabular-nums}
-.tbl-note{margin-top:14px}
-.empty{padding:28px;border-radius:var(--r-md);background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink-2);text-align:center}
+--crit:light-dark(#c9252b,#e5484d);--askc:light-dark(#0a5bd3,#2569da);--minorc:light-dark(#9a4d00,#ffb224);--tint:color-mix(in srgb,var(--ink) 4%,transparent);--r-xl:22px}
+html,body{height:100%}
+body{background:var(--bg-2);font-size:16px}
+.off{position:absolute;left:-99px;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}
+.app{display:grid;height:100dvh;gap:12px;padding:0 12px 12px;grid-template-columns:216px minmax(0,1fr) clamp(410px,32vw,500px);grid-template-rows:60px minmax(0,1fr) auto;grid-template-areas:"top top top" "rail stage panel" "rail answer answer"}
+.top{grid-area:top;display:flex;align-items:center;gap:10px 18px;padding:0 6px}
+.rail{grid-area:rail}.stage{grid-area:stage}.panel{grid-area:panel}.answer{grid-area:answer}
+.stage,.panel,.answer{background:var(--surface);border-radius:var(--r-xl);box-shadow:0 0 0 1px var(--ring),0 18px 40px -32px var(--sh)}
+/* top bar */
+.brand{display:flex;align-items:center;gap:10px;font-size:1.0625rem;font-weight:600;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}.brand svg{color:var(--accent);flex:none}
+.top .btn{min-height:44px;padding:0 20px}
+.fname{flex:1 1 60px;overflow:hidden;font-size:.9375rem;line-height:1.3;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tset{display:flex;gap:16px}.tset label{display:flex;align-items:center;gap:8px;font-size:.9375rem;font-weight:400;white-space:nowrap}
+.tset select,.tset input{min-height:44px;background-color:var(--surface)}.app select{padding-right:36px;text-overflow:ellipsis;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%237b818b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5l4 4 4-4'/%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat}.tset select{width:clamp(150px,17vw,270px)}.tset input{width:200px;padding-right:96px;appearance:textfield;-moz-appearance:textfield}.tset input::-webkit-inner-spin-button{display:none}.tset .unit{font-size:.875rem}
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.9375rem;font-weight:400;cursor:pointer;white-space:nowrap}
+.switch input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.switch i{position:relative;flex:none;width:42px;height:26px;border-radius:99px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);transition:background-color .2s}.switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.35);transition:translate .2s}
+.switch input:checked+i{background:var(--accent-bg)}.switch input:checked+i::after{translate:16px 0}.switch input:focus-visible+i{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px}
+.claude-ui{display:flex;align-items:center;gap:8px}.claude-ui:not(:has(*:not(:empty))){display:none}
+/* steps */
+#steps{display:contents}.rail{display:flex;flex-direction:column;gap:2px;padding:4px 0;overflow-y:auto;scrollbar-width:none}
+.rail button{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:46px;padding:0 10px;white-space:nowrap;border:0;border-radius:14px;background:none;color:var(--ink-2);font:500 1rem/1.25 var(--font);letter-spacing:-.01em;text-align:left;cursor:pointer;transition:background-color .2s}
+.rail button:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}.rail button[aria-current=step]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--ring),0 6px 16px -10px var(--sh)}.rail button[aria-current=step] svg:first-child{color:var(--accent)}
+.rail button.idle{color:var(--ink-3)}.rail .bdg{display:grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;font-size:.8125rem;font-weight:600;font-variant-numeric:tabular-nums;background:var(--well);color:var(--ink-2)}.rail .bdg.crit{background:var(--crit);color:#fff}.rail .bdg.ask{background:var(--askc);color:#fff}.rail .bdg.ok{background:none;color:var(--good);padding:0}
+.rail hr{width:calc(100% - 24px);margin:10px 12px;border:0;border-top:1px solid var(--line)}.rail .rfoot{margin-top:auto;padding:16px 12px 4px;font-size:.8125rem;line-height:1.45;color:var(--ink-3)}.rail .rfoot a{display:block;width:max-content;padding:8px 0;color:var(--ink-2)}
+/* stage */
+.stage{position:relative;display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(70% 70% at 40% 18%,var(--spot),transparent 70%),linear-gradient(180deg,var(--surface),var(--floor))}
+.sbar{position:relative;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 12px 0;pointer-events:none}.sbar>*{pointer-events:auto}.sbar .btn{margin-left:auto;min-height:44px;padding:0 16px;font-size:.9375rem}
+.stage .seg{background:color-mix(in srgb,var(--well) 88%,transparent)}.stage .seg button{min-height:40px;padding:0 15px}
+.view{position:absolute;inset:0;overflow:hidden}.view canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}.view canvas:active{cursor:grabbing}#flatView{padding:0;touch-action:none}#flatView svg.fp{position:absolute;inset:0;cursor:grab}
+.stripview{position:relative;inset:auto;flex:1;overflow:auto;padding:14px 22px 22px}.stripview .vh{font-size:1.375rem;letter-spacing:-.02em;line-height:1.2}.stripview .vl{margin:4px 0 14px;font-size:.9375rem;color:var(--ink-2);max-width:78ch}#stripSvg svg{max-width:none}#stripSvg.beyond{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.stripview .legend{margin:10px 0 4px}.stripview.busy{opacity:.5}
+.stable{margin-top:14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--ring)}.stable table{font-size:.875rem}.stable th{font-size:.8125rem;padding:10px 12px;white-space:nowrap}.stable td{padding:9px 12px;vertical-align:top}.stable tr[data-st]{cursor:pointer}.stable tr[data-st]:hover td{background:var(--tint)}.stable tr.on td{background:var(--accent-soft)}.stable td.open{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--ink);font-weight:500}.stable td b{font-weight:600}
+.dieview{display:flex;flex-direction:column;padding-top:64px}.dcanvas{position:relative;flex:1;min-height:0}.dieview .cap{position:absolute;left:20px;right:20px;top:72px;text-align:center;font-weight:600;color:var(--ink);pointer-events:none}.dieview.busy .dcanvas canvas{opacity:.3}
+.diectl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 14px;background:color-mix(in srgb,var(--surface) 82%,transparent);border-top:1px solid var(--line)}.diectl .btn{min-height:44px;min-width:164px}
+.slide{flex:1 1 210px;display:grid;grid-template-columns:auto minmax(70px,1fr) auto;gap:12px;align-items:center;font-size:.9375rem}.slide output{min-width:5.4rem;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.foldrow{position:relative;z-index:3;margin:auto 12px 12px auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:min(460px,calc(100% - 220px));padding:0 18px;border-radius:99px;font-size:.9375rem;color:var(--ink-2)}
+.foldrow,.vkey{background:color-mix(in srgb,var(--surface) 78%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.vkey{position:absolute;z-index:3;left:12px;bottom:12px;display:grid;gap:4px;padding:8px 14px;border-radius:16px;font-size:.8125rem;color:var(--ink-2);pointer-events:none}.vkey span{display:flex;align-items:center;gap:8px}.vkey i{width:12px;height:12px;border-radius:50%}
+.vstatus{position:absolute;z-index:4;left:50%;top:50%;translate:-50% -50%;display:flex;align-items:center;gap:12px;max-width:min(92%,460px);padding:14px 20px;border-radius:99px;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 12px 28px -14px var(--sh);font-size:.9375rem;color:var(--ink-2)}
+.spin{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+.vnote{position:absolute;inset:auto 24px 50%;translate:0 50%;text-align:center;font-size:.9375rem;color:var(--ink-2)}
+.blank{position:absolute;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:80px 24px 24px;text-align:center;background:var(--surface);overflow:auto}.blank h2{font-size:1.625rem;letter-spacing:-.02em}.blank p{max-width:46ch;color:var(--ink-2)}
+/* numbers on the part */
+.marks{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}.marks svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}.marks line{stroke:var(--ink-2);stroke-width:1.25}.marks circle{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5}.marks g.far{opacity:.35}.marks g.on line{stroke:var(--ink);stroke-width:2}
+.mk{position:absolute;left:0;top:0;display:grid;place-items:center;min-width:30px;height:30px;padding:0 7px;border:2px solid var(--surface);border-radius:99px;font:600 .9375rem/1 var(--font);font-variant-numeric:tabular-nums;color:#fff;background:var(--ink-3);box-shadow:0 2px 8px rgb(0 0 0/.28);cursor:pointer;pointer-events:auto;transition:scale .15s}.mk::after{content:"";position:absolute;inset:-7px}.mk:hover{scale:1.1}.mk.far{opacity:.55}.mk.on{scale:1.22;outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.mk.crit,.mkn.crit{background:var(--crit);color:#fff}.mk.ask,.mkn.ask{background:var(--askc);color:#fff}.mk.minor,.mkn.minor{background:var(--minorc);color:light-dark(#fff,#1a1204)}.mk.info,.mkn.info{background:var(--ink-3);color:light-dark(#fff,#111216)}
+.mk.bendtag{border:0;height:26px;min-width:0;padding:0 9px;background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--ink-2);font-weight:500;font-size:.8125rem;box-shadow:0 0 0 1px var(--ring);cursor:default;pointer-events:none}
+.mkn{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;font-size:.9375rem;font-weight:600;font-variant-numeric:tabular-nums}
+/* panel */
+.panel{overflow-y:auto;overscroll-behavior:contain;padding:26px 26px 30px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.panel h2{font-size:1.625rem;line-height:1.15;letter-spacing:-.022em}.panel h2:focus{outline:none}.panel h3{margin:30px 0 10px;font-size:1.125rem;line-height:1.25;letter-spacing:-.014em}.panel h4{margin:18px 0 6px;font-size:1rem;font-weight:600}
+.panel p{color:var(--ink-2)}.panel p+p{margin-top:8px}.panel .big2{margin-top:6px;color:var(--ink-2)}.panel>.btn.next{margin-top:30px}.panel b{font-weight:600}.panel strong{font-weight:600;color:var(--ink)}
+.panel details{padding:0 16px;border-radius:14px}.panel summary{padding:13px 0;align-items:center;font-size:1rem;line-height:1.35}.panel details>:not(summary){padding-bottom:16px}.panel :not(details,summary,.actions)+details,.panel .actions+details{margin-top:14px}.panel details+details{margin-top:8px}.panel .more>div>:first-child,.panel .qa>div>:first-child{margin-top:0}
+details.more{font-weight:400}details.more::after{content:none}.qa summary{font-weight:400}.qa summary b{display:block;color:var(--ink)}.qa summary em{display:block;font-style:normal;font-size:.9375rem;color:var(--ink-2)}.qa>div,.more>div{font-size:.9375rem}.calc{color:var(--ink-3);font-variant-numeric:tabular-nums}.src,.panel p.src{font-size:.8125rem;line-height:1.45;color:var(--ink-3)}
+.panel .actions{gap:10px;margin-top:14px}.panel .btn{white-space:normal;text-align:center;line-height:1.2}.btn.sm{padding:0 16px;font-size:.9375rem}.btn:disabled{opacity:.45;cursor:default}
+.btn.txt{padding:0 4px;background:none;color:var(--accent);font-weight:500}.btn.txt:hover{background:none;text-decoration:underline}
+.nums-only{display:none!important}.nums .nums-only{display:revert!important}
+/* figures and facts */
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;margin-top:18px}.fig b{display:block;font-size:1.625rem;font-weight:600;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}.fig b.long{font-size:1.25rem;line-height:1.43}.fig b small{font-size:.9375rem;font-weight:500;letter-spacing:-.01em;color:var(--ink-2)}.fig span{display:block;margin-top:4px;font-size:.875rem;line-height:1.35;color:var(--ink-2)}
+.facts{display:grid;margin:14px 0 0}.facts>div{display:flex;justify-content:space-between;gap:18px;padding:9px 0;border-top:1px solid var(--line)}.facts>div:first-child{border-top:0}.facts dt{color:var(--ink-2)}.facts dd{margin:0;text-align:right;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+/* one finding */
+.finds{display:grid;gap:8px;list-style:none;padding:0;margin:0}.gh{display:flex;align-items:center;gap:10px;margin:26px 0 10px;font-size:1rem;font-weight:600;color:var(--ink)}.gh .cnt{font-weight:400;color:var(--ink-3)}
+.find{border-radius:16px;background:var(--tint)}.find.on{background:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.fh{display:grid;grid-template-columns:30px minmax(0,1fr) 20px;gap:13px;align-items:center;width:100%;min-height:56px;padding:11px 14px;border:0;border-radius:16px;background:none;color:var(--ink);font:600 1rem/1.35 var(--font);letter-spacing:-.01em;text-align:left;cursor:pointer}.fh em{display:block;font-style:normal;font-weight:400;font-size:.875rem;color:var(--ink-2)}.fh>svg{color:var(--ink-3);transition:rotate .2s}.find.on .fh>svg{rotate:90deg}
+.fb{padding:2px 16px 18px;display:grid;gap:14px}.fb p{margin:0}
+.cad{display:grid;gap:3px;padding:13px 16px;border-radius:14px;background:var(--accent-soft)}.cad span{font-size:.8125rem;color:var(--ink-2)}.cad b{color:var(--ink)}.cad p{font-variant-numeric:tabular-nums;color:var(--ink)!important}.cad i{font-style:normal;color:var(--ink-2)}.cad strong{font-size:1.125rem}
+.fixes{display:grid;gap:8px}.panel p+.fixes{margin-top:12px}.fix{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:10px 10px 10px 16px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--ring)}.fix.plain{padding:12px 16px}.find:not(.on) .fix{background:var(--surface)}.fix b{color:var(--ink);font-weight:500;line-height:1.35}.fix small{grid-column:1;font-size:.875rem;color:var(--ink-2);line-height:1.4}.fix .btn{grid-column:2;grid-row:1/span 2;min-height:44px;padding:0 18px}.save{color:var(--good);font-weight:600}
+.done{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 4px;border-top:1px solid var(--line)}.done:first-child{border-top:0}.done small{grid-column:2;color:var(--ink-3);font-size:.875rem}.done .x{grid-column:3;grid-row:1/span 2}.plainl{list-style:none;padding:0;margin:0}.plainl li{padding:8px 0;border-top:1px solid var(--line);color:var(--ink-2);font-size:.9375rem}.plainl li:first-child{border-top:0}.plainl li b{color:var(--ink);font-weight:500}.plainl li>span{color:var(--ink-3)}
+.x{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer}.x:hover{background:var(--well)}
+.note{border-radius:14px}.panel .note{padding:13px 16px;color:var(--ink);margin-top:14px}.note.warn{background:color-mix(in srgb,var(--warn) 13%,transparent)}.note .lnk{padding:0;font-size:inherit;line-height:inherit}
+/* picks: ways of making, ways of carrying, grades */
+.picks{display:grid;gap:8px;margin-top:14px}.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;width:100%;padding:13px 16px;border:0;border-radius:16px;background:var(--tint);color:var(--ink-2);font:400 .9375rem/1.4 var(--font);letter-spacing:inherit;text-align:left;cursor:pointer;transition:background-color .2s}.pick:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}.pick.on{background:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.pick .nm{font-size:1rem;font-weight:500;color:var(--ink)}.pick em{font-style:normal;font-size:.8125rem;font-weight:600;color:var(--good);margin-left:6px}.pick>b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.pick i{grid-column:1/-1;display:flex;height:8px;border-radius:99px;background:var(--well);overflow:hidden}.pick i::before,.pick i::after{content:"";height:100%;background:var(--ink-3)}.pick i::before{width:var(--v)}.pick i::after{width:var(--x,0);opacity:.35}.pick.on i::before,.pick.on i::after{background:var(--accent-bg)}.pick .sub{grid-column:1/-1;font-size:.875rem;color:var(--ink-2)}.pick .works{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 18px;margin-top:10px}.pick .works .wp{max-width:230px}.pick .works em{display:block;margin:6px 0 0;font-size:.875rem;font-weight:400;color:var(--ink-2)}
+.no{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px;font-size:.9375rem;color:var(--ink-2)}.no b{color:var(--ink);font-weight:500}
+/* tables in the panel */
+.panel table,.tbl table{font-size:.875rem}.panel th{padding:8px 10px 8px 0;font-size:.8125rem;line-height:1.3;vertical-align:bottom}.panel td{padding:9px 10px 9px 0;vertical-align:top;color:var(--ink-2)}.panel td:first-child{color:var(--ink)}.panel td.r,.panel th.r{padding-right:0;padding-left:10px;text-align:right}.panel :is(td,th).r+:is(td,th):not(.r){padding-left:18px}.panel td b{color:var(--ink)}.panel tr.sum td{border-top:2px solid var(--line);color:var(--ink);font-weight:600}.nums .panel tr:has(+.sub) td{border-bottom-color:transparent}.panel tr.sub td{padding-top:0;font-size:.8125rem;color:var(--ink-3)}.panel td.r{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rules{list-style:none;padding:0;margin:0;display:grid}.rule{padding:14px 0;border-top:1px solid var(--line)}.rule:first-child{border-top:0;padding-top:4px}.rule>div{display:flex;justify-content:space-between;gap:16px}.rule>div b{color:var(--ink)}.rule>div .num{font-weight:600;color:var(--ink);white-space:nowrap}.rule p{margin-top:5px!important;font-size:.9375rem}
+.chk summary>span{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;align-items:center}
+/* choose, drop, lock */
+.drop{display:grid;justify-items:center;gap:4px;width:100%;margin-top:16px;padding:22px 18px;border:1.5px dashed color-mix(in srgb,var(--ink) 24%,transparent);border-radius:18px;background:color-mix(in srgb,var(--accent) 4%,transparent);color:var(--ink-2);font:400 .9375rem/1.45 var(--font);letter-spacing:inherit;text-align:center;cursor:pointer;transition:border-color .2s,background-color .2s}.drop:hover{border-color:var(--accent);background:var(--accent-soft)}.drop b{font-size:1.0625rem;color:var(--ink)}.drop svg{color:var(--accent)}
+.drophint{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:color-mix(in srgb,var(--accent-bg) 88%,transparent);color:#fff;text-align:center;font-size:1.125rem;pointer-events:none}.drophint b{display:block;font-size:1.75rem;letter-spacing:-.02em}
+.samples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.samples button{display:grid;gap:2px;align-content:start;padding:8px 8px 10px;border:0;border-radius:14px;background:var(--tint);color:var(--ink-2);font:400 .8125rem/1.35 var(--font);text-align:center;cursor:pointer}.samples button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}.samples button[aria-pressed=true]{background:none;box-shadow:inset 0 0 0 2px var(--accent)}.samples img{display:block;width:100%;aspect-ratio:3/2;object-fit:contain}.samples b{font-size:.875rem;color:var(--ink);font-weight:500}
+.tick{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:10px;font-size:1rem;font-weight:400;color:var(--ink);cursor:pointer}.tick input{flex:none}.tick small{display:block;font-size:.875rem;color:var(--ink-2)}
+.locks{display:grid;gap:6px;margin-top:8px}.lock{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:46px;padding:6px 14px;border:0;border-radius:14px;background:var(--tint);color:var(--ink);font:400 .9375rem/1.35 var(--font);text-align:left;cursor:pointer}.lock:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}.lock[aria-pressed=true]{background:var(--accent-soft);color:var(--ink)}.lock em{font-style:normal;color:var(--ink-3);font-size:.875rem}.lock[aria-pressed=true] svg,.lock[aria-pressed=true] em{color:var(--accent)}
+/* fields */
+.fld{display:grid;gap:6px;font-size:.875rem}.fld input,.fld select{min-height:44px}.fld .field{display:block}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}.panel .seg{margin-top:4px}.panel .seg button{min-height:44px;padding:0 14px}.panel textarea{min-height:84px}
+.q{padding:14px 0;border-top:1px solid var(--line)}.q:first-child{border-top:0;padding-top:4px}.q>b{display:block;color:var(--ink);font-weight:500}.q p{margin:3px 0 8px;font-size:.875rem}
+.ag{list-style:none;padding:0;margin:14px 0 0;display:grid}.ag li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 14px;padding:11px 0;border-top:1px solid var(--line)}.ag li:first-child{border-top:0}.ag li>span{font-size:.875rem;color:var(--ink-3)}.ag b{font-weight:500;color:var(--ink)}.ag p{grid-column:2;margin:0;font-size:.875rem}.ag li.one{grid-template-columns:minmax(0,1fr)}
+.anstxt{white-space:pre-wrap;font-size:.9375rem;line-height:1.6;color:var(--ink);margin-top:12px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--well);color:var(--ink-2);font:500 .875rem/1.25 var(--font);cursor:pointer;text-align:left}.chips button:hover{color:var(--ink)}
+.chips button[aria-pressed]::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor}.chips button[aria-pressed=true]::before{background:currentColor}.chips button[aria-pressed=false]{color:var(--ink-3)}
+.stbtns{display:grid;gap:2px;margin-top:12px}.stbtns button{display:flex;align-items:center;gap:12px;min-height:46px;padding:5px 10px 5px 5px;border:0;border-radius:12px;background:none;color:var(--ink);font:400 .9375rem/1.3 var(--font);letter-spacing:inherit;text-align:left;cursor:pointer}.stbtns button:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}.stbtns .n{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--well);font-weight:600;font-variant-numeric:tabular-nums}.stbtns button:not(:has(.n)){padding-left:12px}
+.lnk{padding:4px 0;border:0;background:none;color:var(--accent);font:500 .875rem/1.35 var(--font);letter-spacing:inherit;text-align:left;cursor:pointer}.lnk:hover{text-decoration:underline}.gr{position:relative;white-space:nowrap}.gr b,.gr .lnk,.gr .src{display:block}.gr .lnk{padding:0;font-size:inherit}.gr .lnk::after{content:"";position:absolute;inset:0}.msg{font-size:.875rem;color:var(--ink-2)}.msg:empty{display:none}
+.phd{display:flex;justify-content:space-between;align-items:center;gap:12px}.phd h3{margin:0}
+.panel>.card2:first-child{margin-top:0}.card2{margin:16px 0 22px;padding:14px 18px 18px;border-radius:18px;background:var(--accent-soft)}.card2 .x{margin-right:-10px}.card2 .facts>div{border-color:color-mix(in srgb,var(--accent) 16%,transparent)}.card2 .rule{border-color:color-mix(in srgb,var(--accent) 16%,transparent)}.card2 .stbtns .n{background:var(--surface)}
+.tight{margin-left:6px;font-size:.8125rem;font-weight:500;color:var(--warn)!important}.off2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.chks{display:grid;gap:8px;margin-top:12px}.panel .chks details+details{margin-top:0}
+.panel .wlist{display:grid;gap:18px;margin:0;padding:0;list-style:none;font-size:.9375rem}.wlist li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:start}.wlist b{color:var(--ink);font-weight:600}.wlist .skn{display:none}
+/* the answer */
+.answer{display:grid;grid-template-columns:minmax(260px,1fr) auto;gap:10px 30px;align-items:center;padding:12px 22px;min-height:94px}
+.averdict{display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 14px;align-items:center}.averdict svg{grid-row:1/span 2}.averdict b{font-size:1.25rem;font-weight:600;letter-spacing:-.02em;line-height:1.2;color:var(--ink)}.averdict b em{display:none;margin-left:6px;font-style:normal;white-space:nowrap;font-size:.8125rem;font-weight:500;letter-spacing:0;color:var(--ink-3)}.averdict p{font-size:.9375rem;line-height:1.35;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.afig{display:flex;gap:22px}.afig button{display:block;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px}.afig button:hover span{color:var(--accent)}.afig b{display:block;font-size:1.0625rem;font-weight:600;letter-spacing:-.015em;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}.afig span{display:block;font-size:.8125rem;color:var(--ink-2);white-space:nowrap}.answer.busy .afig{opacity:.5}
 /* charts and drawings */
-.chart{position:relative}
-.chart .tk{font-size:13px;fill:var(--ink-3);font-variant-numeric:tabular-nums}
-.chart .al{font-size:13px;fill:var(--ink-2)}
-.chart .ml{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:12px;font-size:.875rem;color:var(--ink-2)}
-.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
-.plot{position:relative}
-.tip{position:absolute;z-index:3;min-width:150px;max-width:260px;padding:10px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 12px 28px -10px var(--sh);font-size:.8125rem;color:var(--ink-2);pointer-events:none}
-.tip b{display:block;margin-bottom:4px;color:var(--ink);font-size:.875rem}
-.tip div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center}
-.tip i{width:10px;height:10px;border-radius:3px}
-.tip em{font-style:normal;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.dim{font-size:13px;fill:var(--ink-3)}
-.bl{font-size:13px;fill:var(--ink);font-weight:500;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
-.sn{font-size:15px;font-weight:600;fill:var(--ink)}
-.sl{font-size:13px;fill:var(--ink-2)}
-.ccard{display:grid;gap:12px;align-content:start}
-.ccard h3{font-size:1.1875rem}
-.ccard p.muted{font-size:.9375rem}
-.ccard details{margin-top:4px}
-.bg-deep .card{background:color-mix(in srgb,var(--surface) 88%,transparent)}
-.bg-deep .chart .ml,.bg-deep .bl{stroke:var(--surface)}
-.stripbox{padding:22px 22px 18px}
-.stripbox .scroll{padding-bottom:6px}#stripSvg svg{max-width:none}
-.stripbox .legend i,.dkey i{width:12px;height:12px;border-radius:4px;vertical-align:-1px}
-.stripbox figcaption{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;min-height:44px;margin-top:10px;font-size:.9375rem;color:var(--ink-2)}
-.stripbox figcaption p{flex:1 1 20rem;max-width:66ch}.stripbox figcaption b{color:var(--ink)}.stripbox figcaption .btn{min-height:40px;font-size:.9375rem}
+.chart{position:relative}.chart .tk{font-size:13px;fill:var(--ink-3);font-variant-numeric:tabular-nums}.chart .al{font-size:13px;fill:var(--ink-2)}.chart .ml{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:12px;font-size:.875rem;color:var(--ink-2)}.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}.stripview .legend i,.dkey i{width:12px;height:12px;border-radius:4px;vertical-align:-1px}.dkey{margin-top:16px}
+.plot{position:relative}.tip{position:absolute;z-index:3;min-width:150px;max-width:260px;padding:10px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 12px 28px -10px var(--sh);font-size:.8125rem;color:var(--ink-2);pointer-events:none}.tip b{display:block;margin-bottom:4px;color:var(--ink);font-size:.875rem}.tip div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center}.tip i{width:10px;height:10px;border-radius:3px}.tip em{font-style:normal;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.dim{font-size:13px;fill:var(--ink-2)}.bl{font-size:13px;fill:var(--ink);font-weight:500;paint-order:stroke;stroke:var(--metal-fill);stroke-width:4px;stroke-linejoin:round}.sn{font-size:15px;font-weight:600;fill:var(--ink)}.sl{font-size:13px;fill:var(--ink-2)}
 .st-hit{cursor:pointer}.st-hit:hover .sn{fill:var(--accent)}.st-hit:focus{outline:none}.st-hit:focus-visible rect{stroke:var(--accent);stroke-width:2}
-#stripBody>.stats,#dieBody>.stats{margin-top:clamp(32px,4vw,48px)}#stripBody>.actions,#dieBody>.actions{margin-top:clamp(28px,3vw,40px);gap:12px 14px}
-.blk{margin-top:clamp(40px,5vw,64px);align-items:start}
-#strip.busy #stripBody{opacity:.55}#die.busy :is(.head,.dieview canvas,.diepanel,.diectl,#dieBody){opacity:.35}#die.nodie .dieview canvas{visibility:hidden}
-h4{margin:28px 0 8px;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
-/* question and answer: the short answer is always visible, how it was found opens */
-.qa{padding:0 20px}.bg-soft .qa{background:var(--surface);box-shadow:0 0 0 1px var(--ring)}
-.qa summary{padding:15px 0;align-items:center;font-weight:400}.qa summary b{display:block;font-weight:600;color:var(--ink)}.qa summary em{display:block;font-style:normal;font-size:.9375rem;color:var(--ink-2)}
-.qa>div{font-size:.9375rem}.qa>div p+p{margin-top:8px}
-.calc{color:var(--ink-3);font-variant-numeric:tabular-nums}.src{font-size:.8125rem;color:var(--ink-3)}
-.chks{list-style:none;padding:0}.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px 14px;align-items:start}.duo .qa,.duo .qa+.qa{margin-top:0}.chk summary>span{display:grid;grid-template-columns:20px minmax(0,1fr);gap:14px;align-items:center}
-/* ways of carrying the part */
-.picks{display:grid;gap:8px}
-.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;width:100%;padding:14px 18px;border:0;border-radius:var(--r-md);background:none;color:var(--ink-2);font:500 .9375rem/1.4 var(--font);letter-spacing:inherit;text-align:left;cursor:pointer;transition:background-color .2s}
-.pick:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}.pick.on{background:var(--surface);box-shadow:0 0 0 2px var(--accent)}
-.pick .nm{color:var(--ink)}.pick em{font-style:normal;font-size:.8125rem;font-weight:600;color:var(--good);margin-left:6px}.pick b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.pick i{grid-column:1/-1;display:flex;height:10px;border-radius:99px;background:var(--well);overflow:hidden}.pick i::before,.pick i::after{content:"";height:100%;background:var(--ink-3)}.pick i::before{width:var(--v)}.pick i::after{width:var(--x);opacity:.35}
-.pick.on i::before,.pick.on i::after{background:var(--accent-bg)}.pick .sub{grid-column:1/-1;font-size:.8125rem;font-weight:400;color:var(--ink-3)}
-.no{list-style:none;padding:0;margin:0;display:grid;gap:6px}.no b{font-weight:600;color:var(--ink-2)}
-/* stations */
-.stations{list-style:none;padding:0;display:grid;gap:4px}
-.stations button{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(130px,200px);gap:6px 18px;align-items:center;width:100%;padding:12px 16px 12px 12px;border:0;border-radius:var(--r-md);background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
-.stations button:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}.stations button[aria-pressed=true]{background:var(--surface);box-shadow:0 0 0 2px var(--accent)}
-.stations .n,.stbtns .n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--well);color:var(--ink);font-weight:600;font-size:.9375rem;font-variant-numeric:tabular-nums}
-.stations .w b{display:block;font-weight:600;color:var(--ink)}.stations .w span{display:block;font-size:.9375rem;color:var(--ink-2);max-width:78ch}
-.stations .k{display:grid;grid-template-columns:minmax(0,1fr) 4.6rem;gap:12px;align-items:center;font-size:.9375rem}.stations .k b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.stations .k i{height:8px;border-radius:99px;background:var(--well);overflow:hidden}.stations .k i::before{content:"";display:block;height:100%;width:var(--v);border-radius:inherit;background:var(--ink-3)}
-@media(max-width:700px){.stations button{grid-template-columns:36px minmax(0,1fr)}.stations .k{grid-column:2}}
-.care{list-style:none;margin-top:28px;display:grid;gap:6px}
-/* rules: what and how much on the left, how and why on the right */
-.rules{list-style:none;padding:0;margin:0;display:grid}
-.rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:4px 28px;padding:18px 0;border-top:1px solid var(--line)}.rule:first-child{border-top:0}
-.rule b{display:block;font-weight:600;color:var(--ink)}.rule .num{font-size:1.25rem;font-weight:600;letter-spacing:-.02em;color:var(--ink)}.rule p{font-size:.9375rem;max-width:70ch}.rule p+p{margin-top:6px}
-@media(max-width:640px){.rule{grid-template-columns:minmax(0,1fr)}}
-/* die */
-.dietool{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 32px 64px -32px var(--sh);scroll-margin-top:76px}
-.dieview{position:relative;height:clamp(420px,62vh,660px);background:radial-gradient(70% 70% at 40% 20%,var(--spot),transparent 70%),linear-gradient(180deg,var(--bg-2),var(--floor));touch-action:none;overflow:hidden}
-.dieview canvas{display:block;width:100%;height:100%;cursor:grab}.dieview canvas:active{cursor:grabbing}
-.diepanel{height:clamp(420px,62vh,660px);overflow-y:auto;padding:26px 26px 22px;border-left:1px solid var(--line);font-size:.9375rem;display:grid;gap:14px;align-content:start;overscroll-behavior:contain}
-.diepanel h3{font-size:1.1875rem}.diepanel h4{margin:8px 0 0}.diepanel .rule{grid-template-columns:minmax(0,1fr);padding:14px 0}.diepanel .rule p{font-size:.875rem;color:var(--ink-2)}.diepanel .rule .src{font-size:.8125rem;color:var(--ink-3)}.diepanel .btn{justify-self:start}
-.diepanel dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 18px;margin:0}.diepanel dt{color:var(--ink-3)}.diepanel dd{margin:0;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
-.ph{display:flex;justify-content:space-between;align-items:start;gap:12px}.x{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-10px -12px -10px 0;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer}.x:hover{background:var(--well)}
-.stbtns{display:grid;gap:2px}.stbtns button{display:flex;align-items:center;gap:12px;min-height:44px;padding:5px 10px 5px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font:500 .9375rem/1.3 var(--font);letter-spacing:inherit;text-align:left;cursor:pointer}.stbtns button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 9%,transparent)}.stbtns button:disabled{color:var(--ink-3);cursor:default}.stbtns button:not(:has(.n)){padding-left:12px}
-.dkey{margin:6px 0 0}
-.diectl{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(180px,1fr) auto;gap:14px 26px;align-items:center;padding:18px 24px 20px;border-top:1px solid var(--line)}
-.slide{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:14px;align-items:center;font-size:.9375rem;color:var(--ink-2)}.slide output{min-width:6.6rem;color:var(--ink);font-weight:600}@media(max-width:480px){.slide output{min-width:4.6rem}}
-.diectl .chips{grid-column:1/-1}.chips button[aria-pressed]{display:inline-flex;align-items:center;gap:8px}.chips button[aria-pressed]::before{content:"";width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor}.chips button[aria-pressed=true]::before{background:currentColor}.chips button[aria-pressed=false]{color:var(--ink-3)}
-@media(max-width:960px){.dietool{grid-template-columns:minmax(0,1fr)}.diepanel{height:auto;max-height:none;border-left:0;border-top:1px solid var(--line);order:3}.diectl{grid-template-columns:minmax(0,1fr);justify-items:start;order:2}.slide{width:100%}.dieview{height:clamp(320px,56vh,560px);order:1}}
-.lnk{padding:4px 0;border:0;background:none;color:var(--accent);font:500 .9375rem var(--font);letter-spacing:inherit;text-align:left;cursor:pointer}.lnk:hover{text-decoration:underline}
-.actions .msg{min-height:0}
-@media(max-width:480px){.verdict{grid-template-columns:minmax(0,1fr)}}
-.matstats{margin-bottom:clamp(32px,4vw,56px);grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
-.matstats .stat b{font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem)}
-.ask{display:grid;gap:14px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips button{min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--well);color:var(--ink-2);font:500 .875rem var(--font);cursor:pointer}
-.chips button:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--well))}
-.answer{white-space:pre-wrap;font-size:.9875rem;line-height:1.6;color:var(--ink);min-height:1.5em}
-.dl{display:flex;flex-wrap:wrap;gap:10px}
-.msg{font-size:.875rem;color:var(--ink-3);min-height:1.2em}
-.method-grid{display:grid;gap:10px}
-.method-grid table td,.method-grid table th{padding:10px 12px}
-.foot p{max-width:70ch}
-.stat b{white-space:nowrap}.stat.long b{font-size:clamp(2rem,1.5rem + 1.6vw,2.75rem)}
-.vnote{position:absolute;inset:auto 24px 50%;translate:0 50%;margin:0;text-align:center;font-size:.9375rem;color:var(--ink-2)}
+.scale{margin:14px 0 6px}.scale svg{display:block;width:100%;height:auto;overflow:visible}
+/* a word of the press shop */
+.w{padding:0;border:0;border-bottom:1.5px dotted color-mix(in srgb,var(--accent) 70%,transparent);background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:help}.w:hover,.w[aria-expanded=true]{color:var(--accent)}
+.wcard{position:fixed;z-index:80;width:min(320px,calc(100vw - 24px));padding:14px 16px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--ring),0 18px 40px -14px var(--sh);font-size:.9375rem;line-height:1.45;color:var(--ink-2)}.wcard b{display:block;margin-bottom:4px;color:var(--ink);font-weight:600}.wcard .wp{margin:0 0 10px}
+/* narrower windows: the steps as icons */
+@media(max-width:1239px){.app{grid-template-columns:60px minmax(0,1fr) clamp(380px,40vw,430px)}.rail button{grid-template-columns:1fr;justify-items:center;position:relative;min-height:52px;padding:0}.rail button>span:not(.bdg){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.rail .bdg{position:absolute;right:2px;top:2px;min-width:20px;height:20px;padding:0 5px}.rail .bdg.ok svg{width:15px;height:15px}.rail .rfoot{display:none}.brand span{display:none}.afig{gap:20px}.fname{font-size:.875rem}.tset label>span:not(.field){display:none}.answer .opt{display:none}}
+/* one column: steps as tabs, the part on top, the answer fixed below */
+@media(max-width:959px){body{overflow:auto}.app{display:block;height:auto;padding:0 10px 104px}.top{flex-wrap:wrap;min-height:60px;padding:8px 4px;gap:4px 16px}.brand span{display:inline}.fname{flex:1 1 140px;-webkit-line-clamp:1}.tset{flex:1 1 calc(100% - 200px)}.tset label:not(.volume){flex:1}.tset select{width:100%}
+.rail{position:sticky;top:0;z-index:20;flex-direction:row;gap:4px;margin:0 -10px;padding:6px 10px;overflow-x:auto;background:color-mix(in srgb,var(--bg-2) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}.rail button{display:flex;flex:none;width:auto;min-height:44px;gap:8px;padding:0 14px}.rail button>span:not(.bdg){position:static;width:auto;height:auto;clip-path:none;white-space:nowrap}.rail button svg:first-child{display:none}.rail .bdg{position:static}.rail hr{display:none}
+.stage{height:clamp(300px,46vh,520px);margin-bottom:10px}.stage.tall{height:auto;min-height:300px}.stage.tall .stripview{overflow:visible}.stage.die{height:auto}.stage.die .dieview{position:relative;inset:auto}.stage.die .dcanvas{flex:none;height:clamp(240px,38vh,420px)}.panel{overflow:visible;padding:22px 20px 26px}.answer{position:fixed;z-index:30;left:0;right:0;bottom:0;min-height:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0;box-shadow:0 0 0 1px var(--ring),0 -14px 34px -20px var(--sh)}.averdict p,.answer .opt,.answer .opt2{display:none}.averdict b em{display:inline}.averdict{grid-template-columns:28px minmax(0,1fr)}.averdict svg{width:28px;height:28px;grid-row:auto}.averdict b{font-size:1.0625rem}.answer{grid-template-columns:minmax(0,1fr) auto}.vkey{display:none}.foldrow{justify-content:center;padding:0 16px 10px}}
+@media(min-width:700px) and (max-width:959px) and (min-height:700px){.stage:not(.tall,.die){position:sticky;top:60px;z-index:10;height:40vh}}
+@media(max-width:560px){.foldrow{width:auto;margin:auto 10px 10px;padding:0 14px}.vkey{left:10px;bottom:62px}.brand{font-size:1rem}.top .btn{margin-left:auto}.fname{order:5}.top .switch{order:6;margin-left:auto}.tset{order:7;flex:1 1 100%;gap:10px}.tset input{width:186px}.samples{grid-template-columns:repeat(2,minmax(0,1fr))}.sbar{gap:6px;padding:8px 8px 0}.stage .seg button{padding:0 11px}.sbar .btn{padding:0 12px}.figs{gap:16px 14px}.ag li{grid-template-columns:minmax(0,1fr)}.ag p{grid-column:1}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{body{overflow:visible}.app{display:block;height:auto}.rail,.top,.stage{display:none}.panel{overflow:visible}}
+/* sketches */
+.sk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}.sk.one{grid-template-columns:minmax(0,1fr);max-width:260px}
+.sk>div{padding:8px 8px 12px;border-radius:14px;background:color-mix(in srgb,var(--ink) 3.5%,transparent);container-type:inline-size}.sk svg{display:block;width:100%;height:auto}
+.sk figcaption{margin-top:6px;padding-top:8px;border-top:3px solid var(--good);font-size:.875rem;line-height:1.35;color:var(--ink);font-weight:500}.sk .skb figcaption{border-color:var(--bad)}
+.skm{fill:var(--metal-fill);stroke:var(--ink);stroke-width:1.3;stroke-linejoin:round}.skh{fill:var(--surface);stroke:var(--ink);stroke-width:1.3}.skh.skbad{stroke:var(--bad);stroke-width:2}.sko{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.2}
+.skt{fill:color-mix(in srgb,var(--ink-3) 38%,var(--surface));stroke:var(--ink-2);stroke-width:1}.skl{fill:none;stroke:var(--ink-3);stroke-width:1}.ska{fill:var(--ink-3)}.skz{fill:var(--bend-fill)}.skx{fill:none;stroke:var(--bad);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.wp{display:block;width:100%;height:auto}.wp .skn{font-size:13px}.skq{fill:var(--accent);stroke:var(--accent);stroke-width:1;stroke-linejoin:round}.skv{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.skd{fill:var(--accent)}.ske,.sks,.skr{fill:none;stroke-linejoin:round;stroke-linecap:butt}.ske{stroke:var(--ink)}.sks{stroke:var(--metal-fill)}.skr{stroke:var(--accent)}
+.skw{fill:none;stroke:var(--metal-edge,#aab2be);stroke-linecap:butt}.skf{fill:color-mix(in srgb,var(--bad) 22%,transparent)}.skg{fill:color-mix(in srgb,var(--good) 30%,transparent)}.skn{font-size:20px;font-weight:500;fill:var(--ink);paint-order:stroke;stroke:color-mix(in srgb,var(--ink) 3.5%,var(--surface));stroke-width:3px;stroke-linejoin:round}
+@container (min-width:145px){.skn{font-size:18px}}@container (min-width:165px){.skn{font-size:16px}}@container (min-width:200px){.skn{font-size:14px}} /* the size is in units of the drawing: it is shown at 13 px or more at every width */
+/* end sketches */
+@media(max-width:1239px){.sk{margin-inline:-6px}}
 
 </style>
 </head>
 <body>
-<header class="nav">
-  <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h10l4-4V5"/><path d="M3 17v2h11l5-5V5h-2"/><path d="M8 11h.01"/></svg>Sheet metal check</a>
-  <nav class="links" aria-label="Sections"><a href="#checks">Checks</a><a href="#bends">Bends</a><a href="#cost">Process</a><a href="#strip">Strip</a><a href="#die">Die</a><a href="#physics">Physics</a><a href="#handoff">Hand-off</a></nav>
-  <span class="claude-ui"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></span>
+<input type="file" id="file" accept=".step,.stp,.STEP,.STP" aria-label="Open a STEP file" tabindex="-1" class="off">
+<input type="file" id="file2" accept=".step,.stp,.STEP,.STP" aria-label="Open the other version" tabindex="-1" class="off">
+<input type="file" id="shopFile" accept=".json" aria-label="Open shop data" tabindex="-1" class="off">
+<div class="app" id="app">
+<header class="top">
+  <h1 class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h10l4-4V5"/><path d="M3 17v2h11l5-5V5h-2"/><path d="M8 11h.01"/></svg><span>Sheet metal check</span></h1>
   <button class="btn" type="button" id="navOpen">Open STEP</button>
+  <p class="fname" id="sampleNote" aria-live="polite"></p>
+  <div class="tset" id="tset">
+    <label for="mat"><span>Material</span><select id="mat"></select></label>
+    <label for="vol" class="volume"><span class="field"><input id="vol" type="number" min="1" step="any" inputmode="numeric" value="20000" aria-label="Parts a year"><span class="unit">parts a year</span></span></label>
+  </div>
+  <label class="switch" for="nums"><input type="checkbox" id="nums" role="switch"><i aria-hidden="true"></i><span>Show the numbers</span></label>
+  <span class="claude-ui"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></span>
 </header>
-<main>
-<section class="band hero bg-studio" id="top">
-  <div class="wrap wide">
-    <div class="head">
-      <p class="eyebrow">Sheet metal feasibility</p>
-      <h1>Can tooling make this part?</h1>
-      <p class="lead">Open a STEP file. Get the verdict, one-click design fixes, the cheapest process, an optimised strip and its die in 3D.</p>
-    </div>
-    <div class="tool" id="tool">
-      <div class="controls">
-        <label class="drop" id="drop"><input type="file" id="file" accept=".step,.stp,.STEP,.STP" aria-label="Open a STEP file">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
-          <b>Open a STEP file</b><span class="hint">or drop it here: one sheet metal body, AP203, AP214 or AP242</span></label>
-        <label for="sample"><span>Or try a sample part</span><select id="sample"></select></label>
-        <label for="body" id="bodyRow" hidden><span>Body in this file</span><select id="body"></select></label>
-        <label for="mat"><span>Material</span><select id="mat"></select><span class="hint" id="matHint"></span></label>
-        <label for="vol"><span>Annual volume</span><div class="field"><input id="vol" type="number" min="1" step="any" inputmode="numeric" value="20000"><span class="unit">parts</span></div><span class="hint" id="volHint"></span></label>
-        <p class="detected" id="detected"></p>
-        <details id="more"><summary>Cost and bending settings</summary>
-          <div class="grid" style="gap:16px">
-            <label for="years"><span>Production years (tooling payback)</span><div class="field"><input id="years" type="number" min="1" step="1" value="5"><span class="unit">years</span></div><span class="hint"></span></label>
-            <label for="kf"><span>K-factor override</span><input id="kf" type="number" min="0.1" max="0.5" step="0.01" placeholder="Auto (DIN 6935)"><span class="hint"></span></label>
-            <label for="rLaser"><span>Laser cutting rate</span><div class="field"><input id="rLaser" type="number" min="1" step="any" value="110"><span class="unit">$/h</span></div><span class="hint"></span></label>
-            <label for="rBrake"><span>Press brake rate</span><div class="field"><input id="rBrake" type="number" min="1" step="any" value="75"><span class="unit">$/h</span></div><span class="hint"></span></label>
-            <label for="rPress"><span>Stamping press rate</span><div class="field"><input id="rPress" type="number" min="1" step="any" value="120"><span class="unit">$/h</span></div><span class="hint"></span></label>
-            <button class="btn soft" type="button" id="resetSettings">Reset settings</button>
-          </div>
-        </details>
-      </div>
-      <div class="readout">
-        <div class="viewer" id="viewer">
-          <div class="vkey" id="vkey" hidden><span><i style="background:var(--part-fill)"></i>Part</span><span><i style="background:var(--bend-fill);box-shadow:inset 0 0 0 1px var(--ink-3)"></i>Bends</span><span><i style="background:var(--accent)"></i>Selected finding</span></div>
-          <div class="vtools"><button class="btn soft" type="button" id="fitBtn">Fit view</button></div>
-          <div class="vstatus" id="vstatus"><span class="spin"></span><span id="vstatusText">Loading the sample part</span></div>
-        </div>
-        <div class="foldrow" id="foldRow"><span>As designed</span><input type="range" id="fold" min="0" max="100" value="0" step="1" aria-label="Unfold the part to its flat blank"><span>Flat</span></div>
-        <div class="verdict" aria-live="polite">
-          <div class="big num" id="score">–<small>/100</small></div>
-          <div><div class="vlabel" id="vlabel">Analysing</div><div class="vsub" id="vsub"></div></div>
-        </div>
-        <div class="minis" id="minis"></div>
-      </div>
-    </div>
-    <p class="small sample-note" id="sampleNote"></p>
+<nav class="rail" id="rail" aria-label="Steps"><div id="steps"></div><p class="rfoot">Geometry is read in your browser; the STEP file is not uploaded. <a href="https://github.com/ajus00/sheet-metal-feasibility-checker" target="_blank" rel="noopener">Source code</a></p></nav>
+<main class="stage" id="stage" aria-label="Your part">
+  <div class="sbar">
+    <div class="seg" id="viewSeg" role="group" aria-label="View"><button type="button" data-view="3d" aria-pressed="true">3D</button><button type="button" data-view="flat" aria-pressed="false">Flat</button><button type="button" data-view="strip" aria-pressed="false">Strip</button><button type="button" data-view="die" aria-pressed="false">Die</button></div>
+    <div class="seg" id="wasSeg" role="group" aria-label="Which version" hidden><button type="button" data-was="1" aria-pressed="true">As drawn</button><button type="button" data-was="0" aria-pressed="false">With changes</button></div>
+    <button class="btn soft" type="button" id="fitBtn">Whole part</button>
   </div>
-</section>
-
-<section class="band" id="checks">
-  <div class="wrap wide">
-    <div class="head left">
-      <h2 id="checksTitle">Design checks</h2>
-      <p class="lead" id="checksLead">Each finding names the rule behind it. Fix it in one click, then hand the change list to design.</p>
-      <div class="actions" style="justify-content:flex-start"><button class="btn" type="button" id="fixAll">Apply all fixes</button><button class="btn soft" type="button" id="undo">Undo</button><button class="btn soft" type="button" id="resetMods">Back to original</button></div>
-    </div>
-    <div class="split even">
-      <div><ol class="issues" id="issues"></ol></div>
-      <div class="sticky">
-        <figure class="card flatcard"><div id="flatMini" class="chart"></div><figcaption class="small" id="flatCap">Flat pattern. Select a finding to locate it.</figcaption></figure>
-        <div class="card" id="changes">
-          <h3>Effect of the changes</h3>
-          <div class="cmp" id="cmp"></div>
-          <ol class="modlist" id="modList"></ol>
-          <h3 style="margin-top:26px">Cheaper options to discuss</h3>
-          <ul class="alts" id="alts"><li><p>Looking for cheaper options</p></li></ul>
-        </div>
-      </div>
+  <div class="view" id="viewer"></div>
+  <div class="view" id="flatView" hidden></div>
+  <div class="view stripview" id="stripView" hidden>
+    <h2 class="vh" id="stripTitle"></h2><p class="vl" id="stripLead"></p>
+    <div class="scroll" id="stripSvg"></div><div class="legend" id="stripLegend"></div><p class="small" id="stripHint"></p>
+    <div class="scroll stable" id="stationTable" tabindex="0" role="region" aria-label="What happens in every station"></div>
+  </div>
+  <div class="view dieview" id="dieStage" hidden>
+    <div class="dcanvas" id="dieView"></div>
+    <p class="vnote" id="dieNoView" hidden>The 3D view of the die is not available here. The list of parts, the checks and the STEP file still work.</p>
+    <p class="cap" id="dieCap" aria-live="polite"></p>
+    <div class="diectl" id="dieCtl">
+      <div class="seg" id="dieModes" role="group" aria-label="How to look at the die"><button type="button" data-mode="open" aria-pressed="true">Open</button><button type="button" data-mode="apart" aria-pressed="false">Apart</button><button type="button" data-mode="along" aria-pressed="false">Cut along</button><button type="button" data-mode="across" aria-pressed="false">Cut across</button></div>
+      <label class="slide"><span id="dieSlideName">Opening</span><input type="range" id="dieSlide" min="0" max="100" value="100"><output id="dieSlideVal"></output></label>
+      <button class="btn soft" type="button" id="dieRun">Run two strokes</button>
+      <div class="chips" id="dieHide" role="group" aria-label="Show or hide"></div>
     </div>
   </div>
-</section>
-
-<section class="band bg-soft" id="bends">
-  <div class="wrap wide">
-    <div class="head left"><h2 id="bendsTitle">Bends and flat blank</h2><p class="lead" id="bendsLead">Bend allowance from the DIN 6935 K-factor, springback from the material's flow curve, tooling from air-bending practice.</p></div>
-    <div class="stats" id="flatStats"></div>
-    <div class="card" style="margin-top:clamp(32px,4vw,48px)" id="bendCard"><div class="scroll" id="bendTable"></div><p class="small tbl-note" id="bendNote"></p></div>
-  </div>
-</section>
-
-<section class="band" id="cost">
-  <div class="wrap wide">
-    <div class="head left"><h2 id="procTitle">Process and cost</h2><p class="lead" id="procLead">Unit cost includes material, machine time, set-ups and tooling spread over the production years.</p></div>
-    <div class="stats" id="procStats"></div>
-    <div class="grid g2" style="margin-top:clamp(40px,5vw,64px);align-items:start">
-      <div class="ccard"><h3 id="barsTitle">Cost per part</h3><div class="bars" id="procBars"></div><p class="small" id="procNo"></p></div>
-      <div class="ccard"><h3>Cost per part against volume</h3><div class="chart" id="costChart"></div><p class="small" id="crossNote"></p></div>
-    </div>
-    <details style="margin-top:clamp(32px,4vw,48px)"><summary>All process options</summary><div class="scroll" id="procTable"></div></details>
-  </div>
-</section>
-
-<section class="band bg-soft" id="strip">
-  <div class="wrap wide">
-    <div class="head left"><h2 id="stripTitle">Strip layout</h2><p class="lead" id="stripLead">Working out the cheapest way to carry the part through the die.</p></div>
-    <div class="card" id="stripNone" hidden></div>
-    <div id="stripBody" hidden>
-      <figure class="card stripbox"><div class="legend" id="stripLegend"></div><div class="scroll"><div id="stripSvg" class="chart"></div></div><figcaption id="stationInfo" aria-live="polite"></figcaption></figure>
-      <div class="stats" id="stripStats"></div>
-      <div class="actions"><button class="btn" type="button" data-dl="strip">Download strip (STEP)</button><button class="btn soft" type="button" data-dl="stripsvg">Drawing (SVG)</button><span class="msg" data-msg></span></div>
-      <div class="grid g2 blk">
-        <div class="ccard"><h3>Why this layout</h3><div id="stripWhy"></div></div>
-        <div class="ccard"><h3>What it was compared with</h3><p class="muted">Price per part. Pick another one to see its strip and its die.</p><div class="picks" id="layoutBars"></div><div class="small" id="layoutNo"></div></div>
-      </div>
-      <div class="ccard blk"><h3>What each station does, and why there</h3><ol class="stations" id="stationList"></ol><p class="small" id="stationSum"></p></div>
-      <ul class="note care" id="stripCare" hidden></ul>
-      <div class="blk">
-        <details><summary>How the best layout is found</summary><div><ol class="steps" id="stripSteps"></ol>
-          <div id="angleBox"><h4>Price against part angle</h4><p class="small" id="angleNote"></p><div class="chart" id="angleChart"></div></div>
-          <h4>What the price is made of</h4><div class="scroll" id="stripCost"></div><p class="small" id="stripCostNote"></p></div></details>
-        <details><summary>Every dimension and its rule</summary><div id="stripRules"></div></details>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="die" hidden>
-  <div class="wrap wide">
-    <div class="head left"><h2 id="dieTitle">The die set</h2><p class="lead" id="dieLead">Designed from the strip above: every plate, punch and spring with the rule that sized it.</p></div>
-    <div class="dietool" id="dieTool">
-      <div class="dieview" id="dieView"><div class="vtools"><button class="btn soft" type="button" id="dieFit">Fit view</button></div><p class="vnote" id="dieNoView" hidden>The 3D view needs WebGL and its graphics library. The checks, the parts list and the STEP files below still work.</p><div class="vstatus" id="dieStatus"><span class="spin"></span><span>Designing the die</span></div></div>
-      <aside class="diepanel" id="diePanel" aria-live="polite"></aside>
-      <div class="diectl" id="dieCtl">
-        <div class="seg" id="dieModes" role="group" aria-label="View"><button type="button" data-mode="apart" aria-pressed="true">Taken apart</button><button type="button" data-mode="open" aria-pressed="false">Open</button><button type="button" data-mode="along" aria-pressed="false">Cut along</button><button type="button" data-mode="across" aria-pressed="false">Cut across</button></div>
-        <div class="slide"><span id="dieSlideName">Distance</span><input type="range" id="dieSlide" min="0" max="100" step="1" value="60" aria-label="Amount for the chosen view"><output class="num" id="dieSlideVal"></output></div>
-        <button class="btn soft" type="button" id="dieRun">Run two strokes</button>
-        <div class="chips" id="dieHide" role="group" aria-label="Show or hide parts of the die"></div>
-      </div>
-    </div>
-    <div id="dieBody" hidden>
-      <div class="stats" id="dieStats"></div>
-      <div class="actions"><button class="btn" type="button" data-dl="die">Download die set (STEP)</button><button class="btn soft" type="button" data-dl="bom">Parts list (CSV)</button><span class="msg" data-msg></span></div>
-      <div class="ccard blk"><h3>Does it hold up?</h3><ul class="chks duo" id="dieChecks"></ul></div>
-      <div class="ccard blk"><h3>Why it is built this way</h3><div class="duo" id="dieWhy"></div></div>
-      <div class="blk">
-        <details><summary>All parts</summary><div class="scroll" id="dieParts"></div></details>
-        <details><summary>What the model leaves out</summary><div><p>The die is a starting point for a toolmaker, not a released drawing. It has no stock guides, sensors, slug chutes, side cams, lubrication or safety guards. Threads are drawn as plain holes. Fits, tolerances and surface finishes are not in the STEP file. Purchased parts follow the standard named in the parts list; check them against your supplier.</p></div></details>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="band bg-deep bg-grid" id="physics">
-  <div class="wrap wide">
-    <div class="head"><h2>The physics behind the verdict</h2><p class="lead" id="physLead">How the material flows decides which radii crack, how far bends spring back and how deep a cup can be drawn.</p></div>
-    <div class="stats matstats" id="matStats"></div>
-    <div class="grid g2">
-      <div class="card ccard"><h3>Forming limit diagram</h3><p class="muted" id="fldText"></p><div class="chart" id="fldChart"></div><details><summary>Strain data</summary><div id="fldData"></div></details></div>
-      <div class="card ccard"><h3>Flow curve and strain rate</h3><p class="muted" id="flowText"></p><div class="chart" id="flowChart"></div><details><summary>Stress data</summary><div id="flowData"></div></details></div>
-      <div class="card ccard"><h3>Springback against bend radius</h3><p class="muted" id="springText"></p><div class="chart" id="springChart"></div><details><summary>Springback data</summary><div id="springData"></div></details></div>
-      <div class="card ccard"><h3>Yield locus and anisotropy</h3><p class="muted" id="yieldText"></p><div class="chart" id="yieldChart"></div><details><summary>Anisotropy data</summary><div id="yieldData"></div></details></div>
-    </div>
-    <div class="card ccard" id="drawCard" style="margin-top:clamp(20px,2vw,24px)" hidden><h3>Draw plan</h3><p class="muted" id="drawText"></p><ol class="steps" id="drawSteps"></ol></div>
-  </div>
-</section>
-
-<section class="band" id="handoff">
-  <div class="wrap wide">
-    <div class="head left"><h2>Hand the result to tooling</h2><p class="lead">One report instead of three meetings: findings, requested changes, process, strip, die and the numbers behind them.</p></div>
-    <div class="grid g2" style="align-items:start">
-      <div class="card ccard"><h3>Files</h3><p class="muted">The report opens in any browser. The STEP files hold exact solids in millimetres, ready for your CAD system.</p>
-        <div class="dl" id="dlButtons"><button class="btn" type="button" data-dl="report">Download report</button><button class="btn soft" type="button" data-dl="strip">Strip (STEP)</button><button class="btn soft" type="button" data-dl="die">Die set (STEP)</button><button class="btn soft" type="button" data-dl="bom">Die parts (CSV)</button><button class="btn soft" type="button" data-dl="svg">Flat pattern (SVG)</button><button class="btn soft" type="button" data-dl="csv">Change list (CSV)</button><button class="btn soft" type="button" data-dl="json">Analysis (JSON)</button></div>
-        <div class="dl"><button class="btn line" type="button" id="copyDxf">Copy flat pattern as DXF</button><button class="btn line" type="button" id="copySum">Copy summary</button></div>
-        <p class="msg" id="dlMsg"></p></div>
-      <div class="card ccard" id="askCard"><h3>Ask Claude about this part</h3><p class="muted" id="askText">Claude answers with this analysis in hand. Nothing is sent until you ask.</p>
-        <div class="ask" id="askForm" hidden>
-          <div class="chips" id="askChips"><button type="button">Write the change request for design</button><button type="button">What tolerances can the recommended process hold?</button><button type="button">Which finding costs the most, and why?</button></div>
-          <label for="askQ"><span>Your question</span><textarea id="askQ" rows="3" placeholder="For example: can we keep the 1 mm radius if we switch to DC04?"></textarea></label>
-          <div class="dl"><button class="btn" type="button" id="askBtn">Ask Claude</button><button class="btn soft" type="button" id="askStop" hidden>Stop</button></div>
-          <div class="answer" id="answer" aria-live="polite"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="band bg-soft" id="method">
-  <div class="wrap text">
-    <div class="head left"><h2>Method and sources</h2><p class="lead">An early-stage estimate built from public design guidelines and textbook forming models. Confirm with your toolmaker.</p></div>
-    <div class="method-grid" id="methodBody"></div>
-  </div>
-</section>
+  <div class="foldrow" id="foldRow" hidden><span>As bent</span><input type="range" id="fold" min="0" max="100" value="0" step="1" aria-label="Unfold the part to its flat blank"><span>Flat</span></div>
+  <div class="vkey" id="vkey" hidden></div>
+  <div class="blank" id="blank" hidden></div>
+  <div class="vstatus" id="vstatus" role="status"><span class="spin"></span><span id="vstatusText">Loading the sample part</span></div>
 </main>
-<footer class="foot"><p>Sheet metal check. Geometry is read in your browser; the STEP file is not uploaded.</p><p>Material data are typical values. <a href="#method">Method and sources</a> · <a href="https://github.com/ajus00/sheet-metal-feasibility-checker" target="_blank" rel="noopener">Source, Python package and notebooks</a></p></footer>
+<section class="answer" id="answer" aria-live="polite" aria-label="The answer"></section>
+<aside class="panel" id="panel" aria-label="Details of this step"></aside>
+</div>
+<div class="drophint" id="dropHint" hidden><p><b>Drop the STEP file</b>Your file stays on this computer.</p></div>
+<noscript><p style="padding:24px">This page needs JavaScript: it reads your STEP file inside the browser.</p></noscript>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>

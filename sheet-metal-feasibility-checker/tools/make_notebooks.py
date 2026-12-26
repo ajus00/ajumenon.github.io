@@ -25,13 +25,23 @@ sys.path.insert(0, str(ROOT / "python"))
 SAMPLES = ROOT / "samples"
 
 import math
+import textwrap
 import numpy as np
 import matplotlib.pyplot as plt
-import sheetmetal_checker as smc
-from sheetmetal_checker import materials as Mt, plots as P
-from sheetmetal_checker._util import fmt
+from IPython.display import SVG
+from sheetmetal_checker import check, compare, load_part, materials as Mt, plots as P
 %matplotlib inline
 plt.rcParams.update({"figure.dpi": 100, "font.size": 9})'''
+
+
+# short helpers the later cells use
+SAY = '''def say(text, pad="    "):
+    print(textwrap.fill(text, 100, initial_indent=pad, subsequent_indent=pad))
+
+def figure(value, unit):
+    if not isinstance(value, str):
+        value = f"{math.floor(value + 0.5):,d}" if value >= 100 else f"{value:.3g}"
+    return f"{value} {unit or \'\'}".strip()'''
 
 
 def md(s):
@@ -47,6 +57,22 @@ def notebook(cells):
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
     nb.metadata["language_info"] = {"name": "python"}
     nb.cells = cells
+    for i, c in enumerate(cells, 1):  # the same names at every run, so that git shows only what really changed
+        c["id"] = f"cell-{i:02d}"
+    return nb
+
+
+def tidy(nb):
+    """What a cell printed may arrive in pieces: put them together, so that every run writes the same file."""
+    for c in nb.cells:
+        whole = []
+        for o in c.get("outputs", []):
+            if whole and o.output_type == "stream" and whole[-1].output_type == "stream" and whole[-1].name == o.name:
+                whole[-1].text += o.text
+            else:
+                whole.append(o)
+        if c.cell_type == "code":
+            c.outputs = whole
     return nb
 
 
@@ -55,108 +81,99 @@ NOTEBOOKS = {}
 # --------------------------------------------------------------------------- 01
 NOTEBOOKS["01_quick_start"] = [
     md("""
-# 1. Quick start: from a STEP file to a manufacturing verdict
+# 1. Quick start: from a STEP file to an answer
 
-The checker reads a STEP model of a sheet metal part and answers the questions a tooling
-department asks in a design review:
+The checker reads a STEP model of a sheet metal part and answers what a tooling department is asked in a design
+review:
 
-* **Can it be made as drawn?** Design rules for holes, flanges, bends, reliefs, webs, deep drawing.
-* **What should change?** Every finding carries a one-click fix that edits the design model.
-* **How should it be made, and at what cost?** Ten routes, from laser cutting to progressive
-  and transfer dies, costed against the annual volume.
-* **What does the die look like?** Strip layout, die stations, forces and press size, and on request
-  a complete die set with STEP files (notebook 6).
-* **Is the material up to it?** Flow curve, anisotropy, forming limits, springback, draw ratio.
+* **Can it be made?** One of four answers: yes, yes if something changes, ask tooling, or no.
+* **What has to change?** Every finding says why, which dimension in CAD, and what it has to be.
+* **How, and at what price?** Every way of making it at your yearly volume, with the price as a range.
+* **What does the die look like?** The strip station by station and a complete die set with STEP files (notebook 6).
+* **How was that found?** Every number carries its formula, its reason and its source.
 
-This notebook runs the whole chain on the sample parts in `samples/`. The later notebooks open
-up each step: STEP and the flat pattern (2), bending (3), material flow (4), deep drawing (5),
-strip layout and the progressive die (6) and process cost (7).
-
-The Python package is a line-by-line port of the browser app in `app/` and gives the same
-results to 1 part in a million (`python/tests/test_parity.py`).
+`check` runs the web app's own engine with [Node.js](https://nodejs.org) 18.3 or newer, so Python and the app always
+give the same answer. The later notebooks open up the steps in plain Python: STEP and the flat pattern (2), bending
+(3), material flow (4), deep drawing (5), strip and die (6), price (7).
 """),
     code(SETUP),
+    code(SAY),
     md("""
-## Load a part
+## Check a part
 
-`load_part` reads the STEP file, picks the largest solid, meshes it and recognises it as sheet
-metal: thickness, the two skins, bends, and the unfolded flat pattern.
+The sample `faulty.step` is a bracket with four typical mistakes in it.
 """),
-    code('''part = smc.load_part(SAMPLES / "tray.step")
-part'''),
-    code('''P.plot_part(part);'''),
+    code('''part = load_part(SAMPLES / "faulty.step")
+P.plot_part(part);'''),
+    code('''res = check(SAMPLES / "faulty.step", material="dc01", volume=20000)
+print(res.summary)'''),
     md("""
-## Check it
+## What has to change
 
-`evaluate` runs every design rule for a material and an annual volume, nests the blank,
-plans the die and costs every route. The verdict score is
-`100 − 25 × critical − 10 × major − 3 × minor` findings.
+Each finding names the dimension in CAD, what it is now and what it has to be, and offers solutions.
 """),
-    code('''res = part.evaluate(material="dc01", volume=20000)
-print(res.report())'''),
+    code('''for f in res.must_change:
+    print(f["title"])
+    say(f["because"])
+    d = f["dimension"]
+    print(f"    {d['what']}: now {d['now_mm']}, needs {d['kind']} {d['needed_mm']} mm")
+    print("    solutions: " + " | ".join(f["solutions"]) + "\\n")'''),
     md("""
-The flat pattern shows where each finding sits. Numbers match the list under the drawing.
+## Accept the changes
+
+`accept` takes one change by its text, `accept_all` every necessary one. The part is checked again with them, because
+solving one thing can move another.
 """),
-    code('''P.plot_flat_pattern(res);'''),
+    code('''one = res.accept("Flange 2 mm longer")
+print(one.title)
+better = res.accept_all()
+print(better.title)
+for c in better.changes:
+    print(f"  {c['change']}" + ("" if c["in_cad"] else "  (nothing to change in CAD)"))'''),
+    code('''SVG(data=better.file("flat.svg"))'''),
     md("""
-## Fix it
-
-Each finding offers fixes; the first one is the recommended change. `fix_all` applies the first
-fix of every finding, re-checks and repeats, the same as the app's **Apply all fixes** button.
+What was checked and passed counts as much as what failed, and so does what nobody checked:
 """),
-    code('''for issue, fix in res.fixes:
-    print(f"[{issue.sev:8s}] {issue.title:45s} -> {fix.label}")'''),
-    code('''passes = part.fix_all(material="dc01", volume=20000)
-for k, r in enumerate(passes):
-    print(f"pass {k}: score {r.score:3d}  {r.label:40s} best route: {r.best.o.name}, {r.best.unit:.3f} USD a part")
-fixed = passes[-1]
-P.plot_flat_pattern(fixed);'''),
-    md("""
-The reliefs are now cut at both ends of bend 2 and the cut-out sits clear of bend 3.
-
-## Cost by volume
-
-Unit cost = material + cycle + set-up / batch + tooling / (volume × years). Hard tooling only
-pays off above a volume; the chart shows where the cheapest route changes.
-"""),
-    code('''P.plot_cost(fixed);
-for V in (500, 5000, 50000, 500000):
-    rec = fixed.at_volume(V)
-    print(f"{V:>7,d} a year: {rec.best.o.name:40s} {rec.best.unit:8.3f} USD a part")'''),
-    md("""
-## All six samples
-
-| Sample | What it tests |
-|---|---|
-| `flat-plate` | flat blank: holes, slot near the edge, punch sizes |
-| `l-bracket` | one bend, a small hole |
-| `u-channel` | two bends in 6061-T6 aluminium: tight radius, short flanges |
-| `z-bracket` | opposite bends (up and down) |
-| `tray` | four bends, missing reliefs, a cut-out in a bend |
-| `drawn-cup` | axisymmetric deep-drawn flanged cup with pierced holes |
-"""),
-    code('''MATS = {"tray": "dc01", "l-bracket": "dc01", "u-channel": "al6061t6", "z-bracket": "dc01",
-        "flat-plate": "dc01", "drawn-cup": "dc04"}
-print(f"{'sample':12s} {'t mm':>5s} {'bends':>5s} {'score':>11s}  {'best route after fixes':40s} {'USD/part':>8s}")
-for name, mat in MATS.items():
-    p = smc.load_part(SAMPLES / f"{name}.step")
-    ps = p.fix_all(material=mat, volume=20000)
-    kind = "drawn" if p.is_drawn else str(len(p.bends))
-    print(f"{name:12s} {p.thickness:5.2f} {kind:>5s} {ps[0].score:4d} -> {ps[-1].score:3d}  "
-          f"{ps[-1].best.o.name:40s} {ps[-1].best.unit:8.3f}")'''),
+    code('''for r in better.data["rules_passed"]:
+    print(f"passed   {r['rule']}: {r['result']}" + ("  (close to the limit)" if r["close_to_the_limit"] else ""))
+for u in better.data["not_checked"]:
+    print(f"not checked   {u['what']}: {u['why']}")'''),
     md("""
 ## Save the result
 
-`summary()` gives a JSON-friendly record (the same fields the parity tests compare);
-`to_json()` writes it as text. From a terminal the same run is
+`save` writes everything the app saves: the report, one page to sign, the data as JSON, the list of changes, the flat
+pattern as DXF and SVG, and the strip and the die as STEP files. From a terminal the same run is
 
 ```bash
-python -m sheetmetal_checker samples/tray.step --material dc01 --volume 20000 --fix-all --json tray.json --plots figures/
+python -m sheetmetal_checker samples/faulty.step --material dc01 --volume 20000 --accept-all --out faulty-checked
 ```
 """),
-    code('''s = fixed.summary()
-print(list(s))
-print(fixed.to_json()[:400], "...")'''),
+    code('''import tempfile
+for f in better.save(tempfile.mkdtemp()):
+    print(f"{f.name:34s} {f.stat().st_size / 1024:6.0f} KB")'''),
+    md("""
+## Compare two versions
+
+After CAD has changed the part, the new file can be compared with the old one: what is different, which of the changes
+the old file needed are done, and which stations of an existing die have to be opened.
+"""),
+    code('''V = ROOT / "tests" / "parts"
+q = compare(V / "02-bracket-slots.step", V / "20-bracket-holes-moved-4.5.step")
+for c in q["changes"]:
+    print(f"{c['what']}: {c['was']} to {c['now']} {c['unit']}")
+for c in q["agreed_changes"]:
+    print(f"{c['state']}: {c['change']}")
+print(q["existing_die"]["answer"])'''),
+    md("""
+## All seven samples
+"""),
+    code('''MATS = {"faulty": "dc01", "tray": "dc01", "l-bracket": "dc01", "z-bracket": "dc01", "u-channel": "al6061t6",
+        "flat-plate": "dc01", "drawn-cup": "dc04"}
+print(f"{'sample':11s} {'t mm':>5s}  {'answer as drawn':34s} {'made with':32s} {'a part':>12s}")
+for name, mat in MATS.items():
+    a = check(SAMPLES / f"{name}.step", mat, 20000)
+    b = a.accept_all()
+    print(f"{name:11s} {a.data['thickness_mm']:5.2f}  {a.title:34s} {b.best['name']:32s} {b.price:8.2f} USD")'''),
 ]
 
 # --------------------------------------------------------------------------- 02
@@ -171,6 +188,9 @@ follows the model through the four steps that turn it into a flat pattern the ru
 2. **Mesh** each face from its own surface equation.
 3. **Recognise sheet metal**: thickness, the two skins, bends and their radii.
 4. **Unfold**: bend allowance with the DIN 6935 K-factor, faces laid flat into one outline.
+
+The code here is the plain Python twin of the app's reader. The tests compare both on 41 parts. Threaded collars,
+embosses, louvres, lanced tabs and drawn pans are read by the app's engine alone.
 """),
     code(SETUP),
     md("""
@@ -184,7 +204,7 @@ EDGE_CURVE → (LINE | CIRCLE | B_SPLINE_CURVE …)`, and every face points to i
 every edge into a polyline.
 """),
     code('''from collections import Counter
-part = smc.load_part(SAMPLES / "u-channel.step")
+part = load_part(SAMPLES / "u-channel.step")
 m = part.model
 print("schema:", m.schema, "| unit:", m.unit_name, "| written by:", m.originating_system)
 print("entities:", len(m.ents))
@@ -218,10 +238,12 @@ P.plot_part(part);'''),
   between them are cut edges. A body is sheet metal when the skins cover more than 60 % of
   its area and `t` is small against the part size.
 * **Two sides.** Skin faces are grouped into connected smooth patches and coloured with two
-  colours (side A and side B), the way a 2-colouring of a graph works.
-* **Bends.** Cylindrical skin faces between two flat faces. The inner skin gives the inside
-  radius `Ri`, the sweep gives the bend angle, the axis gives the bend line; up or down comes
-  from which side is inside.
+  colours (side A and side B), the way a 2-colouring of a graph works. The largest patch goes first, and
+  patches that meet in a sharp corner get the same colour.
+* **Bends.** Cylindrical skin faces between two flat faces. Faces with the same axis and radius are one
+  bend when they touch or lie between the same flats (a hole in the bend splits its face); two tabs on one
+  line stay two bends. The inner skin gives the inside radius `Ri`, the sweep gives the bend angle, the axis
+  gives the bend line; up or down comes from which side is inside.
 """),
     code('''print(f"t = {an.t} mm, skins cover {an.skinFraction * 100:.1f} % of the area -> sheet metal: {an.isSheet}")
 print("face pairs (first five):")
@@ -242,7 +264,8 @@ $$BA = \theta \, (R_i + K\,t)$$
 
 with θ in radians. DIN 6935 gives the correction factor `k = 0.65 + 0.5·lg(Ri/t)`, and the
 K-factor is `K = k/2`, limited to 0.1 … 0.5. Tight bends (small Ri/t) pull the neutral fibre
-towards the inside; from Ri/t ≈ 5 the neutral fibre sits in the middle.
+towards the inside; from Ri/t ≈ 5 the neutral fibre sits in the middle. A hem is pressed together, so its
+blank follows the 43 % rule instead: `BA = 2 (Ri + t) − 0.43 t`.
 """),
     code('''from sheetmetal_checker.recognition import k_factor_din
 rt = np.linspace(0.2, 10, 200)
@@ -263,11 +286,10 @@ time it crosses a bend it rotates the next flange flat about the bend line and s
 bend allowance. The result is one outline with its holes, the bend lines and the zone of every
 bend in the flat.
 """),
-    code('''res = part.evaluate(material="al6061t6", volume=20000)
-fl = an.flat
+    code('''fl = part.flat
 print(f"flat area {fl.area:.1f} mm2 (net of holes), cut length {fl.cutLength:.1f} mm, "
       f"smallest enclosing rectangle {fl.minRect['w']:.2f} x {fl.minRect['h']:.2f} mm")
-P.plot_flat_pattern(res);'''),
+P.plot_flat_pattern(part);'''),
     md("""
 A check by hand. The channel is 40 mm wide and its legs 7 mm high, both measured outside, so
 each bend takes `Ri + t` off the straight length on either side and adds its bend allowance:
@@ -280,6 +302,17 @@ t, Ri, BA = an.t, an.bends[0].Ri, an.bends[0].BA
 by_hand = (W_out - 2 * (Ri + t)) + 2 * (H_out - (Ri + t)) + 2 * BA
 print(f"outside: W = {W_out:.2f} mm, H = {H_out:.2f} mm, length {length:.1f} mm")
 print(f"flat width by hand {by_hand:.3f} mm, from the unfolded pattern {fl.minRect['h']:.3f} mm")'''),
+    md("""
+## 6. The proof
+
+The app goes one step further: it folds its flat pattern back around the bends and compares the solid with the model.
+When the corners do not meet or the volumes differ, it says that it has not understood the part and gives no price.
+Both readers agree on this part:
+"""),
+    code('''res = part.check(material="al6061t6")
+print("net area, mm2:   ", round(fl.area), "here,", res.data["net_area_mm2"], "in the app")
+print("cut length, mm:  ", round(fl.cutLength), "here,", res.data["cut_length_mm"], "in the app")
+print("bend allowances: ", [round(b.BA, 3) for b in part.bends], "here,", [b["bend_allowance_mm"] for b in res.data["bends"]], "in the app")'''),
 ]
 
 # --------------------------------------------------------------------------- 03
@@ -319,9 +352,9 @@ tensile test:
 $$\frac{R_{min}}{t} = \frac{50}{RA} - 1$$
 
 The checker takes the larger of this and the supplier bend table for the thickness, and raises
-it when the bend line runs parallel to the rolling direction (×1.25 for mild steels, ×1.5 for
-the rest), because inclusions and grains elongated along the rolling direction open up across
-the bend.
+it when the bend line runs parallel to the rolling direction (×1.25 for steel, ×1.5 for the rest,
+×2 for spring strip and bronze), because inclusions and grains elongated along the rolling direction
+open up across the bend.
 """),
     code('''print(f"{'material':16s} {'RA %':>5s} {'Datsko-Yang':>11s} " + " ".join(f"{'t=' + str(t):>9s}" for t in (1, 2, 4)) + "  (Rmin/t; across / along the rolling direction)")
 for m in Mt.MATERIALS:
@@ -341,13 +374,29 @@ $$\frac{R_i}{R_f} = 4x^3 - 3x + 1, \qquad x = \frac{R_i\,Y}{E'\,t}$$
 
 `Y` is the flow stress over the bend (the Swift curve at the outer-fibre strain, averaged with
 the yield stress and raised by 2/√3 for plane strain) and `E' = E/(1 − ν²)`. The bend length
-at mid-thickness is constant, so the final angle is `α_f = α (Ri + t/2)/(Rf + t/2)`. Strong or
-light alloys and large radii spring back most.
+at mid-thickness is constant, so the final angle is `α_f = α (Ri + t/2)/(Rf + t/2)`.
+
+**The formula is right and still not what a press shop measures.** It describes a free bend that stays
+round. In a die the bend is not a clean arc: beside the punch nose the sheet lifts off, the die wears and
+the coil varies. The checker therefore works with a band per grade from shop measurements and mill data
+(starting values, to be replaced by your own measurements) and uses the formula only to show the trend:
+
+$$\Delta\alpha = s \cdot \left(0.4 + 0.6\,\frac{R_i}{t}\right) \cdot \frac{\alpha}{90°}$$
+
+with `s` the springback of a 90° bend with `Ri = t`, low and high.
 """),
-    code('''P.plot_springback(("dc01", "s355mc", "dp600", "ss304", "al5754", "al6061t6"), t=1.5);
-print(f"{'R/t':>4s} " + " ".join(f"{m:>10s}" for m in ("DC01", "DP600", "6061-T6")) + "   (overbend needed for 90°)")
-for x in (0.5, 1, 2, 4, 8, 16):
-    print(f"{x:4.1f} " + " ".join(f"{Mt.springback(Mt.by_id(i), 1.5, x * 1.5, 90).over:9.2f}°" for i in ("dc01", "dp600", "al6061t6")))'''),
+    code('''P.plot_springback(("dc01", "dp600", "ss304"), t=1.5);'''),
+    code('''print(f"{'90 degree bend, R = t = 1.5 mm':32s} {'free bend':>10s} {'in practice':>14s}   second hit?   tolerance without / with it")
+for i in ("dc01", "dc04", "s355mc", "s700mc", "dp600", "dp1000", "ss304", "al5754", "al6061t6"):
+    m = Mt.by_id(i); b = Mt.spring_band(m, 1.5, 1.5, 90); f = Mt.springback(m, 1.5, 1.5, 90).dAng
+    print(f"{m.short:32s} {f:9.1f}° {b.lo:6.1f} to {b.hi:4.1f}°   {'yes' if b.strike else 'no':11s}   ±{b.free:.1f}° / ±{b.held:.1f}°")'''),
+    md("""
+Measured values replace the band. Three samples from the last job are enough to narrow it:
+"""),
+    code('''mine = [{"t": 1.5, "R": 1.5, "angle": 90, "vals": [1.7, 2.1, 1.9]}]
+for own in (None, mine):
+    b = Mt.spring_band(Mt.by_id("dc01"), 2, 3, 90, own)
+    print(f"{'measured' if own else 'starting':9s} values, 2 mm sheet, R = 3 mm: {b.lo:.1f} to {b.hi:.1f}°")'''),
     md("""
 ## Air bending: V-die, natural radius and force
 
@@ -370,18 +419,23 @@ for t in (1, 1.5, 2, 3, 4, 6):
 6061-T6 is strong and has little ductility (RA 35 %), so its minimum radius is large. The
 U-channel has 1 mm radii in 2 mm sheet.
 """),
-    code('''part = smc.load_part(SAMPLES / "u-channel.step")
-res = part.evaluate(material="al6061t6", volume=20000)
-for i in res.issues:
-    print(f"[{i.sev}] {i.title}\\n    {i.detail}\\n    fix: {i.fixes[0].label if i.fixes else '-'}")'''),
-    code('''passes = part.fix_all(material="al6061t6", volume=20000)
-fixed = passes[-1]
-for b in fixed.raw.design.bends:
-    eo = Mt.outer_strain(b.R, fixed.thickness, b.K)
-    sb = Mt.springback(fixed.material, fixed.thickness, b.R, b.angle)
-    print(f"bend {b.id + 1}: R = {b.R} mm, outer strain {eo * 100:.0f} %, springback {sb.dAng:.1f}°, overbend to {b.angle + sb.over:.1f}°")
-print("scores by pass:", [p.score for p in passes])
-P.plot_flat_pattern(fixed);'''),
+    code(SAY),
+    code('''res = check(SAMPLES / "u-channel.step", material="al6061t6", volume=20000)
+print(res.title)
+for f in res.findings:
+    print(f"[{f['group']}] {f['title']}")
+    say(f"{f['because']} {f['detail'] or ''}")
+    for x in f["solutions"]:
+        say("solution: " + x)'''),
+    md("""
+A larger radius solves it, and so does a softer grade. Both can be tried:
+"""),
+    code('''m, t = Mt.by_id("al6061t6"), res.data["thickness_mm"]
+for label, r in (("as drawn", res), ("with a larger radius", res.accept_all()), ("in 5754-O", check(SAMPLES / "u-channel.step", "al5754"))):
+    b = r.data["bends"][0]
+    print(f"{label:21s} {r.title:32s} R = {b['inside_radius_mm']} mm, springback {b['springback_deg'][0]} to {b['springback_deg'][1]}°, "
+          f"outer fibre strain {Mt.outer_strain(b['inside_radius_mm'], t, b['k_factor']) * 100:.0f} %")'''),
+    code('''SVG(data=res.accept_all().file("flat.svg"))'''),
 ]
 
 # --------------------------------------------------------------------------- 04
@@ -495,89 +549,113 @@ NOTEBOOKS["05_deep_drawing"] = [
     md("""
 # 5. Deep drawing
 
-A flat blank is pulled by a punch through a die into a cup. The flange is compressed
-circumferentially as it flows in (and wrinkles if it is not held down), the wall carries the
-punch force (and tears if the draw is too deep). This notebook follows the checker through the
-drawn-cup sample: blank size, draw ratio and stages, forces, thinning, earing and the findings.
+A flat blank is pulled by a punch through a ring into a cup. The rim is squeezed as it flows in, and wrinkles if
+nothing holds it down. The wall carries the force of the punch, and tears if the draw is too deep. This notebook
+follows the checker through the sample `drawn-cup.step`: the blank, the number of draws, the forces, the thinning, the
+findings and the strip.
 """),
     code(SETUP),
-    code('''part = smc.load_part(SAMPLES / "drawn-cup.step")
-res = part.evaluate(material="dc04", volume=20000)
-d = res.raw.ctx.draw
+    code(SAY),
+    code('''part = load_part(SAMPLES / "drawn-cup.step")
+res = check(part, material="dc04", volume=20000)
+d, t = res.data["drawn"], res.data["thickness_mm"]
 P.plot_part(part)
-print(f"punch diameter d = {d.d:.1f} mm, flange Ø {d.flangeD:.1f} mm, depth {d.H:.1f} mm, t = {d.t} mm")
-print(f"punch radius {d.punchR} mm, die radius {d.dieR} mm, {len(d.holes)} holes")'''),
+print(f"punch Ø{d['punch_diameter_mm']} mm, flange Ø{d['flange_diameter_mm']} mm, {d['depth_mm']} mm deep, {t} mm thick")
+print(f"radius at the bottom {d['bottom_radius_mm']} mm, under the flange {d['upper_radius_mm']} mm")
+print(res.title)'''),
     md(r"""
-## Blank size
+## The blank
 
-Volume is constant and the thickness changes little on average, so the blank has the area of the
-part's mid-surface (holes that are pierced after drawing count as solid):
+The volume stays the same and the thickness changes little on average, so the blank has the area of the middle of the
+sheet. Holes that are pierced after drawing count as solid:
 
 $$D_0 = \sqrt{4A/\pi}$$
 
-A trim allowance of `max(2t, 0.025 D0)` per side covers the uneven rim; with planar anisotropy
-the allowance is raised to cover the ear height, estimated as `0.25 |Δr|` times the radial
-draw-in of the blank edge. The blank is rounded up to 0.5 mm.
+The rim comes out uneven, so there is something left to cut off: `max(2t, 0.025 D0)` a side, or 0.5 mm more than the
+ears where that is larger. Ears come from the grain: rolled sheet stretches differently along, across and at 45° to the
+rolling direction (Δr). Their height is estimated as `0.25 |Δr|` times the way the edge moves in. The blank is rounded
+up to 0.5 mm.
 """),
-    code('''print(f"mid-surface blank D0 = {d.D0:.2f} mm, trim allowance {d.trimAllow:.2f} mm a side -> blank Ø {d.Dblank} mm")
-if d.earing:
-    print(f"earing: Δr = {d.dr:.2f} -> ears at {d.earing.pos}, about {d.earing.h:.2f} mm high")'''),
+    code('''print(f"blank by area Ø{d['blank_by_area_mm']:.2f} mm, {d['trim_allowance_mm']:.2f} mm a side to cut off -> blank Ø{d['blank_diameter_mm']} mm")
+print(f"ears about {d['ears']['height_mm']:.1f} mm high at {d['ears']['where']} (Δr = {Mt.anisotropy(Mt.by_id('dc04')).dr:.2f})")'''),
     md(r"""
-## Draw ratio and stages
+## How many draws
 
-The draw ratio is `β = D_blank / d`. The largest ratio a material can draw in one step, the
-limiting draw ratio, grows with normal anisotropy (Hosford and Caddell):
+The draw ratio is blank over punch, `β = D / d`. The largest ratio a material manages in one draw, the limiting draw
+ratio, grows with its resistance to thinning, the normal anisotropy (Hosford and Caddell):
 
-$$\ln LDR = \eta\,\sqrt{\frac{1 + \bar r}{2}}, \qquad \eta \approx 0.74$$
+$$\ln LDR = 0.74\,\sqrt{\frac{1 + \bar r}{2}}$$
 
-The checker allows `0.93 LDR` for the first draw and `1 + 0.27 (LDR − 1)` for each redraw, and
-adds stages until the punch diameter is reached.
+That is a laboratory value for a thick blank and good lubrication. In the shop a thin blank manages less, because
+friction under the blank holder takes a larger share of the force. The checker uses
+
+$$\beta_1 = 0.85\,LDR - 0.0011\left(\frac{d}{t} - 100\right), \qquad 20 \le \frac{d}{t} \le 300$$
+
+for one draw. When one is not enough, the first draw stays 6 % below that limit and every further one manages
+`1 + 0.27 (LDR − 1)`, at most 1.3 for steel and 1.25 for other metals, and 0.05 less each time, because the wall has
+hardened.
 """),
-    code('''print(f"total β = {d.beta:.3f}, LDR = {d.ldr:.3f} (r̄ = {d.rbar:.2f}), first-draw limit {d.b1:.3f}, redraw limit {d.bn:.3f}")
-for k, s in enumerate(d.stages):
-    print(f"  stage {k + 1}: Ø{s['from']:.1f} -> Ø{s.to:.1f} mm, β {s.beta:.3f}")
+    code('''m = Mt.by_id("dc04")
+plan = Mt.draw_plan(m, t, d["blank_diameter_mm"], d["punch_diameter_mm"])
+print(f"LDR = {plan.ldr:.2f}; one draw manages {plan.one:.2f}, this cup needs {plan.beta:.2f}")
+print("draw   from Ø    to Ø   ratio  limit     the app")
+for k, (mine, app) in enumerate(zip(plan.stages, d["every_draw"]), 1):
+    print(f"{k:4d}  {mine['from']:7.1f} {mine.to:7.1f}  {mine.beta:6.3f} {mine.lim:6.3f}     {app['ratio']:.3f} of {app['limit']:.3f}")
 P.plot_draw_plan(res);'''),
-    md(r"""
-How many draws would other materials need, and how does the verdict change?
+    md("""
+The same cup in other grades. The answer follows from the limits above, from the thinning below and from what a die
+for that grade costs.
 """),
-    code('''for mid in ("dc01", "dc04", "dc06", "dx51", "s355mc", "ss304", "al5754"):
-    r = part.evaluate(material=mid, volume=20000)
-    dd = r.raw.ctx.draw
-    print(f"{Mt.by_id(mid).short:16s} LDR {dd.ldr:4.2f}  blank Ø{dd.Dblank:6.1f}  {len(dd.stages)} draw(s)  score {r.score}")'''),
+    code('''print(f"{'grade':14s} {'LDR':>5s} {'blank':>7s} {'draws':>6s} {'thinner':>8s}  {'answer':34s} price of a part")
+for mid in ("dc01", "dc04", "dc06", "dx51", "s355mc", "ss304", "al5754"):
+    r = check(part, mid, 20000)
+    q = r.data["drawn"]
+    price = f"{r.price:.2f} USD" if r.best else "none, it cannot be made"
+    print(f"{Mt.by_id(mid)['short']:14s} {Mt.ldr(Mt.by_id(mid)):5.2f} {q['blank_diameter_mm']:7.1f} {q['draws']:6d} {q['thinning'] * 100:6.0f} %  {r.title:34s} {price}")'''),
     md(r"""
 ## Forces
 
-* Punch force (Schuler / Kalpakjian form): `F = π d t Rm (β − 0.7)`.
-* Blank holder pressure after Siebel: `p = 0.0025 [(β − 1)³ + 0.005 d/t] Rm` (the empirical factor
-  is 2 to 3 × 10⁻³), acting on the flange outside the die radius, roughly `π/4 (D0² − (d + 10 t)²)`.
-* `100 t / D0 < 1.5` means the blank is thin enough to wrinkle without a blank holder.
+* **Punch**, first draw: `F = π d₁ t Rm (β₁ − 0.7)`, with at least 0.3 for the bracket.
+* **Blank holder** after Siebel: `p = 0.0025 [(β₁ − 1)³ + 0.005 d₁/t] Rm`. The factor lies between 0.002 and 0.003. It
+  presses on the ring outside the die radius, from `d₁ + 10 t` to the edge of the blank.
+* A blank thinner than 1.5 % of its diameter wrinkles without a blank holder.
 """),
-    code('''print(f"punch force {d.F / 1000:.1f} kN, blank holder pressure {d.pBH:.2f} MPa, blank holder force {d.BHF / 1000:.1f} kN")
-print(f"100 t / D0 = {d.relT:.2f} -> {'needs a blank holder' if d.relT < 1.5 else 'stiff enough'}")
+    code('''print(f"punch {plan.F / 1000:.1f} kN here, {d['punch_force_kN']:.1f} kN in the app")
+print(f"blank holder {plan.pBH:.2f} MPa and {plan.BHF / 1000:.1f} kN here, {d['blank_holder_pressure_MPa']:.2f} MPa and {d['blank_holder_force_kN']:.1f} kN in the app")
+print(f"the sheet is {plan.relT:.2f} % of the blank's diameter: {'it needs a blank holder' if plan.relT < 1.5 else 'stiff enough'}")
 P.plot_forces(res);'''),
     md("""
 ## Thinning and the forming limit
 
-The wall thins most just above the punch radius. The checker estimates the thinning from how
-close the first draw is to its limit and how tight the punch radius is, and plots the two
-characteristic strain states in the FLD: the flange element drawn in (ε1 = −ε2, no thickness
-change) and the wall at the punch radius (plane strain).
+The wall gets thinnest just above the bottom radius, because it carries the whole force there. The checker estimates
+how much from two things: how close the first draw is to its limit, and how tight the radius is. The point is then
+compared with the forming limit curve (notebook 4). The rim lies far on the other side: it is squeezed as much as it is
+stretched, so it keeps its thickness.
 """),
-    code('''ep = -math.log(1 - d.thin)
-print(f"estimated thinning at the punch radius {d.thin * 100:.0f} % -> major strain {ep:.3f}")
-P.plot_flc(res.material, d.t, [("Wall at punch radius", ep, 0.0), ("Flange drawn in", -d.wallStrain, d.wallStrain)]);'''),
+    code('''wall = -math.log(1 - d["thinning"])
+rim = math.log(d["blank_diameter_mm"] / d["every_draw"][0]["to_mm"])
+print(f"about {d['thinning'] * 100:.0f} % thinner at the bottom radius: major strain {wall:.2f}")
+P.plot_flc(m, t, [("Wall above the bottom radius", wall, 0.0), ("Rim, first draw", rim, -rim)]);'''),
     md("""
-## Findings and fixes
+## Findings
+
+Drawn cups get their own rules: draw ratio, radii, wrinkles, ears, thinning, and holes near a radius or an edge.
 """),
-    code('''print(res.report().split("Recommended")[0])
-passes = part.fix_all(material="dc04", volume=20000)
-print("scores by pass:", [p.score for p in passes])
-print("die radius after the fix:", passes[-1].raw.ctx.draw.dieR, "mm")'''),
+    code('''for f in res.findings:
+    print(f["title"])
+    say(f["because"] + " " + f["detail"])
+for r in res.data["rules_passed"]:
+    print(f"passed: {r['rule']}, {r['result']}")'''),
     md("""
-The strip layout of the blanks, two rows interlocked, and the cost of the drawing routes are in
-notebooks 6 and 7.
+## The strip
+
+The cup stays in the strip until the last station. The blank has to shrink while it is drawn, so slots leave it hanging
+on thin straps that can give. Notebook 6 explains the strip and the die.
 """),
-    code('''P.plot_strip(res, "blank");'''),
+    code('''SVG(data=res.file("strip.svg"))'''),
+    code('''for s in res.strip["stations"]:
+    print(f"{s['n']}. {s['name']}, {s['force_kN'] or 0:.0f} kN")
+    say(s["why"])'''),
 ]
 
 # --------------------------------------------------------------------------- 06
@@ -585,307 +663,242 @@ NOTEBOOKS["06_strip_layout_and_progressive_die"] = [
     md("""
 # 6. Strip layout and the progressive die
 
-Material is often more than half the cost of a stamped part, so how the parts sit on the coil
-matters. The checker answers that twice:
-
-1. **A quick estimate** with every evaluation. It nests the flat blank, counts the stations and adds
-   up the forces, so that all process routes can be ranked at once.
-2. **The designed strip and die** on request. It prices hundreds of layouts, lays the best one out
-   station by station and builds a die set of 3D solids around it. Every choice comes with its
-   reason, and the strip and the die can be saved as STEP files.
-
-The second part runs the web app's engine, so it needs [Node.js](https://nodejs.org) 18.3 or newer.
+Every check designs the strip as well: it prices hundreds of layouts, lays the best ones out station by station, proves
+that the cuts really free the part, and builds a die set of 3D solids around the winner. Every choice comes with its
+reason, so tooling can question it instead of guessing. The method is written out in
+[docs/strip-and-die.md](../../docs/strip-and-die.md).
 """),
     code(SETUP),
-    code('''part = smc.load_part(SAMPLES / "tray.step")
-res = part.fix_all(material="dc01", volume=20000)[-1]
-st = res.raw.strips
-print(f"blank area {st.blank.area:.0f} mm2, t = {res.thickness} mm")'''),
-    md(r"""
-## Quick estimate: nesting on a strip
-
-For each rotation of the blank (every 2°), the checker finds the smallest pitch `p` at which a
-copy shifted along the strip keeps the bridge `b` to the first one. It slices both copies into thin
-horizontal rows; in every row the blank covers a set of x-intervals, and the forbidden shifts are
-the interval differences widened by `b`. The smallest allowed shift over all rows is the pitch,
-the 1D form of a no-fit polygon. Then
-
-$$W = H + 2e (+\ \text{carrier}), \qquad \text{utilisation} = \frac{A}{p\,W}$$
-
-with `b = e = max(1.2 t, 1 mm)` for blanking and `max(1.5 t, 1.5 mm)` plus a carrier web of
-`max(6, 4t + 4)` mm for a progressive die. For blanking, a second row turned 180° is slid along
-(24 phases) and towards the first row until it touches; it is used when it saves more than 2 %.
-"""),
-    code('''best = sorted(st.blank.all, key=lambda c: -c.util)[:6]
-print(f"{'angle':>5s} {'pitch':>7s} {'width':>7s} {'utilisation':>11s}")
-for c in best:
-    print(f"{c.deg:5.0f} {c.p:7.2f} {c.W:7.2f} {c.util * 100:10.1f} %")
-fig, ax = plt.subplots(figsize=(6.5, 3.4))
-ax.plot([c.deg for c in st.blank.all], [c.util * 100 for c in st.blank.all], color=P.SERIES[0], lw=2)
-ax.set_xlabel("Rotation of the blank on the strip, degrees"); ax.set_ylabel("Material use, %")
-ax.set_title("Material use against rotation (single row)", loc="left"); P.style(ax);'''),
-    code('''P.plot_strip(res, "blank"); P.plot_strip(res, "prog");'''),
-    md("""
-### Grain direction
-
-The strip runs along the rolling direction of the coil. A tight bend whose line runs along the
-rolling direction is more likely to crack (notebook 3), so rotations that put tight bends
-parallel to the rolling direction lose 4 percentage points of utilisation per bend in the
-ranking, so the layout turns the part when that costs little material.
-
-## Two rows for round blanks
-"""),
-    code('''cup = smc.load_part(SAMPLES / "drawn-cup.step").evaluate(material="dc04", volume=20000)
-s1, s2 = cup.raw.strips.blank.single, cup.raw.strips.blank.double
-print(f"one row: pitch {s1.p:.1f}, width {s1.W:.1f}, use {s1.util * 100:.1f} %")
-print(f"two rows: pitch {s2.p:.1f}, width {s2.W:.1f}, use {s2.util * 100:.1f} %")
-P.plot_strip(cup, "blank");'''),
-    md("""
-## Quick estimate: the stations
-
-The quick plan of the progressive die uses the usual rules of thumb:
-
-1. Pierce the holes and the pilot holes first (split over two stations when punches would sit
-   closer than `3t + 2` mm).
-2. Notch and trim the outline (a second station for outlines with many concave corners).
-3. An idle station before forming, so the strip stiffens and the forming punches get room.
-4. Form the bend groups (same direction, parallel lines) starting with the flanges deepest in the
-   part; pre-form bends over 95°; flatten hems.
-5. Cam-pierce holes that must be pierced after forming.
-6. Restrike when springback is over 3° or the radius is under 0.5 t.
-7. Cut off and eject.
-
-Drawn parts get pilots, a lanced carrier, the draw and redraw stations, restrike, piercing and
-trimming instead.
-"""),
-    code('''for k, s in enumerate(res.raw.frc.stations, 1):
-    print(f"{k:2d}. {s.name:40s} {s.F:7.1f} kN  {s.note}")
-print(f"total {res.raw.frc.totalKN:.0f} kN with 15 % for strippers -> {res.raw.frc.tonnes:.1f} t -> {res.raw.frc.press} t press (25 % reserve)")
-P.plot_forces(res);'''),
-    md("""
-Cutting force per station is `shear strength × cut length × t` (shear strength ≈ 0.62–0.8 Rm),
-plus 10 %. Forming stations use the wipe-die bending force with a pad.
-
-## Press brake
-
-For the laser-and-brake route each bend gets its own V-die and tonnage.
-"""),
-    code('''for b in res.raw.frc.brake:
-    print(f"bend {b.bend + 1}: V{b.V} die, {b.tonnes:.2f} t, {b.perMeter:.1f} t per metre")'''),
-    md("""
-## The designed strip
-
-`plan_tooling` designs the strip and the die for the design, material and volume of a result. It
-prices every way of carrying the part at every 2° of part angle, drops the layouts that break a
-rule, lays the best angle of every way out station by station and takes the cheapest. The method is
-written out in [docs/strip-and-die.md](../../docs/strip-and-die.md).
-"""),
-    code('''import textwrap
-from IPython.display import SVG
-
-def indent(text):
-    return textwrap.fill(text, 100, initial_indent="    ", subsequent_indent="    ")
-
-def figure(value, unit):
-    if not isinstance(value, str):
-        value = f"{value:,.0f}" if value >= 100 else f"{value:.3g}"
-    return f"{value} {unit or ''}".strip()
-
-plan = res.plan_tooling()
-s = plan.strip
+    code(SAY),
+    code('''res = check(SAMPLES / "tray.step", material="dc01", volume=20000, accept_all=True)
+s = res.strip
 print(f"{s['layout']}: pitch {s['pitch_mm']} mm, strip {s['strip_width_mm']} mm wide, {len(s['stations'])} stations, "
-      f"{s['material_utilisation'] * 100:.0f} % of the strip used\\n")
-for m in s["method"]:
-    print(m["step"])
-    print(indent(m["text"]))'''),
-    code('''SVG(data=plan.files["tray-strip.svg"])'''),
+      f"{s['material_utilisation'] * 100:.0f} % of the strip becomes part\\n")
+for q in s["method"]:
+    print(q["step"])
+    say(q["text"])'''),
+    code('''SVG(data=res.file("strip.svg"))'''),
     md("""
-### Why this layout
-
-Every decision is kept with its reason, so tooling can question it instead of guessing.
+## Why this layout
 """),
     code('''for q in s["reasons"]:
     print(q["question"], q["answer"])
-    print(indent(q["because"]))'''),
+    say(q["because"])'''),
     md("""
-### What it was compared with
+## What it was compared with
 
-The price per part of the best layout of every way of carrying the part, split into what it pays
-for. A layout that is harder to run gets a share added before the ranking (`ranked_at`).
+The price of a part for the best layout of every way of carrying it, split into what it pays for. Every die is
+estimated here, so that the layouts can be compared; the chosen one is priced again once its die is drawn. A layout that
+is harder to run gets a share added before the ranking. That is `ranked_at`, and `cautions` says why.
 """),
     code('''kinds = [("metal", "Metal"), ("press_time", "Press time"), ("set_up", "Set-up"), ("die", "Die"), ("after_the_die", "After the die")]
-fig, ax = plt.subplots(figsize=(7.5, 0.55 * len(plan.layouts) + 1.4))
-for y, q in enumerate(reversed(plan.layouts)):
+L = res.layouts
+fig, ax = plt.subplots(figsize=(7.5, 0.55 * len(L) + 1.4))
+for y, q in enumerate(reversed(L)):
     x = 0
     for k, (key, label) in enumerate(kinds):
         if q[key]:
             ax.barh(y, q[key], left=x, height=0.55, color=P.SERIES[k], edgecolor="white", linewidth=1.5)
         x += q[key]
     ax.text(x, y, f"  {q['cost_per_part']:.2f}, ranked at {q['ranked_at']:.2f}", va="center", fontsize=8.5, color=P.INK)
-ax.set_yticks(range(len(plan.layouts)), [q["layout"] for q in reversed(plan.layouts)])
+ax.set_yticks(range(len(L)), [q["layout"] for q in reversed(L)])
 ax.legend([plt.Rectangle((0, 0), 1, 1, color=P.SERIES[k]) for k in range(len(kinds))], [label for _, label in kinds],
-          ncols=5, loc="lower left", bbox_to_anchor=(0, 1.08), frameon=False, fontsize=8.5, handlelength=1)
-ax.set_xlim(0, 1.35 * max(q["cost_per_part"] for q in plan.layouts))
-ax.set_xlabel("Cost per part, USD"); P.style(ax);
-for q in plan.layouts:
+          ncols=5, loc="lower left", bbox_to_anchor=(0, 1.02), frameon=False, fontsize=8.5, handlelength=1)
+ax.set_xlim(0, 1.35 * max(q["cost_per_part"] for q in L))
+ax.set_xlabel("Price of a part, USD"); P.style(ax);
+for q in L:
     for c in q["cautions"]:
         print(f"{q['layout']}: {c}")
 for q in s["rejected"]:
     print(f"{q['layout']} cannot be built: {q['reason']}")'''),
     md("""
-### The stations
+## Proof
 
-Each station has its force and the reason why it sits where it does.
+A layout is only shown when it passes a check that looks at the result, not at how it was planned: as if somebody else
+had drawn it.
+"""),
+    code('''for q in s["proof"]:
+    print(f"{'yes' if q['passes'] else 'NO':4s} {q['name']}: {q['result']}")
+    say(q["how"])'''),
+    md("""
+## The stations
+
+What each station does, why it sits where it does, how hard it presses, where its scrap goes and which sensor watches
+it.
 """),
     code('''for q in s["stations"]:
-    print(f"{q['n']}. {q['name']}, {q['force_kN']:.0f} kN")
-    print(indent(q["why"]))
-f = s["forces_kN"]
-print(f"cutting {f['cutting']:.0f} + forming {f['forming']:.0f} + stripping {f['stripping']:.0f} = {f['total']:.0f} kN "
-      f"-> {s['press_tonnes']} t press, loaded to 80 % at most")'''),
+    print(f"{q['n']}. {q['name']}")
+    say(q["why"])
+    say(f"{q['force_kN'] or 0:.0f} kN | pilots: {q['pilots']} | lifters: {q['lifters']} | cut out: {q['cut_out']} | sensor: {q['sensor']}")
+f, press = s["forces_kN"], res.die["press"]
+print(f"cutting {f['cutting']:.0f} + forming {f['forming']:.0f} + stripping {f['stripping']:.0f} = {f['total']:.0f} kN, on a {press['name']} press")
+P.plot_forces(res);'''),
     md("""
-### The answer depends on the volume
+## What one more costs
 
-A die that makes two parts per stroke costs more, but every part then takes half the press time. So
-the best way of carrying the part changes with the number of parts a year.
+These are the questions of a design review: what does one more millimetre, one more station or one more hole cost?
+"""),
+    code('''for q in s["one_more"]:
+    print(f"{q['what']:22s} {q['per_part']:6.3f} USD a part   {q['how']}")'''),
+    md("""
+## The answer depends on the volume
+
+A die that makes two parts a stroke costs more, but every part then takes half the press time. So the best way of
+carrying the part changes with the number of parts a year. `with_layout` looks at another one on purpose.
 """),
     code('''for V in (2000, 20000, 500000):
-    q = part.plan_tooling(volume=V, mods=res.settings.mods).strip
-    print(f"{V:7,d} a year: {q['layout']}, {q['material_utilisation'] * 100:.0f} % material use, "
-          f"{len(q['stations'])} stations, ${q['layouts'][0]['cost_per_part']:.2f} a part")'''),
+    r = res.at_volume(V)
+    q = r.strip
+    print(f"{V:7,d} a year: {r.best['name'].lower()}, {r.price:.2f} USD a part. "
+          f"The strip would be: {q['layout'].lower()}, {len(q['stations'])} stations, {q['material_utilisation'] * 100:.0f} % of it used")
+one = res.with_layout("one")
+print(f"\\n{one.strip['layout']}, chosen by the {one.strip['chosen_by']}: {len(one.strip['stations'])} stations, {one.price:.2f} USD a part")'''),
     md("""
 ## The die set
 
-The die is designed from the strip outwards: punches and openings from the cut outlines, bending
-tools, plates, springs, guide posts, lifters, pilots, screws and dowels. The app shows it in 3D:
+The die is designed from the strip outwards: punches and openings from the cut outlines, bending tools, plates,
+springs, guide posts, lifters, pilots, screws and dowels. The app shows it in 3D:
 
-![The tray's die, taken apart in the app](../../assets/app-die.jpg)
+![A die taken apart in the app](../../assets/die.jpg)
 """),
-    code('''die = plan.die
-press = die["press"]
+    code('''die = res.die
 print(f"{die['pieces']} pieces, {die['mass_kg']:.0f} kg, cutting clearance {die['cutting_clearance_mm']} mm a side")
-print(f"{press['size_t']} t press, load {press['load_t']:.0f} t, shut height {press['shut_height_mm']:.0f} mm, stroke {press['stroke_mm']:.0f} mm\\n")
-print(f"{'Part':42s} {'pcs':>3s}  {'material':12s} {'hardness':11s} size")
-for q in plan.parts:
+print(f"{press['name']}: load {press['load_t']:.0f} t, closed height {press['shut_height_mm']:.0f} mm, stroke {press['stroke_mm']:.0f} mm "
+      f"({press['stroke_needed_mm']:.0f} needed), {press['strokes_per_minute']} strokes a minute\\n")
+print(f"{'part':42s} {'pcs':>3s}  {'material':12s} {'hardness':11s} size")
+for q in res.parts:
     print(f"{q['name'][:42]:42s} {q['pieces']:3d}  {q['material']:12s} {q['hardness'] or '':11s} {q['size']}")'''),
+    md("""
+### The press
+
+A press has to pass every one of these, not only the force.
+"""),
+    code('''for q in press["tests"]:
+    print(f"{'passes' if q['passes'] else 'fails':7s} {q['name']:26s} needs {figure(q['needs'], q['unit']):>10s}, has {figure(q['has'], q['unit']):>10s}   {q['how']}")'''),
     md("""
 ### The rule behind a part
 
 Every part carries the rules that sized it: formula, numbers, reason and source.
 """),
-    code('''for r in plan.parts[0]["rules"]:
+    code('''for r in res.parts[0]["rules"]:
     print(f"{r['name']}: {figure(r['value'], r['unit'])}")
     for line in (r["formula"], r["numbers"], r["why"], "Source: " + "; ".join(r["source"])):
-        print(indent(line))'''),
+        say(line)'''),
     md("""
 ### The checks on the finished die
 
 The finished die is measured again, independently of the rules that shaped it.
 """),
-    code('''for c in plan.checks:
-    print(f"{c['result']:7s} {c['name']:36s} {figure(c['value'], c['unit']):18s} {c['limit']}")'''),
+    code('''for c in res.checks:
+    print(f"{c['result']:7s} {c['name']:40s} {figure(c['value'], c['unit']):20s} {c['limit']}")'''),
+    md("""
+### What the die costs
+
+The price is built from what the die consists of. The unit prices are starting values of the app; a shop puts in its
+own.
+"""),
+    code('''for q in s["die_cost_lines"]:
+    print(f"{q['name']:36s} {q['value']:8,.0f} USD   {q['how']}")
+print(f"{'Die':36s} {s['die_cost']:8,.0f} USD")'''),
     md("""
 ## STEP files
 
-`save` writes the strip and the die as STEP files, with the parts list, the strip drawing, the
-analysis as JSON and a report with every reason. The solids are exact, so holes stay cylinders in
-CAD. `python tools/check_step.py FOLDER` opens them in OpenCascade and looks for invalid solids and
-parts that overlap (it needs `pip install cadquery`).
+`save` writes the strip and the die as STEP files beside the report, the parts list and the drawings. The solids are
+exact, so holes stay cylinders in CAD. `python tools/check_step.py FOLDER` opens them in OpenCascade and looks for
+invalid solids and for parts that overlap (it needs `pip install cadquery`).
 """),
     code('''import tempfile
-
-out = Path(tempfile.mkdtemp())
-for f in plan.save(out):
-    print(f"{f.name:22s} {f.stat().st_size / 1024:6.0f} KB")'''),
-    md("""
-## A drawn cup
-
-The same call plans a drawn cup: slots let the blank shrink, every draw has its own ring, punch,
-ejector and blank holder.
-"""),
-    code('''cp = cup.plan_tooling()
-print(cp)
-for q in cp.strip["stations"]:
-    print(f"{q['n']}. {q['name']}, {q['force_kN']:.0f} kN")
-    print(indent(q["why"]))
-SVG(data=cp.files["drawn-cup-strip.svg"])'''),
+for f in res.save(tempfile.mkdtemp()):
+    print(f"{f.name:34s} {f.stat().st_size / 1024:6.0f} KB")'''),
 ]
 
 # --------------------------------------------------------------------------- 07
 NOTEBOOKS["07_process_selection_and_cost"] = [
     md(r"""
-# 7. Process selection and cost
+# 7. Process and price
 
-The cheapest way to make a part depends on how many are needed. Laser cutting needs no tooling
-but is slow; a progressive die costs tens of thousands up front and then makes a part a second.
-The checker costs every feasible route with the same simple model:
+The cheapest way to make a part depends on how many are needed. Laser cutting needs no tool but is slow. A progressive
+die costs tens of thousands up front and then makes a part in a second or two. The checker prices every way that can
+make the part with the same model:
 
-$$\text{unit}(V) = \text{material} + \text{cycle} + \frac{\text{set-up}}{\text{batch}} + \frac{\text{tooling}}{V \cdot \text{years}}, \qquad \text{batch} = \text{clamp}(V/12,\ 25,\ 20\,000)$$
+$$\text{price}(V) = \text{metal} + \text{machine time} + \frac{\text{set-up}}{\text{batch}} + \frac{\text{tooling}}{5\,V}, \qquad \text{batch} = V/12, \text{ between } 25 \text{ and } 20\,000$$
 
-* **Material**: blank mass / nesting utilisation × price, less the scrap credit.
-* **Cycle**: machine time × hourly rate (laser time from cut length and pierces, brake time from
-  the number of bends, stroke rate for dies).
-* **Set-up**: hours per batch × rate.
-* **Tooling**: die cost grows with the blank size (`√(L W)`), the number of stations or
-  operations, thickness and a factor for harder materials (DFMA-style estimates).
+* **Metal**: the weight of the blank over the share of the sheet that becomes part, times the price, less what the
+  scrap dealer pays back.
+* **Machine time**: laser time from the length of cut and the number of starts, brake time from the number of strokes,
+  press time from the strokes a minute, each at an hourly rate.
+* **Tooling**: built from what a die consists of: weight, cutting punches, bending tools, cams, stations, try-out. It
+  is spread over five years of parts, which a shop can change.
 
-The figures are planning estimates to rank routes and find crossovers, not quotes.
+The prices are planning figures to rank the ways and to find where one takes over from another. They are not quotes,
+and the unit prices are starting values that a shop replaces with its own.
 """),
     code(SETUP),
-    code('''part = smc.load_part(SAMPLES / "tray.step")
-res = part.fix_all(material="dc01", volume=20000)[-1]
-print(f"{'route':42s} {'ok':>3s} {'tooling':>9s} {'material':>9s} {'cycle':>7s} {'set-up':>7s} {'unit':>7s}")
-for o in sorted(res.options, key=lambda o: (not o.ok, o.unit(20000))):
-    print(f"{o.name[:42]:42s} {'yes' if o.ok else 'no':>3s} {o.tool:9.0f} {o.mat:9.3f} {o.cycle:7.3f} {o.setup:7.1f} {o.unit(20000):7.3f}")'''),
+    code(SAY),
+    md("""
+## Every way of making the tray
+"""),
+    code('''res = check(SAMPLES / "tray.step", material="dc01", volume=20000, accept_all=True)
+print(f"{'way':34s} {'a part':>7s} {'from':>6s} {'to':>6s} {'tooling':>9s}  weeks")
+for q in res.processes:
+    if q["possible"]:
+        lo, hi = q["price_range"]
+        print(f"{q['name']:34s} {q['price_per_part']:7.2f} {lo:6.2f} {hi:6.2f} {q['tooling']:9,.0f}  {q['weeks'][0]} to {q['weeks'][1]}")
+for q in res.processes:
+    if q["possible"]:
+        print(f"\\n{q['name']}")
+        say(q["note"])
+print("\\nThe range is wide because " + ", and because ".join(res.best["range_depends_on"]) + ".")'''),
     code('''P.plot_cost(res)
-for c in res.raw.rec.cross:
-    print(f"from {c.V:>7,d} a year: {c['from']} -> {c.to}")'''),
+names = {q["id"]: q["name"] for q in res.processes}
+for q in res.data["cheapest_by_volume"]:
+    print(f"from {q['from']:>9,d} a year: {names[q['process']]}")'''),
     md("""
-## Rates
-
-The rates are settings. With higher machine rates (for example a Swedish shop) the crossovers
-move, because the cycle-heavy routes get dearer faster than the tooling-heavy ones.
+A way that cannot make the part is listed too, with the reason. The drawn cup shows it:
 """),
-    code('''for label, rates in [("default", smc.app_rates()), ("higher rates", smc.app_rates(laser=150, brake=105, press=160)),
-                     ("3-year write-off", smc.app_rates(years=3))]:
-    r = part.fix_all(material="dc01", volume=20000, rates=rates)[-1]
-    cross = ", ".join(f"{c.to} from {c.V:,d}" for c in r.raw.rec.cross)
-    print(f"{label:17s} best {r.best.o.id:9s} {r.best.unit:6.3f} USD | {cross}")'''),
+    code('''cup = check(SAMPLES / "drawn-cup.step", material="dc04", volume=20000)
+for q in cup.processes:
+    print(f"{q['name']:34s} " + (f"{q['price_per_part']:.2f} USD" if q["possible"] else "no: " + "; ".join(q["why_not"])))'''),
     md("""
-## Cheaper alternatives
+## Your own rates
 
-The app also tries a few design-level changes and keeps those that save money without adding
-findings: another grade in the same material group and the next thinner standard sheet (to be
-checked for stiffness by R&D).
+`shop` takes the same data as the page "Your shop data" in the app: hourly rates, presses, grades, measured springback,
+the years a tool is paid off in and the currency. Rates are in US dollars an hour. With dearer machine hours the ways
+that need no tool get dearer first, so the die pays off earlier.
 """),
-    code('''from sheetmetal_checker.rules import STD_T
-fixmods = []
-for p in part.fix_all(material="dc01", volume=20000)[:-1]:
-    fixmods += [i.fixes[0].mod for i in p.issues if i.get("fixes") and i.fixes[0].get("mod")]
-base = part.evaluate(material="dc01", volume=20000, mods=fixmods)
-sev = lambda r: r.raw.verdict.c * 100 + r.raw.verdict.M
-cands = [(f"Switch to {m.short}", dict(material=m.id, mods=fixmods)) for m in Mt.MATERIALS
-         if m.id != "dc01" and m.group == "steel"]
-thinner = [x for x in STD_T if x < base.thickness - 0.01][-1]
-cands.append((f"Thinner sheet, {thinner} mm", dict(material="dc01", mods=fixmods + [{"type": "thickness", "t": thinner}])))
-print(f"now: {base.best.o.name}, {base.best.unit:.3f} USD a part")
-for label, kw in cands:
-    r = part.evaluate(volume=20000, **kw)
-    saving = base.best.unit - r.best.unit
-    flag = "adds findings" if sev(r) > sev(base) else ""
-    print(f"{label:28s} {r.best.unit:7.3f} USD  saving {saving:+.3f} a part ({saving * 20000:+,.0f} a year) {flag}")'''),
+    code('''cases = {"starting values": None,
+         "dearer hours": {"rates": {"laser": 150, "brake": 105}},
+         "tool paid off in 3 years": {"years": 3}}
+for label, shop in cases.items():
+    r = check(SAMPLES / "tray.step", "dc01", 20000, accept_all=True, shop=shop)
+    swap = "; ".join(f"{names[q['process']].lower()} from {q['from']:,d}" for q in r.data["cheapest_by_volume"][1:])
+    print(f"{label:26s} {r.best['name']}, {r.price:.2f} USD a part. {swap} a year")'''),
+    md("""
+## Would another grade be cheaper?
+
+A question from R&D in almost every review. R&D has to say whether the part is still strong and stiff enough. The
+checker says what it does to the price and whether it brings new findings. Here the answer is no: each of these grades
+costs more a kilogram, and none of them saves a station.
+"""),
+    code('''base = res.price
+print(f"DC01     {base:6.2f} USD{'':20s}   {res.title}, after {len(res.changes)} changes, {len(res.strip['stations'])} stations")
+for mid in ("dc04", "dx51", "s355mc", "al5754"):
+    r = check(SAMPLES / "tray.step", mid, 20000, accept_all=True)
+    print(f"{Mt.by_id(mid)['short']:8s} {r.price:6.2f} USD, {(r.price - base) * 20000:+7,.0f} USD a year   {r.title}, after {len(r.changes)} changes, {len(r.strip['stations'])} stations")'''),
     md("""
 ## Every sample at three volumes
 """),
-    code('''MATS = {"flat-plate": "dc01", "l-bracket": "dc01", "u-channel": "al6061t6", "z-bracket": "dc01", "tray": "dc01", "drawn-cup": "dc04"}
-print(f"{'sample':11s} " + " ".join(f"{V:>30,d}" for V in (1000, 10000, 100000)))
+    code('''MATS = {"flat-plate": "dc01", "l-bracket": "dc01", "u-channel": "al6061t6", "z-bracket": "dc01", "tray": "dc01", "faulty": "dc01", "drawn-cup": "dc04"}
+SHORT = {"laser": "laser", "turret": "punching machine", "compound": "blanking die", "line": "separate dies", "prog": "progressive die",
+         "transfer": "transfer die", "draw-single": "separate dies", "hydro": "spinning", "roll": "roll forming", "fine": "fine blanking"}
+print(f"{'sample':11s} " + " ".join(f"{V:>28,d}" for V in (1000, 10000, 100000)))
 for name, mat in MATS.items():
-    r = smc.load_part(SAMPLES / f"{name}.step").fix_all(material=mat, volume=10000)[-1]
+    r = check(SAMPLES / f"{name}.step", mat, 1000, accept_all=True)
     cells = []
     for V in (1000, 10000, 100000):
-        b = r.at_volume(V).best
-        cells.append(f"{b.o.id} {b.unit:6.2f} USD")
-    print(f"{name:11s} " + " ".join(f"{c:>30s}" for c in cells))'''),
+        q = r.at_volume(V) if V != 1000 else r
+        cells.append(f"{SHORT[q.best['id']]} {q.price:.2f} USD")
+    print(f"{name:11s} " + " ".join(f"{c:>28s}" for c in cells))'''),
 ]
 
 
@@ -902,9 +915,10 @@ def main():
         path = OUT / f"{name}.ipynb"
         if not a.no_run:
             from nbconvert.preprocessors import ExecutePreprocessor
-            ep = ExecutePreprocessor(timeout=900, kernel_name="python3")
+            ep = ExecutePreprocessor(timeout=900, kernel_name="python3", record_timing=False)
             ep.preprocess(nb, {"metadata": {"path": str(OUT)}})
-        nbf.write(nb, str(path))
+            nb.metadata["language_info"] = {"name": "python"}
+        nbf.write(tidy(nb), str(path))
         print("wrote", path.relative_to(ROOT))
     return 0
 

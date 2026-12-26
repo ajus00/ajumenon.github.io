@@ -12,7 +12,7 @@ function Start-App([string[]]$options) {
     $p
 }
 
-# 1. The program goes through the sample part by itself, saves the strip, the die and the report, and ends.
+# 1. The program goes through the sample part by itself, saves the strip, the die, the page to sign and the report, and ends.
 $p = Start-App '--self-test', "`"$out`""
 if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'The self-test did not end.' }
 if (-not (Test-Path "$out/self-test.json")) { throw "No result, exit code $($p.ExitCode)." }
@@ -21,7 +21,8 @@ $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
 Write-Host "::notice title=Self-test::exit code $($p.ExitCode), SHA-256 $hash, $($result | ConvertTo-Json -Compress)"
 if ($p.ExitCode -ne 0) { throw 'The self-test found errors.' }
 if (-not $result.in_window) { throw 'The app ran in a browser instead of its own window.' }
-foreach ($f in 'tray-strip.step', 'tray-die-set.step', 'tray-feasibility-report.html') {
+if (-not ($result.view3d -and $result.die3d)) { throw 'A 3D view is missing.' }
+foreach ($f in 'faulty-strip.step', 'faulty-die-set.step', 'faulty-page-to-sign.html', 'faulty-feasibility-report.html') {
     if (-not (Test-Path "$out/$f")) { throw "$f was not saved." }
 }
 

@@ -4,8 +4,14 @@ The checker combines public design-for-manufacturing guidelines with textbook sh
 forming models. This page lists every source the rules and models rest on, grouped by what
 they are used for. [method.md](method.md) shows where each relation is used,
 [design-rules.md](design-rules.md) gives the source of every design rule, and
-[strip-and-die.md](strip-and-die.md#12-every-rule-and-its-source) that of every rule for the strip
+[strip-and-die.md](strip-and-die.md#13-every-rule-and-its-source) that of every rule for the strip
 and the die.
+
+A rule without a public source is marked as the app's own. Prices, rates and lead times are all the
+app's own starting values: no public price list for dies or press hours was found. Version 2.0 was
+also shaped by two critical reviews, written by AI agents in the roles of a senior toolmaker and a
+junior designer. They set priorities and several starting values, but they are not a source: a rule
+that rests on them alone is marked as the app's own too.
 
 ## Why this tool exists
 
@@ -28,7 +34,7 @@ checkable rules and models is the idea this tool puts into practice.
   in Five Manufacturing Companies. *FAIM 2024*, Springer, pp. 206–214.
   [doi:10.1007/978-3-031-74485-3_23](https://doi.org/10.1007/978-3-031-74485-3_23)
 
-## Bending, unfolding and springback
+## Bending and unfolding
 
 * DIN 6935:2011-10. *Cold bending of flat rolled steel products.* Beuth, Berlin. The K-factor
   relation `K = (0.65 + 0.5 · lg(R/t)) / 2` used for the bend allowance.
@@ -39,8 +45,6 @@ checkable rules and models is the idea this tool puts into practice.
 * S. Kalpakjian, S. R. Schmid. *Manufacturing Engineering and Technology.* Pearson. Springback
   relation `Ri/Rf = 4x³ − 3x + 1`, bending force, deep-drawing force, the role of the grain
   direction in bending.
-* F. J. Gardiner (1957). The springback of metals. *Transactions of the ASME*, 79, 1–9. The
-  origin of the springback relation above, as cited in the textbooks.
 * S. Benson. Articles on press brake bending in *The Fabricator*: the minimum flange of about
   70 % of the V-die opening
   ([press brake bending tips … minimum flange lengths](https://www.thefabricator.com/article/bending/press-brake-bending-tips-for-forming-tapered-bends-and-determining-minimum-flange-lengths))
@@ -48,11 +52,60 @@ checkable rules and models is the idea this tool puts into practice.
   20–22 % for stainless
   ([how to predict an air-formed inside bend radius](https://www.thefabricator.com/article/bending/how-to-predict-an-air-formed-inside-bend-radius-with-precision)).
 
+## Springback
+
+Published springback differs by a factor of two and more, because grade, tool and machine all have
+a say. The app therefore gives a band for every grade instead of one number. These are the
+measurements and mill tables behind the bands. [method.md](method.md#8-bending-radius-springback-force)
+shows how they are scaled to another radius and angle.
+
+* S. Benson.
+  [The hows and whys of springback and springforward](https://www.thefabricator.com/thefabricator/article/bending/bending-basics-the-hows-and-whys-of-springback-and-springforward).
+  *The Fabricator.* At R = t in air bending: 304 stainless 2 to 3°, mild aluminium 1.5 to 2°,
+  cold-rolled steel 0.75 to 1°, copper and brass up to 0.5°.
+* E. Uslu, N. Tosun (2019). Experimental investigation of springback of DC series steel sheet in
+  V-bending process. *Bayburt University Journal of Science*, 2(2), 300–306.
+  [Article](https://dergipark.org.tr/en/pub/bufbd/article/661062). DC01 and DC04, 1 to 2 mm: 1.2 to
+  4.4°.
+* M. S. Buang, S. A. Abdullah, J. Saedon (2015). Effect of die and punch radius on springback of
+  stainless steel sheet metal in the air V-die bending process. *Journal of Mechanical Engineering
+  and Sciences*, 8. [Article](https://journal.ump.edu.my/index.php/jmes/article/view/8349). 304
+  stainless, 3 mm: 4.3 to 8° at large radii.
+* K. Aydın, İ. Karaağaç (2019), on the springback of DP600 and HSLA300 in V-bending. *Düzce
+  University Journal of Science and Technology*, 7, 1456–1465.
+  [PDF](https://core.ac.uk/download/442543011.pdf). 1.2 mm: DP600 1.1 to 2.3°, HSLA300 up to 1.3°.
+* SSAB. [Springback](https://www.ssab.com/en/support/how-to-process/how-to-bend/how-to-press-brake/how-to-set-up-the-press-brake/springback),
+  from the BendCalc tables: 3.9° for a 355MC grade, 6.7° for 700MC in air bending over a wide die.
+* AHSS Insights, WorldAutoSteel.
+  [Correcting springback](https://ahssinsights.org/tag/correcting-springback/). Wall opening of
+  dual-phase grades, and the measures against it: overbending, a restrike, stretching the wall.
+* F. J. Gardiner (1957). The springback of metals. *Transactions of the ASME*, 79, 1–9. The
+  origin of the relation `Ri/Rf = 4x³ − 3x + 1`, as cited in the textbooks. The app draws it beside
+  the band, for comparison.
+
 ## Design-for-manufacturing guidelines
 
 * Protolabs. [Sheet metal fabrication design guidelines](https://protolabs.com/services/sheet-metal-fabrication/design-guidelines):
   flange at least 4 t, hole diameter at least t, hole-to-edge spacing, notches and tabs, one
-  bend radius for all bends.
+  bend radius for all bends, hems, and the tolerances of bent parts.
+* Xometry. [Metal stamping design standards](https://www.xometry.com/resources/industry-design-tips/stamping-design-tips/):
+  holes at least 1.2 t in ductile grades and 2 t in stainless, edges, reliefs, notches, tabs and
+  inside corners.
+* Mate Precision Technologies.
+  [TechSolutions guide](https://www.mate.com/wp-content/uploads/2021/03/LIT00682_TechSolutionsGuide_RevE_LR.pdf):
+  height of collars, hole before forming, embosses, countersinks up to 60 % of the thickness,
+  smallest holes by metal, cutting clearance.
+* DFMPro. [Sheet metal design guidelines](https://dfmpro.com/manufacturing-processes/dfmpro-for-sheet-metal/):
+  notches at least 1.5 t wide, distances between extruded holes, hems.
+* Rolleri. [Press brake tools, catalogue 2016](http://www.lorsel.com/wp-content/uploads/2017/04/Catalogo-Rolleri-2016_EN.pdf),
+  hemming tools: force per metre to close a hem over a gap and to press it flat, for 0.6 to 1.25 mm
+  sheet of 420 and 700 N/mm².
+* PennEngineering. [PEM self-clinching nuts, type SP](https://catalog.pemnet.com/viewitems/nuts-types-s-ss-cls-clss-cla-sp/self-clinching-nuts-types-s-ss-cls-clss-sp-metric?plpver=10):
+  hole size, thinnest sheet and distance to the edge.
+* PCBWay. [Design guidelines for tapped parts](https://www.pcbway.com/blog/Sheet_Metal/Tapped_Parts_Design_Guidelines_23598863.html):
+  when a thread needs a collar or a clinch nut.
+* Protocase. [Bending tolerances](https://www.protocase.com/resources/tolerances/bending.php): ±1° and
+  ±0.25 mm for every bend.
 * *The Fabricator.* [Design tips for sheet metal: bend relief, small holes, hole distortion near bends and minimum flange widths](https://www.thefabricator.com/article/bending/design-tips-for-sheet-metal-bend-relief-small-holes-hole-distortion-near-bends-and-minimum-flange-widths):
   punched holes at least t, hole edges at least 2 t from the start of the bend radius, bend
   relief at least t + R long, flanges at least 4 t.
@@ -93,6 +146,11 @@ checkable rules and models is the idea this tool puts into practice.
 * W. F. Hosford, R. M. Caddell (2011). *Metal Forming: Mechanics and Metallurgy*, 4th ed.
   Cambridge University Press. ISBN 978-1-107-00452-8. The limiting draw ratio from r̄,
   `LDR = exp(0.74 · √((1 + r̄)/2))`, earing and planar anisotropy.
+* 4Ming. [Maximum drawing ratio](https://4ming.de/en/forming-handbook/maximum-drawing-ratio): a thin
+  blank can be drawn less deeply, `βmax = (β100 + e) − e · d / (100 · t)`.
+* Austral Wright Metals.
+  [Deep drawing stainless steel](https://www.australwright.com.au/technical-data/advice/stainless-steel/deep-drawing-stainless-steel/):
+  first and second reductions of 304 and 430, radii and clearance.
 * R. T. Whiteley (1960). The importance of directionality in drawing-quality sheet steel.
   *Transactions of the ASM*, 52. The link between r̄ and the draw ratio.
 * E. Siebel. Blank-holder pressure `pBH = c · ((β − 1)³ + 0.005 · d/t) · Rm` with an empirical
@@ -130,6 +188,10 @@ are the names used in its tables.
 * ISO 8020 ([punches with cylindrical head](https://cdn.standards.iteh.ai/samples/32057/2425f8d809a64ba5bd2d218c97a783ff/ISO-8020-2002.pdf)),
   ISO 10243 (die springs), ISO 4762 (cap screws), ISO 8734 (dowel pins), ISO 7379 (shoulder
   screws), ISO 273 (clearance holes).
+
+* AIDA. [NC1 single point gap frame presses](https://www.aida-global.com/mechanical-presses/single-point-gap-frame-stamping-press-nc1):
+  table, stroke, shut height, strokes per minute and rated height of the presses from 35 to 250 t.
+  (*AIDA*)
 
 **Textbooks and lecture notes** (webs, clearances, forces)
 
@@ -204,19 +266,60 @@ are the names used in its tables.
   Transactions*, 26(1), 27–37.
   [doi:10.1080/07408179408966582](https://doi.org/10.1080/07408179408966582).
 
+## Price, time and the meeting
+
+* The Fabricator. [Die costing and estimating](https://www.thefabricator.com/thefabricator/article/bending/die-science-die-costing-and-estimating)
+  and [estimating die cost](https://www.thefabricator.com/thefabricator/article/bending/die-science-estimating-die-cost):
+  what a die price is built from, and why quotes of different shops lie far apart.
+* aPriori. [How operations are grouped onto die stations](https://www.apriori.com/Collateral/Documents/English-US/online_help/2019_R2/COST_MODEL_GUIDE/AP_CMG0483How_aPriori_Groups_Operations_onto_Die_Stations.html):
+  the cost of a die grows with its stations.
+* PMPA. [Check list for part drawings](https://www.pmpa.org/designersguide/designers-guide-check-list-for-part-drawings/):
+  the questions a supplier asks before a price is fixed. The "For the meeting" step asks the ones
+  that the model cannot answer.
+
+## CO2
+
+Kilograms of CO₂e for one kilogram of metal, as averages. Real values depend on the mill and on the
+share of scrap.
+
+| Metal | Value in the app | From |
+|---|--:|---|
+| Steel | 2.5 | worldsteel (2026), [cold-rolled coil, global average](https://worldsteel.org/wider-sustainability/life-cycle-thinking/lca-eco-profiles-2026-release/global-cold-rolled-coil-construction/) |
+| Stainless steel | 3.7 | worldstainless, [CO₂ emissions report](https://worldstainless.org/wp-content/uploads/2025/02/worldstainless_CO2_Emissions_Report.pdf), 50 % scrap; 1.95 with 85 % scrap |
+| Aluminium | 10.5 | European Aluminium, [Environmental Profile Report 2024](https://european-aluminium.eu/wp-content/uploads/2025/07/Environmental-Profile-Report_2024-V20.pdf): primary metal used in Europe 10.1, rolling 0.4 |
+
 ## Material grades
 
 The grade designations follow these standards. The property values in the app are typical
 values for planning, not values quoted from the standards; use mill certificates for real
 decisions.
 
+**Data of mills and suppliers** (smallest bending radii, strength, elongation)
+
+* SSAB. [Domex 355MC](https://www.ssab.com/en/brands-and-products/ssab-domex/product-offer/355mc),
+  [420MC](https://www.ssab.com/en-gb/brands-and-products/ssab-domex/product-offer/420mc) and
+  [500MC](https://www.ssab.com/en-gb/brands-and-products/ssab-domex/product-offer/500mc),
+  [Strenx 700MC](https://www.ssab.com/en-gb/brands-and-products/strenx/product-offer/700/mc-d-e),
+  [Docol dual-phase grades](https://www.ssab.com/en/brands-and-products/ssab-docol/automotive-steel-grades/dual-phase-steel/1000dp).
+* Zapp. [Stainless spring steel strip](https://www.zapp.com/fileadmin/_documents/Downloads/PS/information_data_sheets/Stainless_Spring_Steel_Strip_PS.pdf):
+  1.4310 by strength class, bending radii along and across the rolling direction.
+* Wieland. [B16, CuSn6](https://www.wieland.com/cn/content/download/9658/file/B16_RP_EN.pdf): strength
+  and elongation of the tempers.
+* Color Metal. [Minimum bending radius of aluminium](https://color-metal.ro/en/determining-minimum-bending-radius)
+  by alloy, temper and thickness.
+
+**Standards**
+
 * EN 10130: cold-rolled low-carbon steels for cold forming (DC01, DC04, DC06).
 * EN 10346: continuously hot-dip coated steels (DX51D+Z).
-* EN 10149-2: thermomechanically rolled high-strength steels for cold forming (S355MC).
-* EN 10338: multiphase steels for cold forming (dual-phase grades such as DP600).
+* EN 10149-2: thermomechanically rolled high-strength steels for cold forming (S355MC, S420MC,
+  S500MC, S700MC).
+* EN 10338: multiphase steels for cold forming (DP600, DP800, DP1000).
 * EN 10088-2: stainless steel sheet (1.4301 / 304, 1.4016 / 430).
+* EN 10151: stainless steel strip for springs (1.4310).
 * EN 485-2: aluminium sheet, mechanical properties (5052-H32, 5754-O, 6061-T6).
-* EN 1652: copper and copper alloy sheet (Cu-ETP, CuZn37).
+* EN 1652: copper and copper alloy sheet (Cu-ETP, CuZn37). EN 1654: strip for springs and connectors
+  (CuSn6).
 * ASTM B265: titanium strip, sheet and plate (grade 2).
 * EN 10131: tolerances on dimensions and shape of cold-rolled flat products. The list of
   standard thicknesses in the app is a typical stockist range.
