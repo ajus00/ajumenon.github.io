@@ -21,6 +21,10 @@ const says = (f, re, want) => { const L = [...read(f).matchAll(re)].map(m => +m[
 says('README.md', /(\d+) rules/g, RULES.length); for (const [f, re] of [['README.md', /(\d+) test parts/g], ['docs/method.md', /(\d+) test parts/g], ['tests/README.md', /`parts` holds (\d+) STEP files/g]]) says(f, re, parts);
 { const ref = f => JSON.parse(read(`python/tests/reference/${f}.json`)), n = Object.keys(ref('parts')).length;
   says('README.md', /compared with the engine on (\d+) parts/g, n); says('python/README.md', /says about (\d+) parts/g, n); says('tools/make_notebooks.py', /compare both on (\d+) parts/g, n); says('python/README.md', /parts and (\d+) grades/g, ref('materials').length); }
+// the last run in OpenCascade: every page names the same numbers, and the project page rounds the pieces down
+{ const run = /(\d+) strips and (\d+) die sets of (\d+) parts/, all = f => [...(run.exec(read(f)) || [])].slice(1).join(), pieces = f => +((/([\d,]+) placed parts/.exec(read(f)) || [])[1] || 'none').replace(/,/g, ''), n = pieces('docs/strip-and-die.md'), shown = +(/<b>([\d,]+)<\/b><span>Pieces of strips and dies/.exec(read('index.html')) || ['', 'none'])[1].replace(/,/g, '');
+  for (const f of ['README.md', 'docs/method.md']) T.ok(`${f}: strips and die sets opened in OpenCascade`, all(f) && all(f) === all('docs/strip-and-die.md'), `${all(f)} against ${all('docs/strip-and-die.md')}`);
+  T.ok('README.md: pieces opened in OpenCascade', pieces('README.md') === n, `${pieces('README.md')} against ${n}`); T.ok('index.html: pieces opened in OpenCascade', shown === Math.floor(n / 100) * 100, `${shown} against ${n}`); }
 for (const [, name] of STAGES) T.ok(`the stage “${name}” is explained`, read('docs/method.md').includes(`| ${name}: `));
 
 // ---------- every name that the app shows has a row ----------
