@@ -1,5 +1,5 @@
 // Project data model, the built-in example, undo history and browser storage.
-import { uid } from './geom.js';
+import { uid, pointInPoly } from './geom.js';
 
 export const DEFAULT_H = 2.5, SLAB = 0.25;
 export const OPENING_DEFAULTS = {
@@ -20,7 +20,7 @@ export function newProject() {
     floors: [newFloor()], custom: [], updated: Date.now(),
   };
 }
-// A loft is a floor entry with `loft: { z, pts, rail }`. It belongs to the nearest full floor before it,
+// A loft is a floor entry with `loft: { z, pts, rail, open }`. It belongs to the nearest full floor before it,
 // sits z metres above that floor and shares its walls and ceiling.
 export const LOFT_SLAB = 0.2;
 export function newLoft(pts, z = 2.1) { return { ...newFloor('', 0), loft: { z, pts, rail: 0.9 } }; }
@@ -32,6 +32,22 @@ export function floorElev(project, idx) {
   const b = baseOf(project, idx); let e = 0;
   for (let i = 0; i < b; i++) if (!project.floors[i].loft) e += project.floors[i].height + SLAB;
   return b === idx ? e : e + project.floors[idx].loft.z;
+}
+// A loft this low is a raised floor: nobody walks under it, so it is shown and edited together with the room.
+// `loft.open` leaves the space underneath open instead of closing the front.
+export const RAISED_MAX = 1.5;
+export const isRaised = (f) => !!f?.loft && f.loft.z <= RAISED_MAX;
+export function raisedOf(project, idx) { return loftsOf(project, baseOf(project, idx)).filter((i) => isRaised(project.floors[i])); }
+// the floor entries that are edited together when idx is open: a room with its raised floors, or a loft on its own
+export function layersOf(project, idx) { return project.floors[idx].loft ? [idx] : [idx, ...raisedOf(project, idx)]; }
+export function findItem(project, idx, id) {
+  for (const fi of layersOf(project, idx)) { const it = project.floors[fi].items.find((q) => q.id === id); if (it) return { it, fi }; }
+  return null;
+}
+// the loft a stair of depth d leads to: the one just past its top step, else the first
+export function stairLoft(project, idx, it, d) {
+  const r = (it.rot * Math.PI) / 180, k = d / 2 + 0.1, top = [it.x + k * Math.sin(r), it.y - k * Math.cos(r)], all = loftsOf(project, idx);
+  return all.find((i) => pointInPoly(top, project.floors[i].loft.pts)) ?? all[0] ?? -1;
 }
 // everything drawn on a floor (and its lofts) follows when the scale of the plan changes; furniture keeps its size
 export function rescaleFloor(project, idx, k, [ox, oy] = [0, 0]) {

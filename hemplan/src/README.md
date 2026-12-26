@@ -12,13 +12,15 @@ Bump the `app.min.js?v=N` number in `index.html` after each build.
 - `prepare.js` cleans up a picture of a plan: finds the drawing, evens out light, straightens tilt and perspective
 - `detect.js` walls, windows, doors with swing, and a size estimate from the door widths
 - `geom.js` geometry and raster room analysis (rooms, areas, free turning circles)
-- `scene3d.js` three.js viewer: walls with openings, floors, lofts, sun, lamps, walk mode
+- `scene3d.js` three.js viewer: walls with openings, floors, lofts, sun, lamps, walk mode (you can walk up to a raised floor)
 - `builders.js` parametric furniture models
 - `catalog.js` built-in catalogue (IKEA, JYSK, Clas Ohlson, Kjell & Company, Jula), prices checked 9 Dec 2026
 - `checks.js` checks against Boverket's rules and common Swedish guidance
 - `sun.js`, `lighting.js`, `location.js` sun position, daylight, lamps and location lookup
-- `templates.js` the built-in plans; open one directly with `?plan=loft` or `?plan=lund`
-- `model.js` project format, lofts, undo and browser storage
+- `templates.js` the built-in plans; open one directly with `?plan=loft` or `?plan=lund`. Raise a template's `v` when you
+  correct it: copies nobody edited follow by themselves, edited ones ask first
+- `model.js` project format, lofts, undo and browser storage. A loft up to 1.5 m high is a raised floor: it is shown and
+  edited together with its room, and furniture dragged over its edge moves up or down. Higher lofts have a plan of their own
 
 ## Reading a picture
 
@@ -29,3 +31,7 @@ as bay windows (close those with the Wall tool), PDFs.
 
     node test/synth.mjs
     node test/random.mjs 1000 60      # seed, number of random plans
+
+The built-in plans have their own test, which needs nothing installed:
+
+    node test/flat.mjs

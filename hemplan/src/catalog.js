@@ -1,4 +1,5 @@
-// Built-in catalogue. Prices in SEK incl. VAT as shown on the store's Swedish site, checked 8–9 Dec 2026.
+// Built-in catalogue. Prices in SEK incl. VAT as shown on the store's Swedish site, checked 8–9 Dec 2026
+// (MALM 140, BILLY with doors and the JYSK sofa beds: 26 Dec 2026).
 // Sizes in metres: w = width (x), d = depth (y), h = height. price: null = not checked.
 export const CHECKED = '2026-12-09';
 
@@ -19,6 +20,8 @@ export const CATALOG = [
   // ---- sleep
   I({ id: 'ikea-malm-160', cat: 'sleep', store: 'IKEA', name: 'MALM bed frame + ÅBYGDA mattress 160×200', price: 5590, w: 1.76, d: 2.09, h: 1.0, model: 'bedFrame', color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/en/p/malm-bed-frame-with-mattress-white-abygda-medium-firm-s59544778/', note: 'Slatted bases included' }),
+  I({ id: 'ikea-malm-140', cat: 'sleep', store: 'IKEA', name: 'MALM bed frame + LURÖY slats 140×200', price: 2395, w: 1.56, d: 2.09, h: 1.0, model: 'bedFrame', color: 0xf4f3ef,
+    url: 'https://www.ikea.com/se/en/p/malm-bed-frame-high-white-luroey-s69002431', note: 'Mattress sold separately' }),
   I({ id: 'jysk-gaula-160', cat: 'sleep', store: 'JYSK', name: 'GAULA + RESA continental bed 160×200', price: 13500, w: 1.6, d: 2.0, h: 0.77, model: 'continentalBed', color: 0xc8b8a0,
     url: 'https://jysk.se/sovrum/sangar/kontinentalsangar/kontinentalsang-160x200-cm-gaula-resa-sand-91-medium', note: 'Sale price (was 33 999 kr). Legs sold separately' }),
   I({ id: 'jysk-legs', cat: 'sleep', store: 'JYSK', name: 'Bed legs for continental bed (set of 4)', price: null, listOnly: true, w: 0, d: 0, h: 0,
@@ -28,11 +31,17 @@ export const CATALOG = [
   // ---- seating
   I({ id: 'ikea-klippan-2', cat: 'seating', store: 'IKEA', name: 'KLIPPAN 2-seat sofa, Vissle grey', price: 2995, w: 1.8, d: 0.88, h: 0.66, model: 'sofa', color: 0x8d9296,
     url: 'https://www.ikea.com/se/en/p/klippan-2-seat-sofa-vissle-grey-s79010614/' }),
+  I({ id: 'jysk-holsted', cat: 'seating', store: 'JYSK', name: 'HOLSTED 2-seat sofa bed, grey', price: 900, w: 1.8, d: 0.92, h: 0.82, model: 'sofaBed', color: 0xa3a6a6,
+    url: 'https://jysk.se/vardagsrum/baddsoffor/baddsoffa-holsted-gratt-tyg-natur', note: 'Folds out to 108×180 cm. Clearance price while stock lasts (was 2 199 kr)' }),
+  I({ id: 'jysk-paradis', cat: 'seating', store: 'JYSK', name: 'PARADIS 3-seat sofa bed, light grey', price: 2999, w: 2.09, d: 0.83, h: 0.82, model: 'sofaBed', color: 0xc2c4c2,
+    url: 'https://jysk.se/vardagsrum/baddsoffor/baddsoffa-paradis-ljusgratt-tyg-ekfargad', note: 'Folds out to 106×190 cm' }),
   I({ id: 'ikea-flintan', cat: 'work', store: 'IKEA', name: 'FLINTAN office chair', price: 799, w: 0.68, d: 0.68, h: 1.0, model: 'officeChair', color: 0x232323,
     url: 'https://www.ikea.com/se/en/p/flintan-office-chair-black-10489028/' }),
   // ---- tables
   I({ id: 'ikea-skalsta-4', cat: 'tables', store: 'IKEA', name: 'SKÅLSTA table + 4 chairs, 140×80', price: 2875, w: 1.44, d: 1.7, h: 0.75, model: 'diningSet', color: 0x6b4a33, chairColor: 0xb5412f,
     url: 'https://www.ikea.com/se/en/p/skalsta-table-and-4-chairs-walnut-effect-straight-black-grey-plastic-red-tubular-metal-black-grey-s19609366', note: 'Footprint includes the chairs' }),
+  I({ id: 'any-dining-4', cat: 'tables', store: 'OWN', name: 'Dining table + 4 chairs, 120×75', price: null, w: 1.24, d: 1.65, h: 0.75, model: 'diningSet', color: 0xc9a77c, chairColor: 0xf4f3ef, note: 'Any brand. Footprint includes the chairs' }),
+  I({ id: 'any-tv', cat: 'tables', store: 'OWN', name: 'TV on a low bench', price: null, w: 1.2, d: 0.4, h: 0.45, model: 'tvBench', color: 0xf4f3ef, note: 'Any brand' }),
   I({ id: 'ikea-lack-coffee', cat: 'tables', store: 'IKEA', name: 'LACK coffee table', price: 249, w: 0.9, d: 0.55, h: 0.45, model: 'lackTable', color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/en/p/lack-coffee-table-white-90449905/' }),
   I({ id: 'ikea-lack-tv', cat: 'tables', store: 'IKEA', name: 'LACK TV bench', price: 199, w: 0.9, d: 0.26, h: 0.45, model: 'tvBench', color: 0xf4f3ef,
@@ -44,6 +53,8 @@ export const CATALOG = [
     url: 'https://www.ikea.com/se/en/p/pax-forsand-wardrobe-white-white-s49500652', note: 'Interior fittings sold separately' }),
   I({ id: 'ikea-billy', cat: 'storage', store: 'IKEA', name: 'BILLY bookcase 80×28×202', price: 699, w: 0.8, d: 0.28, h: 2.02, model: 'bookcase', color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/en/p/billy-bookcase-white-00263850/' }),
+  I({ id: 'ikea-billy-doors', cat: 'storage', store: 'IKEA', name: 'BILLY / OXBERG with panel/glass doors 80×30×202', price: 1399, w: 0.8, d: 0.3, h: 2.02, model: 'bookcase', doors: true, color: 0xf4f3ef,
+    url: 'https://www.ikea.com/se/en/p/billy-oxberg-bookcase-with-panel-glass-doors-white-s69281776/' }),
   I({ id: 'ikea-kallax-2x4', cat: 'storage', store: 'IKEA', name: 'KALLAX shelving unit 77×147', price: 599, w: 0.77, d: 0.39, h: 1.47, model: 'cubeShelf', cols: 2, rows: 4, color: 0xf4f3ef,
     url: 'https://www.ikea.com/se/en/p/kallax-shelving-unit-white-80275887/', note: 'Also works as a room divider' }),
   I({ id: 'ikea-kallax-2x2', cat: 'storage', store: 'IKEA', name: 'KALLAX shelving unit 77×77', price: 299, w: 0.77, d: 0.39, h: 0.77, model: 'cubeShelf', cols: 2, rows: 2, color: 0xf4f3ef,
@@ -109,7 +120,7 @@ export const CATALOG = [
   I({ id: 'fix-cornershower', cat: 'fixtures', store: 'FIX', name: 'Corner shower, rounded', price: 0, w: 0.9, d: 0.9, h: 2.0, model: 'cornerShower', color: 0xe6e6e3 }),
   I({ id: 'fix-wallcab', cat: 'fixtures', store: 'FIX', name: 'Wall cabinet', price: 0, w: 0.4, d: 0.3, h: 0.7, model: 'tallCabinet', mount: 'wall', elev: 1.4, color: 0xf2f0ea }),
   I({ id: 'fix-hatrack', cat: 'fixtures', store: 'FIX', name: 'Hat rack', price: 0, w: 0.6, d: 0.32, h: 0.25, model: 'hatRack', mount: 'wall', elev: 1.6, color: 0xf4f3ef }),
-  I({ id: 'fix-loftstair', cat: 'fixtures', store: 'FIX', name: 'Loft stair', price: 0, w: 0.86, d: 1.25, h: 2.1, model: 'loftStair', color: 0xc9a77c, note: 'Height follows the loft. The arrow points to the top' }),
+  I({ id: 'fix-loftstair', cat: 'fixtures', store: 'FIX', name: 'Loft stair', price: 0, w: 0.86, d: 1.25, h: 1.0, model: 'loftStair', color: 0xc9a77c, note: 'Height follows the loft. The arrow points to the top' }),
   I({ id: 'fix-stairs', cat: 'fixtures', store: 'FIX', name: 'Straight stair to next floor', price: 0, w: 0.9, d: 3.2, h: 2.75, model: 'stairs', color: 0xc9a77c, note: 'Height follows the floor-to-floor height' }),
   I({ id: 'fix-radiator', cat: 'fixtures', store: 'FIX', name: 'Radiator', price: 0, w: 1.0, d: 0.1, h: 0.6, model: 'radiator', color: 0xf4f4f2 }),
   // ---- decor (not priced)

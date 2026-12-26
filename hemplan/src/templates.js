@@ -2,16 +2,16 @@
 import { uid } from './geom.js';
 import { newFloor, newLoft, mkWall, mkItem } from './model.js';
 
-// ---------------------------------------------------------------- 1 rok with a sleeping loft
+// ---------------------------------------------------------------- 1 rok with a loft: a raised floor by the windows
 // Traced from a landlord's plan, straightened from a photo, 70.7 px = 1 m. The scale agrees with the 60 cm kitchen and
-// wardrobe units, the 90 cm door openings and the printed loft area (11.4 m²). The printed 41.2 m² leaves out the floor
-// under the loft. The plan gives no heights and no north arrow: ceiling, loft and window heights are assumptions.
+// wardrobe units, the 90 cm door openings and the printed areas: 41.2 m² plus 11.4 m² loft.
+// The loft is a platform about 1 m up, which fits the five treads drawn for its stair: six steps of 17 cm. The plan gives no other heights and no north arrow: ceiling, windows, railing and north are assumptions.
 // Origin: inner corner by the windows. x right, y towards the front door, metres.
 function loftFlat() {
-  const f = newFloor('', 4.0);
+  const UP = 1.0, f = newFloor('', 3.4);
   const W = (a, b, t, ops = []) => f.walls.push(mkWall(a, b, t, false, ops));
   const XL = -0.113, XR = 4.048, XR2 = 4.377, Y0 = -0.279, YP = 8.363, YB = 10.736, Y1 = 13.295;
-  const win = (x0, x1) => ({ type: 'window', pos: (x0 + x1) / 2 - XL, w: x1 - x0, sill: 0.5, h: 1.3 });
+  const win = (x0, x1) => ({ type: 'window', pos: (x0 + x1) / 2 - XL, w: x1 - x0, sill: UP + 0.8, h: 1.3 });
   W([XL, Y0], [XR, Y0], 0.558, [win(0.069, 0.867), win(1.277, 2.074)]);
   W([XL, Y0], [XL, YB], 0.226); W([XL, YB], [XL, Y1], 0.494);                          // wall lining is thicker along the bathroom
   W([XR, Y0], [XR, 2.95], 0.355); W([XR, 2.95], [XR, YP], 0.47);
@@ -27,8 +27,8 @@ function loftFlat() {
   W([4.1155, 13.047], [4.1155, 13.147], 0.297);                                         // pillar beside the front door
   const R = (x, y, type) => f.rooms.push({ id: uid(), x, y, name: '', type });
   R(1.9, 5.2, 'living'); R(3.2, 9.6, 'hall'); R(1.2, 11.7, 'bath');
-  // fittings that are drawn on the plan; no loose furniture
-  const I = (cat, x, y, rot = 0, extra = {}) => f.items.push(mkItem(cat, x, y, rot, extra));
+  // fittings that are drawn on the plan
+  const put = (fl, cat, x, y, rot = 0, extra = {}) => fl.items.push(mkItem(cat, x, y, rot, extra)), I = (...a) => put(f, ...a);
   I('fix-loftstair', 0.43, 3.028, 0, { w: 0.86, d: 1.24 });
   I('fix-fridge', 3.503, 5.398, 90, { w: 0.6, d: 0.6 });
   I('fix-sink', 3.503, 6.999, 90, { w: 2.59, d: 0.6, flip: true });
@@ -40,7 +40,14 @@ function loftFlat() {
   I('fix-wc', 1.443, 12.735, 180, { w: 0.36, d: 0.64 });
   I('fix-washtower', 2.017, 11.2, 0, { w: 0.6, d: 0.6 });
   I('fix-radiator', 2.02, 13.02, 180, { w: 0.55, d: 0.06, h: 0.5 });
-  const loft = newLoft([[0, 0], [3.871, 0], [3.871, 2.935], [0, 2.935]], 2.05);
+  const loft = newLoft([[0, 0], [3.871, 0], [3.871, 2.935], [0, 2.935]], UP);
+  // furniture that is already there, so it is not priced. Exact models are not known: common sizes stand in for them
+  const own = (name) => ({ own: true, name });
+  put(loft, 'ikea-malm-160', 2.82, 1.3, 90, own('MALM bed 160×200'));
+  I('jysk-holsted', 0.465, 5.25, -90, own('Sofa bed (JYSK)'));                         // leaves 70 cm to get to the stairs
+  I('any-tv', 3.608, 4.46, 90, own('TV'));
+  I('ikea-billy-doors', 3.658, 3.4, 90, own('BILLY cupboard'));
+  I('any-dining-4', 0.68, 7.2, 0, own('Dining table'));
   return { v: 1, name: '1 rok with loft', site: { place: 'Jönköping', lat: 57.783, lon: 14.161, north: 0 }, floors: [f, loft], custom: [], updated: Date.now() };
 }
 
@@ -142,7 +149,9 @@ function lundFlat() {
 }
 
 export const TEMPLATES = [
-  { id: 'loft', make: loftFlat, title: { en: '1 room with loft', sv: '1 rok med loft' }, sub: { en: '41.2 m² + 11.4 m² loft, kitchen and bath fitted', sv: '41,2 m² + 11,4 m² loft, med kök och bad' } },
+  // v goes up when a template is corrected; news says what changed
+  { id: 'loft', v: 2, make: loftFlat, title: { en: '1 room with loft', sv: '1 rok med loft' }, sub: { en: '41.2 m² + 11.4 m² raised loft, furnished', sv: '41,2 m² + 11,4 m² upphöjt loft, möblerad' },
+    news: { en: 'The loft is now a raised floor about 1 m up, and the flat is furnished.', sv: 'Loftet är nu ett upphöjt golv cirka 1 m upp, och lägenheten är möblerad.' } },
   { id: 'lund', make: lundFlat, title: { en: '2 rooms, furnished', sv: '2 rok, möblerad' }, sub: { en: '66.6 m², walk-in closet and bay window', sv: '66,6 m², klädkammare och burspråk' } },
 ];
 export const templateById = (id) => TEMPLATES.find((q) => q.id === id);

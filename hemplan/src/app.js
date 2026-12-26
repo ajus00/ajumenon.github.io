@@ -1,8 +1,8 @@
 // Hemplan: UI glue between the plan editor, the 3D view, the catalogue and the panels.
 import { t, setLang, getLang } from './i18n.js';
 import { CATALOG, STORES, CATS, CHECKED, byId, defaultBulb } from './catalog.js';
-import { analyzeFloor, homeArea, itemCorners, wallLen, wallDir, dist, uid, polyArea, projT } from './geom.js';
-import { newProject, newFloor, newLoft, mkItem, mkWall, History, kvGet, kvSet, baseOf, loftsOf, roomHeight, rescaleFloor, LOFT_SLAB, OPENING_DEFAULTS } from './model.js';
+import { analyzeFloor, homeArea, itemCorners, wallLen, wallDir, dist, uid, polyArea, pointInPoly, projT } from './geom.js';
+import { newProject, newFloor, newLoft, mkItem, mkWall, History, kvGet, kvSet, baseOf, loftsOf, isRaised, raisedOf, layersOf, findItem, roomHeight, rescaleFloor, LOFT_SLAB, OPENING_DEFAULTS } from './model.js';
 import { TEMPLATES, templateById } from './templates.js';
 import { createPlan } from './plan2d.js';
 import { readPhoto, readPlan } from './detect.js';
@@ -39,7 +39,7 @@ function obstacles(f) {
 }
 function analyzeAll() {
   analyses = project.floors.map((f, i) => {
-    if (!f.loft) return analyzeFloor(f, obstacles(f));
+    if (!f.loft) return analyzeFloor(f, obstacles(f), { raised: raisedOf(project, i).map((l) => project.floors[l].loft.pts) });
     const b = project.floors[baseOf(project, i)];                         // a loft: the same walls, cut to its outline
     return analyzeFloor({ ...f, walls: b.walls.concat(f.walls) }, obstacles(f), { outline: f.loft.pts, above: f.loft.z });
   });
@@ -80,6 +80,17 @@ async function busy(text, work) {
 }
 function currentSun() { const p = project.site; return sunPosition(localToUTC(sun.date, sun.hour), p.lat, p.lon); }
 
+// Furniture belongs to the level it stands on: moved across the edge of a raised floor, it goes up or down with it.
+function settle(id) {
+  if (id && curFloor().loft) return;                                       // on a loft's own plan everything stays on the loft
+  const b = baseOf(project, floorIdx), up = raisedOf(project, b), list = id ? [findItem(project, b, id)].filter(Boolean) : layersOf(project, b).flatMap((fi) => project.floors[fi].items.map((it) => ({ it, fi })));
+  for (const { it, fi } of list) {
+    if (/stair/i.test(itemSpec(it, project.custom).model)) continue;
+    const to = up.find((i) => pointInPoly([it.x, it.y], project.floors[i].loft.pts)) ?? b;
+    if (to !== fi) { project.floors[fi].items = project.floors[fi].items.filter((q) => q !== it); project.floors[to].items.push(it); }
+  }
+}
+
 // ------------------------------------------------------------------ editing protocol
 function begin() { hist.push(project); }
 let saveTimer, rebuildTimer;
@@ -117,7 +128,7 @@ function redo() { restore(hist.redo(project)); }
 // ------------------------------------------------------------------ plan editor
 const plan = createPlan($('#plan'), {
   project: () => project, floorIdx: () => floorIdx, analysis: (i) => analyses[i], image: imageOf, t,
-  begin, changed, hint, wallT: () => ui.wallT,
+  begin, changed, hint, settle, wallT: () => ui.wallT,
   select: (s) => { sel = s; renderProps(); if (viewer) viewer.select(s?.kind === 'item' ? s.id : null); updateDraftBar(); },
   calibrate, addLoft, sunAz: () => { const s = currentSun(); return { az: s.az, el: s.el }; },
   planInsets: () => ({ top: isWide() ? 70 : 78, bottom: isWide() ? 20 : $('#size').classList.contains('show') ? $('#size').offsetHeight + 100 : 150 }),
@@ -136,7 +147,7 @@ function setView(v) {
 function makeViewer() {
   try {
     viewer = createViewer($('#view3d'), {
-      onPick: (id, fi) => { if (id) { if (fi !== floorIdx) setFloor(fi); sel = { kind: 'item', id }; plan.setSel(sel); renderProps(); } else { sel = null; plan.setSel(null); renderProps(); } },
+      onPick: (id, fi) => { if (id) { if (!layersOf(project, floorIdx).includes(fi)) setFloor(baseOf(project, floorIdx) === baseOf(project, fi) && isRaised(project.floors[fi]) ? baseOf(project, fi) : fi); sel = { kind: 'item', id }; plan.setSel(sel); renderProps(); } else { sel = null; plan.setSel(null); renderProps(); } },
       roomName: (type) => t('roomTypes.' + type),
       insets: () => (isWide() ? { top: 0.08, bottom: 0.08 } : { top: 0.1, bottom: 0.24 }),
     });
@@ -157,11 +168,11 @@ function pushSun() { if (!viewer) return; const s = currentSun(); viewer.setSun(
 function curFloor() { return project.floors[floorIdx]; }
 function findSel() {
   const fl = curFloor(); if (!sel) return null;
-  if (sel.kind === 'item') return fl.items.find((i) => i.id === sel.id);
+  if (sel.kind === 'item') return findItem(project, floorIdx, sel.id)?.it;
   if (sel.kind === 'wall') return fl.walls.find((w) => w.id === sel.id);
   if (sel.kind === 'opening') { const w = fl.walls.find((q) => q.id === sel.wallId); return w && { w, o: w.openings.find((o) => o.id === sel.id) }; }
   if (sel.kind === 'balcony') return fl.balconies.find((b) => b.id === sel.id);
-  if (sel.kind === 'loft') return fl.loft ? fl : null;
+  if (sel.kind === 'loft') return project.floors.find((f) => f.id === sel.id && f.loft) || null;
   if (sel.kind === 'room') { const A = analyses[floorIdx], r = A.byRid.get(A.grid.at(sel.p[0], sel.p[1])); return r; }
   return null;
 }
@@ -174,7 +185,7 @@ function renderProps(live) {
   let h = '', title = '', sub = '';
   if (sel.kind === 'item') {
     const it = obj, sp = itemSpec(it, project.custom), store = STORES[sp.store]?.name || sp.store || '';
-    title = sp.name; sub = `${store}${sp.price != null && sp.store !== 'FIX' ? ' · ' + kr(sp.price) : ''}${sp.url ? ` · <a href="${esc(sp.url)}" target="_blank" rel="noopener">${getLang() === 'sv' ? 'Öppna' : 'Open'} ↗</a>` : ''}`;
+    title = sp.name; sub = `${store}${sp.price != null && sp.store !== 'FIX' && !it.own ? ' · ' + kr(sp.price) : ''}${sp.url ? ` · <a href="${esc(sp.url)}" target="_blank" rel="noopener">${getLang() === 'sv' ? 'Öppna' : 'Open'} ↗</a>` : ''}`;
     if (sp.note) sub += `<br><small>${esc(sp.note)}</small>`;
     if (!sp.listOnly) {
       h += `<div class="row btns rot"><button data-rot="-90" aria-label="-90">⟲ 90°</button><button data-rot="-15" aria-label="-15">⟲ 15°</button><button data-rot="15" aria-label="15">15° ⟳</button><button data-rot="90" aria-label="90">90° ⟳</button><input type="number" inputmode="decimal" id="pRot" value="${Math.round(it.rot)}" aria-label="${t('rotate')}"><span class="u">°</span></div>`;
@@ -182,6 +193,7 @@ function renderProps(live) {
     } else h += `<div class="row">${field(getLang() === 'sv' ? 'Antal' : 'Quantity', num('pQty', it.qty || 1, 1, 1))}</div>`;
     const lo = lampOutput(it, project.custom);
     if (lo) h += lampControls(it, sp, lo);
+    if (sp.store !== 'FIX') h += `<label class="switch"><input type="checkbox" id="pOwn" ${it.own ? 'checked' : ''}><span>${two('I already have this', 'Jag har den redan')}</span></label>`;
     h += `<div class="row btns"><button id="pDup">${t('dup')}</button>${sp.sink || sp.hob ? `<button id="pMir">${t('flip')} ↔</button>` : ''}<button id="p3d">${t('view3d')}</button><button class="danger" id="pDel">${t('del')}</button></div>`;
   } else if (sel.kind === 'wall') {
     const w = obj; title = t('tWall'); sub = `${wallLen(w).toFixed(2)} m`;
@@ -196,11 +208,12 @@ function renderProps(live) {
     const b = obj; title = t('tBalcony'); sub = `${polyArea(b.pts).toFixed(1)} m²`;
     h += `<div class="row">${field(t('railing') + ' cm', num('pRail', Math.round((b.railing ?? 1.1) * 100), 1, 50, 200))}</div><div class="row btns"><button class="danger" id="pDel">${t('del')}</button></div>`;
   } else if (sel.kind === 'loft') {
-    const l = obj.loft, over = roomHeight(project, floorIdx), a = analyses[floorIdx].rooms.reduce((q, r) => q + r.area, 0); title = obj.name || t('loft'); sub = `${dec(a, 1)} m²`;
-    h += `<div class="row">${field(t('loftLevel') + ' cm', num('pLz', Math.round(l.z * 100), 1, 100, 500))}${field(t('railing') + ' cm', num('pLr', Math.round((l.rail ?? 0.9) * 100), 1, 0, 150))}</div>`;
-    h += `<p class="muted">${two(`Headroom: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m on top.`, `Fri höjd: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m ovanpå.`)}</p><div class="row btns"><button class="danger" id="pDel">${t('del')}</button></div>`;
+    const l = obj.loft, li = project.floors.indexOf(obj), low = isRaised(obj), over = roomHeight(project, li), a = analyses[li].rooms.reduce((q, r) => q + r.area, 0); title = obj.name || t('loft'); sub = `${dec(a, 1)} m²`;
+    h += `<div class="row">${field(t('loftLevel') + ' cm', num('pLz', Math.round(l.z * 100), 1, 20, 500))}${field(t('railing') + ' cm', num('pLr', Math.round((l.rail ?? 0.9) * 100), 1, 0, 150))}${field(two('Ceiling cm', 'Takhöjd cm'), num('pLh', Math.round(project.floors[baseOf(project, li)].height * 100), 1, 200, 600))}</div>`;
+    if (low) h += `<label class="switch"><input type="checkbox" id="pLo" ${l.open ? 'checked' : ''}><span>${two('Open underneath', 'Öppet under')}</span></label>`;
+    h += `<p class="muted">${low ? two(`Raised floor with ${dec(over)} m headroom on top.`, `Upphöjt golv med ${dec(over)} m fri höjd ovanpå.`) : two(`Headroom: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m on top.`, `Fri höjd: ${dec(l.z - LOFT_SLAB)} m under, ${dec(over)} m ovanpå.`)}</p><div class="row btns"><button class="danger" id="pDel">${t('del')}</button></div>`;
   } else if (sel.kind === 'room') {
-    const r = obj; title = roomName(r); sub = `${r.area.toFixed(1)} m²`;
+    const r = obj, up = r.under > 0.05 ? r.under : 0; title = roomName(r); sub = `${(r.area - up).toFixed(1)} m²${up ? two(` + ${up.toFixed(1)} m² raised`, ` + ${up.toFixed(1)} m² upphöjt`) : ''}`;
     const lab = r.label;
     h += `<div class="row">${field(t('name'), `<input id="pName" value="${esc(lab?.name || '')}" placeholder="${esc(t('roomTypes.' + (r.type || 'other')))}">`)}${field(t('type'), `<select id="pRType">${Object.keys(t('roomTypes')).map((k) => `<option value="${k}" ${k === r.type ? 'selected' : ''}>${t('roomTypes.' + k)}</option>`).join('')}</select>`)}</div>`;
     const lx = roomLuxOf(floorIdx, r); if (lx != null) h += `<p class="muted">${t('lux')}: ~${Math.round(lx)} lx</p>`;
@@ -231,11 +244,15 @@ function wireProps(obj) {
   const more = box.querySelector('details.more'); if (more) more.ontoggle = () => { ui.moreOpen = more.open; };
   const del = () => {
     begin(); const fl = curFloor();
-    if (sel.kind === 'item') fl.items = fl.items.filter((i) => i.id !== sel.id);
+    if (sel.kind === 'item') { const q = project.floors[findItem(project, floorIdx, sel.id)?.fi ?? floorIdx]; q.items = q.items.filter((i) => i.id !== sel.id); }
     if (sel.kind === 'wall') fl.walls = fl.walls.filter((w) => w.id !== sel.id);
     if (sel.kind === 'opening') obj.w.openings = obj.w.openings.filter((o) => o.id !== sel.id);
     if (sel.kind === 'balcony') fl.balconies = fl.balconies.filter((b) => b.id !== sel.id);
-    if (sel.kind === 'loft') { const b = baseOf(project, floorIdx); project.floors.splice(floorIdx, 1); sel = null; analyzeAll(); renderFloorSel(); setFloor(b); changed(); return; }
+    if (sel.kind === 'loft') {
+      const li = project.floors.findIndex((f) => f.id === sel.id), b = baseOf(project, li);
+      if (isRaised(project.floors[li])) project.floors[b].items.push(...project.floors[li].items);       // furniture steps down into the room
+      project.floors.splice(li, 1); sel = null; analyzeAll(); renderFloorSel(); setFloor(b); changed(); return;
+    }
     sel = null; plan.setSel(null); changed(); renderProps();
   };
   on('pDel', 'click', del);
@@ -248,7 +265,8 @@ function wireProps(obj) {
     on('pElev', 'change', (e) => commit(() => { it.elev = Math.max(0, (+e.target.value || 0) / 100); }));
     $$('[data-rot]', box).forEach((b) => b.onclick = () => commit(() => { it.rot = (((it.rot + +b.dataset.rot) % 360) + 360) % 360; }));
     on('pMir', 'click', () => commit(() => { it.flip = !it.flip; }));
-    on('pDup', 'click', () => { begin(); const c = JSON.parse(JSON.stringify(it)); c.id = uid(); c.x += 0.3; c.y += 0.3; curFloor().items.push(c); sel = { kind: 'item', id: c.id }; plan.setSel(sel); changed(); });
+    on('pDup', 'click', () => { begin(); const c = JSON.parse(JSON.stringify(it)); c.id = uid(); c.x += 0.3; c.y += 0.3; project.floors[findItem(project, floorIdx, it.id)?.fi ?? floorIdx].items.push(c); settle(c.id); sel = { kind: 'item', id: c.id }; plan.setSel(sel); changed(); });
+    on('pOwn', 'change', (e) => commit(() => { if (e.target.checked) it.own = true; else delete it.own; }));
     on('p3d', 'click', () => { if (view === 'plan') setView(isWide() ? 'split' : '3d'); setTimeout(() => viewer?.focus(it.id), 300); });
     const L = () => (it.light = it.light || {});
     on('lOn', 'change', (e) => { begin(); L().on = e.target.checked; lightsChanged(); });
@@ -283,7 +301,10 @@ function wireProps(obj) {
     on('pHinge', 'click', () => commit(() => { o.hinge = o.hinge ? 0 : 1; }));
   }
   if (sel.kind === 'loft') {
-    on('pLz', 'change', (e) => commit(() => { obj.loft.z = Math.max(1, Math.min(project.floors[baseOf(project, floorIdx)].height - 0.4, (+e.target.value || 210) / 100)); }));
+    const base = project.floors[baseOf(project, project.floors.indexOf(obj))];
+    on('pLz', 'change', (e) => commit(() => setLevel(obj, base, (+e.target.value || 210) / 100)));
+    on('pLh', 'change', (e) => commit(() => { base.height = Math.max(2, obj.loft.z + 0.4, Math.min(6, (+e.target.value || 250) / 100)); }));
+    on('pLo', 'change', (e) => commit(() => { obj.loft.open = e.target.checked; }));
     on('pLr', 'change', (e) => commit(() => { obj.loft.rail = Math.max(0, Math.min(1.5, (+e.target.value || 0) / 100)); }));
   }
   if (sel.kind === 'balcony') on('pRail', 'change', (e) => commit(() => { obj.railing = Math.max(0.5, (+e.target.value || 110) / 100); }));
@@ -294,6 +315,8 @@ function wireProps(obj) {
     on('pRType', 'change', (e) => commit(() => { ensure().type = e.target.value; }));
   }
 }
+// a loft that becomes low enough to be a raised floor takes the furniture under it up on top
+function setLevel(loft, base, z) { loft.loft.z = +Math.max(0.2, Math.min(base.height - 0.4, z)).toFixed(3); if (isRaised(loft)) settle(); }
 function lightsChanged(full, live) {
   if (full) dirty3d = true;
   plan.draw(); viewer?.updateLights();
@@ -314,7 +337,7 @@ function addItem(catId) {
   const extra = {};
   if (c.light) extra.light = { on: true, dim: 1, kelvin: 2700, bulb: c.light.socket !== 'integrated' ? defaultBulb[c.light.socket] : undefined };
   const it = mkItem(catId, +x.toFixed(3), +y.toFixed(3), 0, extra);
-  curFloor().items.push(it);
+  curFloor().items.push(it); settle(it.id);
   sel = { kind: 'item', id: it.id };
   closeSheets();
   if (view === '3d' && !isWide()) setView('plan');
@@ -432,10 +455,12 @@ function openSize(clash) {
   for (const [i, bt] of [['szArea', 'szUse'], ['szMore', 'szAdd']]) { const el = $('#' + i); if (el) el.onkeydown = (e) => { if (e.key === 'Enter') $('#' + bt).click(); }; }
 }
 function useArea(m2, force) {
+  // the printed area may or may not include a raised floor
+  const up = raisedOf(project, floorIdx).reduce((q, i) => q + analyses[i].rooms.reduce((v, r) => v + r.area, 0), 0);
   if (!(m2 > 5 && m2 < 2000)) { hint(two('Type the area in square metres, for example 41,2.', 'Skriv arean i kvadratmeter, till exempel 41,2.')); return; }
   const fl = curFloor(), now = homeArea(fl, analyses[floorIdx]); if (!(now > 1)) return;
   $('#hint').classList.remove('show');
-  const k = Math.sqrt(m2 / now), im = fl.image, ref = im?.guess && im.guess.by !== 'size' ? (im.s * k) / im.guess.s : 1;
+  const k = Math.sqrt(m2 / (up && Math.abs(m2 - now - up) < Math.abs(m2 - now) ? now + up : now)), im = fl.image, ref = im?.guess && im.guess.by !== 'size' ? (im.s * k) / im.guess.s : 1;
   if (!force && Math.abs(ref - 1) > 0.09) { openSize({ area: m2, k: ref, door: 0.86 * ref }); return; }
   setScale(k);
 }
@@ -460,7 +485,7 @@ function addLoft(pts) {
   const f = newLoft(pts, 2.1), at = bi + loftsOf(project, bi).length + 1; project.floors.splice(at, 0, f);
   analyzeAll(); renderFloorSel(); setTool('select'); setFloor(at);
   sel = { kind: 'loft', id: f.id }; plan.setSel(sel); changed(); renderProps();
-  hint(raised ? two('Loft added. The ceiling was raised to 3.6 m to make room: set the real heights here and under Project.', 'Loft tillagt. Taket höjdes till 3,6 m för att ge plats: ange de riktiga höjderna här och under Projekt.') : two('Loft added. Set its real height here, and add a loft stair from Kitchen & bath.', 'Loft tillagt. Ange den riktiga höjden här och lägg till en lofttrappa från Kök & bad.'), 8000);
+  hint(raised ? two('Loft added, and the ceiling raised to 3.6 m to make room. Set the real heights here: up to 150 cm the loft becomes a raised floor.', 'Loft tillagt, och taket höjt till 3,6 m för att ge plats. Ange de riktiga höjderna här: upp till 150 cm blir loftet ett upphöjt golv.') : two('Loft added. Set its real height here: up to 150 cm it becomes a raised floor. Add a loft stair from Kitchen & bath.', 'Loft tillagt. Ange den riktiga höjden här: upp till 150 cm blir det ett upphöjt golv. Lägg till en lofttrappa från Kök & bad.'), 8000);
 }
 
 // ------------------------------------------------------------------ tools & draft bar
@@ -608,22 +633,22 @@ async function findLocation() {
   } catch (e) { res.innerHTML = `<p class="warnline">${getLang() === 'sv' ? 'Adressökningen fungerade inte just nu. Klistra in koordinater i stället.' : 'Address lookup didn\'t work right now. Paste coordinates instead.'}</p>`; }
 }
 function roomLuxOf(fi, r) {
-  const fl = project.floors[fi], A = analyses[fi]; let lm = 0, any = false;
-  for (const it of fl.items) { const o = lampOutput(it, project.custom); if (!o) continue; if (A.grid.at(it.x, it.y) === r.rid) { lm += o.lumen; any = true; } }
+  const A = analyses[fi]; let lm = 0, any = false;
+  for (const it of layersOf(project, fi).flatMap((i) => project.floors[i].items)) { const o = lampOutput(it, project.custom); if (!o) continue; if (A.grid.at(it.x, it.y) === r.rid) { lm += o.lumen; any = true; } }
   return any ? roomLux(lm, r.area) : null;
 }
 function renderLight() {
-  const fl = curFloor(), A = analyses[floorIdx];
+  const A = analyses[floorIdx];
   $('#scenes').innerHTML = ['morning', 'day', 'evening', 'cosy', 'movie', 'night', 'off'].map((s) => `<button class="chip" data-scene="${s}">${t(s === 'off' ? 'allOff' : 'scene' + s[0].toUpperCase() + s.slice(1))}</button>`).join('');
   $$('#scenes [data-scene]').forEach((b) => b.onclick = () => {
     begin(); applyScene(b.dataset.scene, project.floors, project.custom, (fi, x, y) => { const r = analyses[fi].byRid.get(analyses[fi].grid.at(x, y)); return r?.type || 'other'; });
     lightsChanged(); hint(`${b.textContent}${getLang() === 'sv' ? ' (smarta lampor)' : ' (smart bulbs)'}`);
     if (sun.hour > 9 && sun.hour < 15 && b.dataset.scene !== 'off') hint(getLang() === 'sv' ? 'Tips: sätt tiden till kväll för att se lamporna tydligt.' : 'Tip: set the time to evening to see the lamps clearly.');
   });
-  const lamps = fl.items.map((it) => ({ it, o: lampOutput(it, project.custom) })).filter((q) => q.o);
+  const here = layersOf(project, floorIdx).flatMap((i) => project.floors[i].items), lamps = here.map((it) => ({ it, o: lampOutput(it, project.custom) })).filter((q) => q.o);
   $('#lampList').innerHTML = lamps.length ? lamps.map(({ it, o }) => { const sp = itemSpec(it, project.custom), r = A.byRid.get(A.grid.at(it.x, it.y)); return `<li data-lamp="${it.id}"><label class="switch"><input type="checkbox" ${it.light?.on !== false ? 'checked' : ''}></label><div><b>${esc(sp.name)}</b><small>${r ? esc(roomName(r)) + ' · ' : ''}${Math.round(o.lumen)} lm · ${o.kelvin} K${o.smart !== 'none' ? ' · smart' : ''}</small></div><button class="go" aria-label="edit">›</button></li>`; }).join('') : `<li class="muted">${getLang() === 'sv' ? 'Inga lampor på den här våningen. Lägg till under Katalog > Lampor.' : 'No lamps on this floor. Add some from Catalogue > Lamps.'}</li>`;
   $$('#lampList [data-lamp]').forEach((li) => {
-    const it = fl.items.find((i) => i.id === li.dataset.lamp);
+    const it = here.find((i) => i.id === li.dataset.lamp);
     li.querySelector('input').onchange = (e) => { begin(); it.light = { ...(it.light || {}), on: e.target.checked }; lightsChanged(); };
     li.querySelector('.go').onclick = () => { sel = { kind: 'item', id: it.id }; plan.setSel(sel); closeSheets(); if (view === '3d' && !isWide()) setView('plan'); plan.reveal(it.x, it.y); renderProps(); viewer?.select(it.id); };
   });
@@ -639,7 +664,7 @@ function renderChecks() {
   $('#checkList').innerHTML = [...lastChecks].sort((a, b) => order[a.level] - order[b.level]).map((c, i) => `<li class="${c.level}" data-i="${lastChecks.indexOf(c)}"><i>${icon[c.level]}</i><div><b>${esc(c.title)}</b><small>${esc(c.detail)}</small></div></li>`).join('');
   $$('#checkList [data-i]').forEach((li) => li.onclick = () => {
     const c = lastChecks[+li.dataset.i]; if (!c.where) return;
-    if (c.where.fi !== floorIdx) setFloor(c.where.fi);
+    if (!layersOf(project, floorIdx).includes(c.where.fi)) setFloor(isRaised(project.floors[c.where.fi]) ? baseOf(project, c.where.fi) : c.where.fi);
     closeSheets(); if (view === '3d') setView('plan');
     plan.view.cx = c.where.x; plan.view.cy = c.where.y + (isWide() ? 0 : 1.2); plan.view.z = Math.max(plan.view.z, 70);
     if (c.where.item) { sel = { kind: 'item', id: c.where.item }; plan.setSel(sel); renderProps(); } else plan.draw();
@@ -652,6 +677,7 @@ function listRows() {
   const rows = new Map();
   const add = (c, qty, owner) => { if (!c || c.store === 'FIX' || (c.store === 'OWN' && c.price == null && !c.url && c.cat === 'decor')) return; const k = c.id; const r = rows.get(k) || { c, qty: 0 }; r.qty += qty; rows.set(k, r); void owner; };
   for (const fl of project.floors) for (const it of fl.items) {
+    if (it.own) continue;
     const c = lookup(it.cat, project.custom); add(c, it.qty || 1);
     const sp = c && itemSpec(it, project.custom);
     if (sp?.light && sp.light.socket !== 'integrated' && it.light?.bulb) add(lookup(it.light.bulb, project.custom), sp.light.sockets || 1);
@@ -666,6 +692,8 @@ function renderList() {
     const sub = list.reduce((m, r) => m + (r.c.price || 0) * r.qty, 0); total += sub; unknown += list.filter((r) => r.c.price == null).length;
     html += `<h4><span>${esc(s)}</span><span>${kr(sub)}</span></h4><ul>` + list.map((r) => `<li><div><b>${r.qty > 1 ? r.qty + ' × ' : ''}${esc(r.c.name)}</b><small>${r.c.price == null ? t('notChecked') : kr(r.c.price) + (r.qty > 1 ? ' / st' : '')}</small></div><div class="pr">${r.c.price == null ? '–' : kr(r.c.price * r.qty)}${r.c.url ? `<a href="${esc(r.c.url)}" target="_blank" rel="noopener">↗</a>` : ''}</div></li>`).join('') + '</ul>';
   }
+  const own = project.floors.flatMap((f) => f.items).filter((it) => it.own);
+  if (own.length) html += `<h4><span>${two('You already have', 'Har du redan')}</span><span>–</span></h4><ul>${own.map((it) => `<li><div><b>${esc(itemSpec(it, project.custom).name)}</b></div></li>`).join('')}</ul>`;
   $('#listBody').innerHTML = html || `<p class="muted">${getLang() === 'sv' ? 'Listan är tom. Lägg till möbler från katalogen.' : 'The list is empty. Add furniture from the catalogue.'}</p>`;
   $('#listTotal').textContent = kr(total) + (unknown ? ` + ${unknown} ${getLang() === 'sv' ? 'utan pris' : 'without price'}` : '');
   $('#dockTotal').textContent = kr(total);
@@ -683,10 +711,10 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 function renderProject() {
   $('#projNameIn').value = project.name;
   const fl = curFloor();
-  $('#floorList').innerHTML = project.floors.map((f, i) => `<li><input type="text" value="${esc(f.name)}" placeholder="${esc(floorLabel(i))}" data-fname="${i}" aria-label="${t('floorName')}">${f.loft ? `<label class="f sm"><span>${t('loftLevel')} m</span><input type="number" step="0.05" min="1" max="5" value="${f.loft.z}" data-fz="${i}"></label>` : `<label class="f sm"><span>${t('ceiling')} m</span><input type="number" step="0.05" min="2" max="6" value="${f.height}" data-fh="${i}"></label>`}${f.loft || project.floors.filter((q) => !q.loft).length > 1 ? `<button class="danger sm" data-fdel="${i}">×</button>` : ''}</li>`).join('');
+  $('#floorList').innerHTML = project.floors.map((f, i) => `<li><input type="text" value="${esc(f.name)}" placeholder="${esc(floorLabel(i))}" data-fname="${i}" aria-label="${t('floorName')}">${f.loft ? `<label class="f sm"><span>${t('loftLevel')} m</span><input type="number" step="0.05" min="0.2" max="5" value="${f.loft.z}" data-fz="${i}"></label>` : `<label class="f sm"><span>${t('ceiling')} m</span><input type="number" step="0.05" min="2" max="6" value="${f.height}" data-fh="${i}"></label>`}${f.loft || project.floors.filter((q) => !q.loft).length > 1 ? `<button class="danger sm" data-fdel="${i}">×</button>` : ''}</li>`).join('');
   $$('[data-fname]').forEach((el) => el.onchange = () => { begin(); project.floors[+el.dataset.fname].name = el.value; changed(); renderFloorSel(); });
   $$('[data-fh]').forEach((el) => el.onchange = () => { begin(); project.floors[+el.dataset.fh].height = Math.max(2, Math.min(6, toNum(el.value) || 2.5)); changed(); });
-  $$('[data-fz]').forEach((el) => el.onchange = () => { begin(); const i = +el.dataset.fz; project.floors[i].loft.z = Math.max(1, Math.min(project.floors[baseOf(project, i)].height - 0.4, toNum(el.value) || 2.1)); changed(); });
+  $$('[data-fz]').forEach((el) => el.onchange = () => { begin(); const i = +el.dataset.fz; setLevel(project.floors[i], project.floors[baseOf(project, i)], toNum(el.value) || 2.1); changed(); });
   $$('[data-fdel]').forEach((el) => el.onclick = async () => {
     const i = +el.dataset.fdel; if (!(await ask({ title: two(`Delete ${floorLabel(i)}?`, `Ta bort ${floorLabel(i)}?`), buttons: [['ok', t('del'), true]] }))) return;
     begin(); project.floors.splice(i, project.floors[i].loft ? 1 : 1 + loftsOf(project, i).length); floorIdx = 0; changed(); renderFloorSel(); renderProject(); setFloor(0);
@@ -768,9 +796,9 @@ function wire() {
     if (e.key === 'Escape') { if (plan.tool !== 'select') setTool('select'); else { sel = null; plan.setSel(null); renderProps(); } closeSheets(); }
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel && view !== '3d') { $('#pDel')?.click(); }
     if (sel?.kind === 'item' && view !== '3d') {
-      const it = curFloor().items.find((i) => i.id === sel.id); if (!it) return;
+      const it = findItem(project, floorIdx, sel.id)?.it; if (!it) return;
       const st = e.shiftKey ? 0.1 : 0.01, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
-      if (mv) { e.preventDefault(); begin(); it.x = +(it.x + mv[0]).toFixed(3); it.y = +(it.y + mv[1]).toFixed(3); changed(); }
+      if (mv) { e.preventDefault(); begin(); it.x = +(it.x + mv[0]).toFixed(3); it.y = +(it.y + mv[1]).toFixed(3); settle(it.id); changed(); }
       if (e.key === 'r' || e.key === 'R') { begin(); it.rot = (it.rot + (e.shiftKey ? -90 : 90) + 360) % 360; changed(); }
     }
   });
@@ -789,13 +817,14 @@ function renderTemplates() {
   const h = TEMPLATES.map((q) => `<button data-tpl="${q.id}">${thumb(q.make())}<span><b>${esc(q.title[getLang()])}</b><small>${esc(q.sub[getLang()])}</small></span></button>`).join('');
   $('#startTpl').innerHTML = h; $('#projTpl').innerHTML = h;
 }
-function fromTemplate(q) { const p = q.make(); p.name = q.title[getLang()]; p.tpl = q.id; p.stamp = p.updated; return p; }
-async function openTemplate(id, keepView) {
+function fromTemplate(q) { const p = q.make(); p.name = q.title[getLang()]; p.tpl = q.id; p.tplv = q.v || 1; p.stamp = p.updated; return p; }
+const untouched = (p) => !!p.tpl && p.stamp === p.updated;
+async function openTemplate(id, keepView, news) {
   const q = templateById(id); if (!q) return;
-  const mine = project && (project.floors.some((f) => f.walls.length || f.image)) && !(project.tpl && project.stamp === project.updated);
+  const mine = project && (project.floors.some((f) => f.walls.length || f.image)) && !untouched(project);
   if (mine) {
-    const how = await ask({ title: two(`Open “${q.title.en}”?`, `Öppna ”${q.title.sv}”?`), text: two('It replaces the plan you have open in this browser.', 'Den ersätter planen du har öppen i den här webbläsaren.'), buttons: [['open', two('Open it', 'Öppna'), true], ['save', two('Save mine to a file first', 'Spara min till en fil först')]] });
-    if (!how) return; if (how === 'save') $('#saveBtn').click();
+    const how = await ask({ title: news ? two('This plan has been corrected', 'Den här planen har rättats') : two(`Open “${q.title.en}”?`, `Öppna ”${q.title.sv}”?`), text: (news ? q.news[getLang()] + ' ' : '') + two('It replaces the plan you have open in this browser.', 'Den ersätter planen du har öppen i den här webbläsaren.'), buttons: [['open', two('Open it', 'Öppna'), true], ['save', two('Save mine to a file first', 'Spara min till en fil först')]] });
+    if (!how) { if (news) { project.tplv = q.v; save(); } return; } if (how === 'save') $('#saveBtn').click();
   }
   photo = null; if (project) begin(); const p = fromTemplate(q); setProject(p, keepView); closeSheets(); closeSize();
 }
@@ -815,7 +844,9 @@ async function start() {
   let saved = null;
   try { saved = await kvGet('project'); } catch (e) { /* ignore */ }
   const want = new URLSearchParams(location.search).get('plan'), known = templateById(want);
-  if (saved && saved.floors) project = saved; else { const q = known || TEMPLATES[TEMPLATES.length - 1]; project = fromTemplate(q); }
+  // a copy of a template that was never edited follows corrections to it; an edited copy is only replaced after asking
+  const own = saved?.floors && templateById(saved.tpl), old = own && (saved.tplv || 1) < (own.v || 1);
+  if (old && untouched(saved)) { project = { ...fromTemplate(own), site: saved.site }; save(); } else if (saved && saved.floors) project = saved; else { const q = known || TEMPLATES[TEMPLATES.length - 1]; project = fromTemplate(q); }
   if (!saved) { const m = new Date().getMonth(); if (m >= 9 || m <= 1) sun.hour = 14; }
   analyzeAll(); refreshAll();
   setView(isWide() && !noGL ? 'split' : 'plan');
@@ -824,6 +855,7 @@ async function start() {
   if (want) history.replaceState(null, '', location.pathname);
   const raw = saved && project.floors.find((f) => f.image && !f.image.clean && !f.walls.length);
   if (saved && known) openTemplate(known.id);
+  else if (old && !untouched(project) && own.news) openTemplate(own.id, false, true);
   else if (raw && (await ask({ title: two('Read your plan picture?', 'Läsa din ritning?'), text: two('The picture you uploaded earlier has no walls yet. The app can now read photos of a screen or paper.', 'Bilden du laddade upp tidigare har inga väggar ännu. Appen kan nu läsa foton av en skärm eller ett papper.'), buttons: [['ok', two('Read it', 'Läs den'), true]] }))) { const go = async () => { const im = imageOf(raw); if (!im) return setTimeout(go, 150); begin(); photo = { px: pixels(im), floor: raw.id }; await readPicture(); }; go(); }
   window.__hemplan = { get project() { return project; }, analyses: () => analyses, plan, get viewer() { return viewer; }, setView, setFloor, detect, sun, addItem, uploadImage, useArea, openTemplate, addLoft, openSheet, setTool, calibrate, undo };
 }

@@ -1,6 +1,6 @@
 // 2D plan editor on a canvas: draw and edit walls, openings, rooms, balconies and furniture.
-import { dist, distToSeg, projT, wallDir, wallLen, itemCorners, pointInPoly, uid } from './geom.js';
-import { mkWall, OPENING_DEFAULTS, baseOf, loftsOf, belowOf } from './model.js';
+import { dist, distToSeg, projT, wallDir, wallLen, itemCorners, pointInPoly, openEdges, uid } from './geom.js';
+import { mkWall, OPENING_DEFAULTS, baseOf, loftsOf, belowOf, isRaised, raisedOf, layersOf, findItem, stairLoft } from './model.js';
 import { itemSpec, lampOutput } from './lighting.js';
 
 const ROOM_FILL = { living: '#efe6d6', bedroom: '#e3e9ef', kitchen: '#e9efe3', bath: '#dfecef', hall: '#f1ece4', closet: '#ece8f0', loft: '#efe3d2', storage: '#eeeeea', other: '#f3f1ec', shaft: '#d9d9d6' };
@@ -19,6 +19,11 @@ export function createPlan(canvas, app) {
   const base = () => app.project().floors[baseOf(app.project(), app.floorIdx())];
   // a loft borrows the walls of the room it hangs in
   const allWalls = () => { const f = floor(); return f.loft ? base().walls.concat(f.walls) : f.walls; };
+  // raised floors are edited together with the room: every item in view, and the loft that is selected
+  const itemsHere = () => layersOf(app.project(), app.floorIdx()).flatMap((i) => app.project().floors[i].items);
+  const itemById = (id) => findItem(app.project(), app.floorIdx(), id)?.it;
+  const loftById = (id) => app.project().floors.find((f) => f.id === id && f.loft);
+  const edgesOf = (li) => { const p = app.project(), b = baseOf(p, li), B = p.floors[b]; return openEdges(p.floors[li].loft.pts, B.walls, B.items.filter((it) => itemSpec(it, p.custom).model === 'loftStair' && stairLoft(p, b, it, itemSpec(it, p.custom).d) === li).map((it) => { const sp = itemSpec(it, p.custom); return itemCorners(it.x, it.y, sp.w, sp.d, it.rot); })); };
   const toPlan = (sx, sy) => [(sx - W / 2) / view.z + view.cx, (sy - H / 2) / view.z + view.cy];
   const toScr = (x, y) => [(x - view.cx) * view.z + W / 2, (y - view.cy) * view.z + H / 2];
   const tol = () => 12 / view.z;
@@ -96,6 +101,14 @@ export function createPlan(canvas, app) {
       return;
     }
     if (spec.model === 'rug') { poly(pts); ctx.fillStyle = hex(spec.color, 0.45); ctx.fill(); if (sel) { ctx.lineWidth = 2.5 * px; ctx.strokeStyle = '#e0703c'; ctx.stroke(); } return; }
+    if (spec.model === 'diningSet') {
+      const c = Math.cos(it.rot * deg), s = Math.sin(it.rot * deg), q = (u0, v0, u1, v1) => poly([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [it.x + u * c - v * s, it.y + u * s + v * c]));
+      const tw = spec.w - 0.04, td = Math.max(0.6, spec.d - 0.9), n = Math.max(1, Math.round(tw / 0.65)); ctx.lineWidth = px * 1.1; ctx.strokeStyle = '#59605f'; ctx.fillStyle = '#fff';
+      for (let i = 0; i < n; i++) for (const sg of [-1, 1]) { const u = -tw / 2 + (tw * (i + 0.5)) / n, v = sg * (td / 2 + 0.18); q(u - 0.22, v - 0.22, u + 0.22, v + 0.22); ctx.fill(); ctx.stroke(); }
+      q(-tw / 2, -td / 2, tw / 2, td / 2); ctx.fill(); ctx.stroke();
+      if (sel) { poly(pts); ctx.lineWidth = 2.5 * px; ctx.strokeStyle = '#e0703c'; ctx.stroke(); }
+      nameTag(it, spec); return;
+    }
     if (spec.model === 'curtain') {
       const c = Math.cos(it.rot * deg), s = Math.sin(it.rot * deg), n = Math.max(4, Math.round(spec.w / 0.1));
       ctx.beginPath();
@@ -124,7 +137,9 @@ export function createPlan(canvas, app) {
         line(-w / 2 + 0.05, -d / 2 + 0.6, w / 2 - 0.05, -d / 2 + 0.6); break;
       }
       case 'sofa': rect(-w / 2, -d / 2, w / 2, -d / 2 + 0.2); rect(-w / 2, -d / 2 + 0.2, -w / 2 + 0.16, d / 2); rect(w / 2 - 0.16, -d / 2 + 0.2, w / 2, d / 2); break;
-      case 'diningSet': { const td = Math.max(0.6, d - 0.9); rect(-w / 2 + 0.02, -td / 2, w / 2 - 0.02, td / 2); break; }
+      case 'sofaBed': rect(-w / 2, -d / 2, w / 2, -d / 2 + 0.22); break;
+      case 'tvBench': { const tw = Math.min(1.1, w) / 2; ctx.lineWidth = 0.05; ctx.strokeStyle = '#2b2e31'; line(-tw, -d / 2 + 0.07, tw, -d / 2 + 0.07); break; }
+      case 'bookcase': line(-w / 2, d / 2 - 0.05, w / 2, d / 2 - 0.05); if (spec.doors) line(0, d / 2 - 0.05, 0, d / 2); break;
       case 'wardrobe': case 'tallCabinet': case 'fridge': line(-w / 2, -d / 2, w / 2, d / 2); line(w / 2, -d / 2, -w / 2, d / 2); break;
       case 'kitchenRun': line(-w / 2, d / 2 - 0.05, w / 2, d / 2 - 0.05); { const m = spec.flip ? -1 : 1; if (spec.sink) rect(-m * w * 0.25 - 0.25, -0.2, -m * w * 0.25 + 0.25, 0.2); if (spec.hob) for (const du of [-0.13, 0.13]) for (const dv of [-0.11, 0.11]) { ctx.beginPath(); ctx.arc(...L(m * w * 0.22 + du, dv), 0.08, 0, 7); ctx.stroke(); } } break;
       case 'toilet': ctx.beginPath(); ctx.ellipse(...L(0, 0.08), w * 0.42, d * 0.32, it.rot * deg, 0, 7); ctx.stroke(); break;
@@ -136,13 +151,27 @@ export function createPlan(canvas, app) {
       case 'officeChair': ctx.beginPath(); ctx.arc(it.x, it.y, Math.min(w, d) * 0.35, 0, 7); ctx.stroke(); break;
       default: line(-w / 2 + 0.03, d / 2 - 0.03, w / 2 - 0.03, d / 2 - 0.03);   // front edge
     }
-    if (view.z > 45 && !['plant', 'officeChair', 'hub', 'smokeAlarm'].includes(spec.model) && Math.min(w, d) * view.z > 26) {
-      scrT(); let short = spec.name.replace(/\s*[\d,.]+\s*(×|x)\s*[\d,.]+.*$/, '').split(/[,(+]/)[0].trim();
-      const cr = Math.abs(Math.cos(it.rot * deg)), sr = Math.abs(Math.sin(it.rot * deg)), avail = (w * cr + d * sr) * view.z - 8;
-      ctx.font = '500 10px system-ui, -apple-system, Segoe UI, sans-serif';
-      while (short.length > 3 && ctx.measureText(short).width > avail) short = short.slice(0, -2).trim() + '…';
-      if (ctx.measureText(short).width <= avail) label(short, it.x, it.y, { size: 10, color: '#5b6466', weight: 500 }); planT();
+    nameTag(it, spec);
+  }
+  // the item's name, along its long side when it does not fit across; small furniture stays unnamed until you zoom in
+  function nameTag(it, spec) {
+    const w = spec.w, d = spec.model === 'diningSet' ? Math.max(0.6, spec.d - 0.9) : spec.d, fix = spec.store === 'FIX', z = view.z;       // a dining set is named on the table, not across the chairs
+    if (['plant', 'officeChair', 'hub', 'smokeAlarm', 'loftStair', 'stairs'].includes(spec.model) || (fix ? z <= 45 || Math.min(w, d) * z <= 26 : Math.min(w, d) * z < 11)) return;
+    const full = spec.name.replace(/\s*[\d,.]+\s*(×|x)\s*[\d,.]+.*$/, '').split(/[,(+/]/)[0].trim(), kind = app.t('short.' + spec.model);
+    const c = Math.cos(it.rot * deg), s = Math.sin(it.rot * deg), across = (w * Math.abs(c) + d * Math.abs(s)) * z - 8, tall = (w * Math.abs(s) + d * Math.abs(c)) * z;
+    // clear of the pillows, the sofa back and the screen
+    const v = { bedFrame: 0.3, continentalBed: 0.3, sofaBed: 0.11, sofa: 0.1, tvBench: 0.06 }[spec.model] || 0, clear = Math.max(w, d) * z - (v === 0.3 && d > w ? 0.6 * z : 6);
+    ctx.save(); scrT(); ctx.font = '500 10px system-ui, -apple-system, Segoe UI, sans-serif';
+    let ang = null, text = full;
+    for (const q of fix ? [full] : [full, /^[A-ZÅÄÖÉ]{3,}\b/.exec(full)?.[0], kind.startsWith('short.') ? '' : kind].filter(Boolean)) {
+      const len = ctx.measureText(q).width;
+      if (len <= Math.min(across, s * s > 0.5 ? clear : Infinity) && tall > 12) ang = 0;
+      else if (len <= clear) { ang = ((((w >= d ? it.rot : it.rot + 90) + 90) % 180) + 180) % 180 - 90; if (ang > 89) ang = -90; }
+      if (ang !== null) { text = q; break; }
     }
+    if (ang === null && z > 45 && Math.min(w, d) * z > 26) { while (text.length > 3 && ctx.measureText(text).width > across) text = text.slice(0, -2).trim() + '…'; if (ctx.measureText(text).width <= across) ang = 0; }
+    if (ang !== null) { ctx.translate(...toScr(it.x - v * s, it.y + v * c)); ctx.rotate(ang * deg); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#5b6466'; ctx.fillText(text, 0, 0.5); }
+    ctx.restore(); planT();
   }
   const hex = (n, a) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 
@@ -164,7 +193,7 @@ export function createPlan(canvas, app) {
     const fi = app.floorIdx(), below = fl.loft ? -1 : belowOf(p, fi);
     if (fl.loft) {
       for (const w of base().walls) { ctx.fillStyle = '#a9adab'; for (const [u0, u1] of wallPieces(w)) { poly(quad(w, u0, u1, -w.t / 2, w.t / 2)); ctx.fill(); } }
-      ctx.globalAlpha = 0.45; for (const w of base().walls) for (const o of w.openings || []) if (o.type === 'window') drawOpening(w, o, false); for (const it of base().items) if (itemSpec(it, p.custom).model === 'loftStair') drawItem(it, false); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.45; for (const w of base().walls) for (const o of w.openings || []) if (o.type === 'window') drawOpening(w, o, false); ctx.globalAlpha = 1;
     }
     if (below >= 0) { ctx.strokeStyle = 'rgba(80,90,100,0.35)'; ctx.setLineDash([6 * px, 4 * px]); ctx.lineWidth = px * 1.5; for (const w of p.floors[below].walls) { ctx.beginPath(); ctx.moveTo(...w.a); ctx.lineTo(...w.b); ctx.stroke(); } ctx.setLineDash([]); }
     // rooms
@@ -173,6 +202,10 @@ export function createPlan(canvas, app) {
       ctx.beginPath(); for (const q of r.rects) ctx.rect(q[0], q[1], q[2] - q[0], q[3] - q[1]); ctx.fill(); ctx.globalAlpha = 1;
       if (sel?.kind === 'room' && sel.rid === r.rid) { ctx.fillStyle = 'rgba(224,112,60,0.12)'; ctx.fill(); }
     }
+    if (fl.loft) { ctx.globalAlpha = 0.6; for (const it of base().items) if (itemSpec(it, p.custom).model === 'loftStair') drawItem(it, false); ctx.globalAlpha = 1; }
+    // raised floors of this room
+    const raised = fl.loft ? [] : raisedOf(p, fi);
+    for (const li of raised) { if (img && fl.image.show !== false) ctx.globalAlpha = 0.55; poly(p.floors[li].loft.pts); ctx.fillStyle = '#e4d1b0'; ctx.fill(); ctx.globalAlpha = 1; }
     // balconies
     for (const b of fl.balconies || []) {
       poly(b.pts); ctx.fillStyle = '#e3e1dc'; ctx.fill();
@@ -183,17 +216,25 @@ export function createPlan(canvas, app) {
       poly(b.pts); ctx.lineWidth = px * (sel?.kind === 'balcony' && sel.id === b.id ? 2.5 : 1.5); ctx.strokeStyle = sel?.kind === 'balcony' && sel.id === b.id ? '#e0703c' : '#59605f'; ctx.stroke();
     }
     // items on the floor, under walls
-    const items = [...fl.items].sort((a, b) => zOrder(a) - zOrder(b));
+    const items = [...fl.items, ...raised.flatMap((li) => p.floors[li].items)].sort((a, b) => zOrder(a) - zOrder(b));
     for (const it of items) if (zOrder(it) < 2) drawItem(it, sel?.kind === 'item' && sel.id === it.id);
     // walls
     ctx.fillStyle = '#2b2e31';
     for (const w of fl.walls) for (const [u0, u1] of wallPieces(w)) { poly(quad(w, u0, u1, -w.t / 2, w.t / 2)); ctx.fill(); }
     for (const w of fl.walls) for (const o of w.openings || []) drawOpening(w, o, sel?.kind === 'opening' && sel.id === o.id);
     for (const it of items) if (zOrder(it) >= 2) drawItem(it, sel?.kind === 'item' && sel.id === it.id);
+    // the front of a raised floor, with its railing
+    for (const li of raised) {
+      const L = p.floors[li].loft;
+      for (const [a, b] of edgesOf(li)) {
+        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineWidth = 0.05; ctx.strokeStyle = '#7a5c3a'; ctx.stroke();
+        if ((L.rail ?? 0.9) >= 0.2) { const n = Math.max(1, Math.round(dist(a, b) / 0.5)); ctx.fillStyle = '#2f3235'; for (let k = 0; k <= n; k++) { ctx.beginPath(); ctx.arc(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, 0.035, 0, 7); ctx.fill(); } }
+      }
+    }
     // lofts: outline on their own level, dashed over the room below
     for (const li of fl.loft ? [fi] : loftsOf(p, fi)) {
-      const L = p.floors[li].loft, on = sel?.kind === 'loft' && li === fi;
-      poly(L.pts); ctx.lineWidth = px * (on ? 2.5 : li === fi ? 2 : 1.6); ctx.strokeStyle = on ? '#e0703c' : '#7a5c3a'; if (li !== fi) ctx.setLineDash([7 * px, 5 * px]); ctx.stroke(); ctx.setLineDash([]);
+      const L = p.floors[li].loft, on = sel?.kind === 'loft' && p.floors[li].id === sel.id; if (raised.includes(li) && !on) continue;
+      poly(L.pts); ctx.lineWidth = px * (on ? 2.5 : li === fi ? 2 : 1.6); ctx.strokeStyle = on ? '#e0703c' : '#7a5c3a'; if (li !== fi && !raised.includes(li)) ctx.setLineDash([7 * px, 5 * px]); ctx.stroke(); ctx.setLineDash([]);
       if (on) for (const e of L.pts) { ctx.beginPath(); ctx.arc(e[0], e[1], 6 * px, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#e0703c'; ctx.lineWidth = 2 * px; ctx.stroke(); }
     }
     // selected wall
@@ -224,15 +265,20 @@ export function createPlan(canvas, app) {
     // ---- screen-space labels
     scrT();
     if (A) for (const r of A.rooms) {
-      if (r.area < 1.2) continue;
-      const big = r.area * view.z * view.z > 9000;
+      const area = r.area - (r.under || 0), [lx, ly] = r.at; if (area < 1.2) continue;
+      const big = area * view.z * view.z > 9000;
       const name = r.name || (r.type !== 'other' && r.type !== 'storage' && r.type !== 'shaft' ? app.t('roomTypes.' + r.type) : '');
-      if (name && big) label(name, r.cx, r.cy, { size: 13, weight: 600, dy: -8, halo: true });
-      if (r.area * view.z * view.z > 2500) label(`${r.area.toFixed(1)} m²`, r.cx, r.cy, { size: 11, color: '#5b6466', dy: name && big ? 8 : 0, halo: true });
+      if (name && big) label(name, lx, ly, { size: 13, weight: 600, dy: -8, halo: true });
+      if (area * view.z * view.z > 2500) label(`${area.toFixed(1)} m²`, lx, ly, { size: 11, color: '#5b6466', dy: name && big ? 8 : 0, halo: true });
     }
-    if (!fl.loft) for (const li of loftsOf(p, fi)) { const P = p.floors[li].loft.pts, x = P.reduce((q, e) => q + e[0], 0) / P.length, y = P.reduce((q, e) => q + e[1], 0) / P.length; label(p.floors[li].name || app.t('loft'), x, y, { size: 12, weight: 600, color: '#7a5c3a', halo: true }); }
+    for (const li of raised) {
+      const f = p.floors[li], r = [...(app.analysis(li)?.rooms || [])].sort((a, b) => b.area - a.area)[0]; if (!r) continue;
+      label(f.name || app.t('loft'), r.at[0], r.at[1], { size: 13, weight: 600, dy: -14, halo: true }); label(`${r.area.toFixed(1)} m²`, r.at[0], r.at[1], { size: 11, color: '#5b6466', dy: 1, halo: true });
+      label(`+${f.loft.z.toFixed(2).replace(/0$/, '')} m`, r.at[0], r.at[1], { size: 11, color: '#7a5c3a', dy: 15, halo: true });
+    }
+    if (!fl.loft) for (const li of loftsOf(p, fi)) { if (raised.includes(li)) continue; const P = p.floors[li].loft.pts, x = P.reduce((q, e) => q + e[0], 0) / P.length, y = P.reduce((q, e) => q + e[1], 0) / P.length; label(p.floors[li].name || app.t('loft'), x, y, { size: 12, weight: 600, color: '#7a5c3a', halo: true }); }
     if (sel?.kind === 'wall') { const w = fl.walls.find((q) => q.id === sel.id); if (w) { const [dx, dy] = wallDir(w); label(`${wallLen(w).toFixed(2)} m`, (w.a[0] + w.b[0]) / 2 - dy * (w.t / 2 + 16 / view.z), (w.a[1] + w.b[1]) / 2 + dx * (w.t / 2 + 16 / view.z), { bg: '#e0703c', color: '#fff', size: 11 }); } }
-    if (sel?.kind === 'item') { const it = fl.items.find((q) => q.id === sel.id); if (it) { const sp = itemSpec(it, p.custom); if (!sp.listOnly) label(`${Math.round(sp.w * 100)} × ${Math.round(sp.d * 100)} cm`, it.x, it.y + Math.max(sp.w, sp.d) / 2 + 18 / view.z, { bg: '#e0703c', color: '#fff', size: 11 }); } }
+    if (sel?.kind === 'item') { const it = itemById(sel.id); if (it) { const sp = itemSpec(it, p.custom); if (!sp.listOnly) label(`${Math.round(sp.w * 100)} × ${Math.round(sp.d * 100)} cm`, it.x, it.y + Math.max(sp.w, sp.d) / 2 + 18 / view.z, { bg: '#e0703c', color: '#fff', size: 11 }); } }
     if (st.draft.length && hov && st.tool === 'tWall') { const a = st.draft[st.draft.length - 1]; label(`${dist(a, hov.p).toFixed(2)} m`, (a[0] + hov.p[0]) / 2, (a[1] + hov.p[1]) / 2 - 14 / view.z, { bg: 'rgba(224,112,60,0.95)', color: '#fff', size: 11 }); }
     if (st.measure.length) { const m = [...st.measure]; if (m.length === 1 && hov) m.push(hov.p); if (m[1]) label(`${dist(m[0], m[1]).toFixed(2)} m`, (m[0][0] + m[1][0]) / 2, (m[0][1] + m[1][1]) / 2 - 14 / view.z, { bg: '#1f8a70', color: '#fff', size: 11 }); }
     // compass with sun
@@ -256,8 +302,8 @@ export function createPlan(canvas, app) {
     const fl = floor(), T = tol(), sel = st.sel;
     if (sel?.kind === 'wall') { const w = fl.walls.find((q) => q.id === sel.id); if (w) for (const e of ['a', 'b']) if (dist(p, w[e]) < T * 1.6) return { kind: 'node', id: w.id, end: e }; }
     if (sel?.kind === 'balcony') { const b = fl.balconies.find((q) => q.id === sel.id); if (b) for (let i = 0; i < b.pts.length; i++) if (dist(p, b.pts[i]) < T * 1.5) return { kind: 'bnode', id: b.id, i }; }
-    if (sel?.kind === 'loft' && fl.loft) for (let i = 0; i < fl.loft.pts.length; i++) if (dist(p, fl.loft.pts[i]) < T * 1.6) return { kind: 'lnode', id: fl.id, i };
-    const items = [...fl.items].filter((it) => !itemSpec(it, app.project().custom).listOnly).sort((a, b) => zOrder(b) - zOrder(a));
+    const on = sel?.kind === 'loft' && loftById(sel.id); if (on) for (let i = 0; i < on.loft.pts.length; i++) if (dist(p, on.loft.pts[i]) < T * 1.6) return { kind: 'lnode', id: on.id, i };
+    const items = itemsHere().filter((it) => !itemSpec(it, app.project().custom).listOnly).sort((a, b) => zOrder(b) - zOrder(a));
     for (const it of items) {
       const sp = itemSpec(it, app.project().custom);
       const pts = itemCorners(it.x, it.y, Math.max(sp.w, T * 1.5), Math.max(sp.d, T * 1.5), it.rot);
@@ -272,6 +318,7 @@ export function createPlan(canvas, app) {
     for (const it of items) { const sp = itemSpec(it, app.project().custom); if (sp.model === 'rug' && pointInPoly(p, itemCorners(it.x, it.y, sp.w, sp.d, it.rot))) return { kind: 'item', id: it.id }; }
     for (const b of fl.balconies || []) if (pointInPoly(p, b.pts)) return { kind: 'balcony', id: b.id };
     if (fl.loft) return pointInPoly(p, fl.loft.pts) ? { kind: 'loft', id: fl.id } : null;
+    for (const li of raisedOf(app.project(), app.floorIdx())) { const f = app.project().floors[li]; if (pointInPoly(p, f.loft.pts)) return { kind: 'loft', id: f.id }; }
     const A = an(); const rid = A?.grid?.at(p[0], p[1]);
     if (rid > 0) return { kind: 'room', rid, p };
     return null;
@@ -282,7 +329,7 @@ export function createPlan(canvas, app) {
     let best = null, bd = T;
     for (const w of walls) for (const e of [w.a, w.b]) { if (exclude?.includes(e)) continue; const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
     for (const q of st.draft) { const d = dist(p, q); if (d < bd) { bd = d; best = q.slice(); } }
-    if (fl.loft) for (const e of fl.loft.pts) { if (exclude?.includes(e)) continue; const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
+    for (const li of layersOf(app.project(), app.floorIdx())) for (const e of app.project().floors[li].loft?.pts || []) { if (exclude?.includes(e)) continue; const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
     for (const b of fl.balconies || []) for (const e of b.pts) { const d = dist(p, e); if (d < bd) { bd = d; best = e.slice(); } }
     if (best) return { p: best, snap: true };
     let q = p.slice();
@@ -306,7 +353,7 @@ export function createPlan(canvas, app) {
   }
   // push an item against nearby walls (back or side to the wall face)
   function snapItem(it, p) {
-    const sp = itemSpec(it, app.project().custom), walls = allWalls();
+    const P = app.project(), fi = app.floorIdx(), sp = itemSpec(it, P.custom), walls = allWalls().concat((P.floors[fi].loft ? (isRaised(P.floors[fi]) ? [fi] : []) : sp.model === 'loftStair' ? [] : raisedOf(P, fi)).flatMap(edgesOf).map(([a, b]) => ({ a, b, t: 0.05 })));
     let x = p[0], y = p[1];
     if (sp.mount === 'ceiling') return [x, y];
     for (let pass = 0; pass < 2; pass++) {
@@ -410,7 +457,7 @@ export function createPlan(canvas, app) {
     ptrs.set(e.pointerId, { sx, sy, x0: sx, y0: sy, t: performance.now() });
     if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
-      if (st.drag?.started && st.drag.kind !== 'pan') app.endEdit?.();
+      if (st.drag?.started && st.drag.kind !== 'pan') { if (st.drag.kind === 'item') app.settle(st.drag.target.id); app.changed(); }
       st.drag = null;
       st.pinch = { d0: Math.hypot(a.sx - b.sx, a.sy - b.sy), z0: view.z, mid: toPlan((a.sx + b.sx) / 2, (a.sy + b.sy) / 2) };
       return;
@@ -445,7 +492,7 @@ export function createPlan(canvas, app) {
     const fl = floor();
     if (D.kind === 'pan') { view.cx = D.view0.cx - (sx - P.x0) / view.z; view.cy = D.view0.cy - (sy - P.y0) / view.z; draw(); return; }
     if (D.kind === 'item') {
-      const it = fl.items.find((q) => q.id === D.target.id); if (!it) return;
+      const it = itemById(D.target.id); if (!it) return;
       if (!D.off) D.off = [it.x - D.start[0], it.y - D.start[1]];
       const raw = [p[0] + D.off[0], p[1] + D.off[1]], s = e.altKey ? raw : snapItem(it, raw);
       it.x = +s[0].toFixed(3); it.y = +s[1].toFixed(3);
@@ -479,7 +526,7 @@ export function createPlan(canvas, app) {
       const b = fl.balconies.find((q) => q.id === D.target.id); if (!b) return;
       const s = snapPoint(p, null, [b.pts[D.target.i]]); b.pts[D.target.i] = s.p; app.changed({ live: true }); return;
     }
-    if (D.kind === 'lnode' && fl.loft) { const P = fl.loft.pts, s = snapPoint(p, null, [P[D.target.i]]); P[D.target.i] = [+s.p[0].toFixed(3), +s.p[1].toFixed(3)]; st.hover = s; app.changed({ live: true }); return; }
+    if (D.kind === 'lnode' && loftById(D.target.id)) { const P = loftById(D.target.id).loft.pts, s = snapPoint(p, null, [P[D.target.i]]); P[D.target.i] = [+s.p[0].toFixed(3), +s.p[1].toFixed(3)]; st.hover = s; app.changed({ live: true }); return; }
     if (D.kind === 'balcony') {
       const b = fl.balconies.find((q) => q.id === D.target.id); if (!b) return;
       if (!D.orig) D.orig = b.pts.map((q) => q.slice());
@@ -491,7 +538,7 @@ export function createPlan(canvas, app) {
     if (st.pinch) { if (ptrs.size < 2) st.pinch = null; st.drag = null; return; }
     const D = st.drag; st.drag = null;
     if (!P || !D) return;
-    if (D.started) { st.hover = null; if (D.kind !== 'pan') app.changed(); return; }
+    if (D.started) { st.hover = null; if (D.kind === 'item') app.settle(D.target.id); if (D.kind === 'lnode') app.settle(); if (D.kind !== 'pan') app.changed(); return; }
     if (e.type === 'pointercancel') return;
     tapTool(toPlan(P.sx, P.sy));
   };

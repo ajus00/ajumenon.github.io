@@ -1,9 +1,9 @@
 // Plan checks against Swedish rules and common guidance. Boverket's new building rules apply from
 // 1 July 2025 (BBR fully repealed 1 Oct 2026). Many old BBR numbers are no longer requirements but are
 // still the usual benchmark, so they are shown as guidance, not as pass/fail law.
-import { wallDir, wallLen, itemCorners, distToSeg, pointInPoly } from './geom.js';
+import { wallDir, itemCorners, distToSeg, pointInPoly } from './geom.js';
 import { itemSpec } from './lighting.js';
-import { roomHeight, loftsOf, LOFT_SLAB } from './model.js';
+import { roomHeight, loftsOf, isRaised, raisedOf, baseOf, stairLoft, LOFT_SLAB } from './model.js';
 
 export const SOURCES = [
   { id: 'new', label: 'Boverket: the new building rules (from 1 July 2025)', url: 'https://www.boverket.se/sv/PBL-kunskapsbanken/regler-om-byggande/nya-byggregler/' },
@@ -25,6 +25,8 @@ const T = {
     loftOver: (n, h) => `${n}: ${h.toFixed(2)} m headroom on top`, loftOverOk: 'At least 1.90 m, so it counts as measured floor area.', loftOverLow: 'Under 1.90 m, so it does not count as measured floor area. Fine for sleeping, not for standing.',
     loftUnder: (n, h) => `${n}: ${h.toFixed(2)} m headroom under it`, loftUnderOk: 'At or above 2.10 m, the old BBR value where you need to stand.', loftUnderLow: 'Under 2.10 m, the old BBR value where you need to stand. Below 1.90 m the floor under the loft is left out of the measured area.',
     loftStair: (n) => `${n}: no stair`, loftStairD: 'Add one from Kitchen & bath > Loft stair on the floor below.',
+    clashUp: (n) => `${n} is partly under the raised floor`, clashUpD: 'Move it so it stands clear of the platform, or drag it all the way onto it.',
+    clashEdge: (n) => `${n} hangs over the edge of the raised floor`, clashEdgeD: 'Move it so it stands on the platform and leaves the stair opening free.',
     stairs: 'More than one floor but no stair', stairsD: 'Add a stair from Kitchen & bath > Straight stair. Indoor stairs need handrails at about 0.9 m.',
     clashWall: (n) => `${n} overlaps a wall`, clashWallD: 'Move or rotate it so it fits inside the room.',
     clashDoor: (n) => `${n} is in a door's swing`, clashDoorD: 'The door cannot open fully.',
@@ -43,6 +45,8 @@ const T = {
     loftOver: (n, h) => `${n}: ${h.toFixed(2)} m fri höjd ovanpå`, loftOverOk: 'Minst 1,90 m, så ytan räknas som mätvärd area.', loftOverLow: 'Under 1,90 m, så ytan räknas inte som mätvärd area. Bra för att sova, inte för att stå.',
     loftUnder: (n, h) => `${n}: ${h.toFixed(2)} m fri höjd under`, loftUnderOk: 'Minst 2,10 m, det gamla BBR-måttet där ståhöjd behövs.', loftUnderLow: 'Under 2,10 m, det gamla BBR-måttet där ståhöjd behövs. Under 1,90 m räknas golvet under loftet inte in i arean.',
     loftStair: (n) => `${n}: ingen trappa`, loftStairD: 'Lägg till en under Kök & bad > Loft stair på våningen under.',
+    clashUp: (n) => `${n} står delvis under det upphöjda golvet`, clashUpD: 'Flytta den så att den går fri, eller dra upp den helt på plattformen.',
+    clashEdge: (n) => `${n} sticker ut över kanten på det upphöjda golvet`, clashEdgeD: 'Flytta den så att den står på plattformen och lämnar trapphålet fritt.',
     stairs: 'Flera våningar men ingen trappa', stairsD: 'Lägg till en trappa under Kök & bad > Rak trappa. Trappor inomhus behöver ledstänger på cirka 0,9 m.',
     clashWall: (n) => `${n} går in i en vägg`, clashWallD: 'Flytta eller vrid den så att den får plats i rummet.',
     clashDoor: (n) => `${n} står i en dörrs slagyta`, clashDoorD: 'Dörren kan inte öppnas helt.',
@@ -58,6 +62,16 @@ function overlap(A, B, margin = 0.01) {
   }
   return true;
 }
+const skip = (it, sp) => sp.listOnly || sp.mount === 'ceiling' || sp.mount === 'wall' || ['rug', 'curtain', 'officeChair'].includes(sp.model) || (it.elev || 0) > 0.3;
+// does an item stand in a wall? Low furniture under a window sill is fine. z: height of the level it stands on
+function hitsWall(walls, it, sp, pts, z = 0) {
+  return walls.some((w) => {
+    const [dx, dy] = wallDir(w), nx = -dy, ny = dx, h = w.t / 2 - 0.01, q = [[w.a[0] + nx * h, w.a[1] + ny * h], [w.b[0] + nx * h, w.b[1] + ny * h], [w.b[0] - nx * h, w.b[1] - ny * h], [w.a[0] - nx * h, w.a[1] - ny * h]];
+    if (!overlap(pts, q, 0.02)) return false;
+    const u = (it.x - w.a[0]) * dx + (it.y - w.a[1]) * dy;
+    return !(w.openings || []).some((o) => Math.abs(u - o.pos) < o.w / 2 && o.type === 'window' && z + sp.h < (o.sill || 0));
+  });
+}
 const convexParts = (pts) => { if (pts.length <= 4) return [pts]; const out = []; for (let i = 1; i < pts.length - 1; i++) out.push([pts[0], pts[i], pts[i + 1]]); return out; };
 
 export function runChecks(project, analyses, lang, nameOf, floorName = (i) => project.floors[i].name || `Floor ${i + 1}`) {
@@ -69,7 +83,14 @@ export function runChecks(project, analyses, lang, nameOf, floorName = (i) => pr
     if (fl.loft) {
       const over = roomHeight(project, fi), under = fl.loft.z - LOFT_SLAB, c = fl.loft.pts.reduce((q, p) => [q[0] + p[0] / fl.loft.pts.length, q[1] + p[1] / fl.loft.pts.length], [0, 0]), where = { fi, x: c[0], y: c[1] };
       push(over >= 1.9 ? 'ok' : 'info', L.loftOver(fname, over), over >= 1.9 ? L.loftOverOk : L.loftOverLow, where, 'area');
-      push(under >= 2.1 ? 'ok' : 'info', L.loftUnder(fname, under), under >= 2.1 ? L.loftUnderOk : L.loftUnderLow, where, 'height');
+      if (!isRaised(fl)) push(under >= 2.1 ? 'ok' : 'info', L.loftUnder(fname, under), under >= 2.1 ? L.loftUnderOk : L.loftUnderLow, where, 'height');
+      const b = baseOf(project, fi), stairs = project.floors[b].items.map((it) => [it, itemSpec(it, project.custom)]).filter(([it, sp]) => sp.model === 'loftStair' && stairLoft(project, b, it, sp.d) === fi).map(([it, sp]) => itemCorners(it.x, it.y, sp.w, sp.d, it.rot));
+      for (const it of fl.items) {
+        const sp = itemSpec(it, project.custom); if (skip(it, sp)) continue;
+        const pts = itemCorners(it.x, it.y, sp.w, sp.d, it.rot), at = { fi, x: it.x, y: it.y, item: it.id };
+        if (hitsWall(project.floors[b].walls, it, sp, pts, fl.loft.z)) push('warn', L.clashWall(sp.name), L.clashWallD, at);
+        else if (pts.some((p) => !pointInPoly([p[0] + (it.x - p[0]) * 0.04, p[1] + (it.y - p[1]) * 0.04], fl.loft.pts)) || stairs.some((q) => overlap(pts, q, 0.03))) push('warn', L.clashEdge(sp.name), L.clashEdgeD, at);
+      }
       return;
     }
     for (const l of loftsOf(project, fi)) if (!fl.items.some((it) => itemSpec(it, project.custom).model === 'loftStair')) push('warn', L.loftStair(floorName(l)), L.loftStairD, null, 'new');
@@ -116,8 +137,7 @@ export function runChecks(project, analyses, lang, nameOf, floorName = (i) => pr
     // balconies
     for (const b of fl.balconies || []) { const h = b.railing ?? 1.1; const c = b.pts.reduce((s, p) => [s[0] + p[0] / b.pts.length, s[1] + p[1] / b.pts.length], [0, 0]); push(h >= 1.1 ? 'ok' : 'warn', L.rail(h), h >= 1.1 ? L.railOk : L.railLow, { fi, x: c[0], y: c[1] }, 'new'); }
     // clashes
-    const wallPolys = fl.walls.map((w) => { const [dx, dy] = wallDir(w), nx = -dy, ny = dx, h = w.t / 2 - 0.01, Lw = wallLen(w); return { w, pts: [[w.a[0] + nx * h, w.a[1] + ny * h], [w.b[0] + nx * h, w.b[1] + ny * h], [w.b[0] - nx * h, w.b[1] - ny * h], [w.a[0] - nx * h, w.a[1] - ny * h]], Lw }; });
-    const swings = [];
+    const platforms = raisedOf(project, fi).filter((i) => !project.floors[i].loft.open).map((i) => project.floors[i].loft.pts), swings = [];
     for (const w of fl.walls) for (const o of w.openings || []) {
       if (!['door', 'balconyDoor'].includes(o.type)) continue;
       const [dx, dy] = wallDir(w), nx = -dy, ny = dx, s = o.side || 1, hu = o.hinge ? o.pos + o.w / 2 : o.pos - o.w / 2, ou = o.hinge ? -1 : 1;
@@ -127,10 +147,10 @@ export function runChecks(project, analyses, lang, nameOf, floorName = (i) => pr
     }
     for (const it of fl.items) {
       const sp = itemSpec(it, project.custom);
-      if (sp.listOnly || sp.mount === 'ceiling' || sp.mount === 'wall' || ['rug', 'curtain', 'officeChair'].includes(sp.model) || (it.elev || 0) > 0.3) continue;
+      if (skip(it, sp)) continue;
       const pts = itemCorners(it.x, it.y, sp.w, sp.d, it.rot), where = { fi, x: it.x, y: it.y, item: it.id };
-      if (wallPolys.some((wp) => { const ops = wp.w.openings || []; if (!overlap(pts, wp.pts, 0.02)) return false; return !ops.some((o) => { const [dx, dy] = wallDir(wp.w), u = (it.x - wp.w.a[0]) * dx + (it.y - wp.w.a[1]) * dy; return Math.abs(u - o.pos) < o.w / 2 && o.type === 'window' && sp.h < (o.sill || 0); }); }))
-        push('warn', L.clashWall(sp.name), L.clashWallD, where);
+      if (hitsWall(fl.walls, it, sp, pts)) push('warn', L.clashWall(sp.name), L.clashWallD, where);
+      else if (sp.model !== 'loftStair' && platforms.some((q) => convexParts(q).some((part) => overlap(pts, part, 0.03)))) push('warn', L.clashUp(sp.name), L.clashUpD, where);
       else if (swings.some((sw) => convexParts(sw).some((part) => overlap(pts, part, 0.03)))) push('warn', L.clashDoor(sp.name), L.clashDoorD, where);
     }
   });

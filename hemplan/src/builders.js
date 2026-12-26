@@ -70,7 +70,7 @@ const B = {
     for (let i = 0; i < doors; i++) box(g, 0.012, 0.16, 0.02, metal(), -w / 2 + (w * (i + (i % 2 ? 0.12 : 0.88))) / doors, h * 0.52, d / 2 + 0.01, false);
     return solid(g, w, d);
   },
-  bookcase({ w, d, h, color }) {
+  bookcase({ w, d, h, color, doors }) {
     const g = new THREE.Group(), wm = mat(color, { roughness: 0.55 });
     for (const s of [-1, 1]) box(g, 0.018, h, d, wm, s * (w / 2 - 0.009), 0, 0);
     box(g, w, 0.018, d, wm, 0, h - 0.018, 0); box(g, w, 0.06, d, wm, 0, 0, 0);
@@ -83,6 +83,16 @@ const B = {
       let x = -w / 2 + 0.03; const end = i % 2 ? w * 0.1 : w / 2 - 0.05;
       while (x < end) { const bw = 0.025 + rnd() * 0.03, bh = 0.2 + rnd() * 0.1; box(g, bw, bh, d * 0.7, mat(cols[Math.floor(rnd() * cols.length)], { roughness: 0.8 }), x + bw / 2, y0, 0.01, false); x += bw + 0.003; }
     });
+    if (doors) {                                                           // solid panels below, glass above
+      const y1 = h * 0.42, glass = new THREE.MeshStandardMaterial({ color: 0xdfeef5, transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false }), dw = w / 2 - 0.004, z = d / 2 + 0.008;
+      for (const s of [-1, 1]) {
+        const x = (s * w) / 4;
+        box(g, dw, y1 - 0.02, 0.016, wm, x, 0.01, z);
+        for (const [bw, bh, bx, by] of [[dw, 0.06, 0, y1], [dw, 0.06, 0, h - 0.07], [0.06, h - y1 - 0.01, -dw / 2 + 0.03, y1], [0.06, h - y1 - 0.01, dw / 2 - 0.03, y1]]) box(g, bw, bh, 0.016, wm, x + bx, by, z);
+        box(g, dw - 0.12, h - y1 - 0.13, 0.004, glass, x, y1 + 0.06, z, false);
+        cyl(g, 0.008, 0.008, 0.02, metal(), s * 0.03, y1 + 0.1, z + 0.012, 8).rotation.x = Math.PI / 2;
+      }
+    }
     return solid(g, w, d);
   },
   cubeShelf({ w, d, h, color, cols = 2, rows = 2 }) {
@@ -136,6 +146,18 @@ const B = {
     rbox(g, 0.42, 0.36, 0.13, 0.06, mat(0xc9a06a, { roughness: 1 }), -w / 4, 0.42, -d / 2 + 0.26).rotation.x = -0.2;
     return solid(g, w, d);
   },
+  // folds down at the back; no armrests, wooden legs
+  sofaBed({ w, d, h, color }) {
+    const g = new THREE.Group(), f = mat(color, { roughness: 0.97 }), fl = mat(new THREE.Color(color).multiplyScalar(1.07).getHex(), { roughness: 0.97 }), leg = mat(C.oak, { roughness: 0.6 }), half = (w - 0.02) / 2;
+    for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) for (const z of [-d / 2 + 0.22, d / 2 - 0.1]) cyl(g, 0.022, 0.015, 0.2, leg, x, 0, z, 10);
+    box(g, w - 0.08, 0.05, d - 0.2, leg, 0, 0.17, 0.05);
+    for (const s of [-1, 1]) {
+      rbox(g, half, 0.18, d - 0.2, 0.05, fl, s * (half / 2 + 0.005), 0.22, 0.1);
+      const b = rbox(g, half, h - 0.36, 0.17, 0.06, f, s * (half / 2 + 0.005), 0.36, -d / 2 + 0.16); b.rotation.x = -0.16;
+    }
+    rbox(g, 0.42, 0.34, 0.13, 0.06, mat(0xc9a06a, { roughness: 1 }), -w / 3, 0.4, -d / 2 + 0.34).rotation.x = -0.25;
+    return solid(g, w, d);
+  },
   lackTable({ w, d, h, color }) {
     const g = new THREE.Group(), wm = mat(color, { roughness: 0.45 }), lw = 0.05;
     box(g, w, 0.05, d, wm, 0, h - 0.05, 0);
@@ -151,7 +173,7 @@ const B = {
     box(g, w - 0.08, 0.02, d - 0.04, wm, 0, 0.1, 0);
     box(g, 0.24, 0.015, 0.16, mat(0x1d1d1d), 0, h, 0, false);
     box(g, 0.04, 0.08, 0.03, mat(0x1d1d1d), 0, h + 0.01, -0.02, false);
-    box(g, Math.min(1.1, w), 0.55, 0.035, mat(0x101215, { roughness: 0.25, emissive: 0x0b1620, emissiveIntensity: 0.5 }), 0, h + 0.07, -0.02);
+    box(g, Math.min(1.1, w), Math.min(1.1, w) * 0.57, 0.035, mat(0x101215, { roughness: 0.25, emissive: 0x0b1620, emissiveIntensity: 0.5 }), 0, h + 0.07, -0.02);
     return solid(g, w, d);
   },
   diningSet({ w, d, color, chairColor = 0xb5412f }) {
@@ -333,13 +355,17 @@ const B = {
     cyl(g, 0.012, 0.012, 1.1, metal(), -w / 2 + 0.05, 1.0, d / 2 - 0.05); cyl(g, 0.09, 0.09, 0.015, metal(), -w / 2 + 0.2, 2.05, d / 2 - 0.2);
     return solid(g, w, d);
   },
-  // steep open stair to a loft: starts at +z, arrives at -z
+  // stair to a loft: starts at +z, arrives at -z. Up to a raised floor it climbs in ordinary steps, up to a high loft it is steep and open.
   loftStair({ w, d, h, color }) {
-    const g = new THREE.Group(), n = Math.max(4, Math.round(h / 0.235)), wm = mat(color, { roughness: 0.6 }), len = Math.hypot(d, h), ang = Math.atan2(h, d);
-    for (let i = 1; i < n; i++) box(g, w - 0.06, 0.03, 0.2, wm, 0, (h * i) / n - 0.03, d / 2 - (d * i) / n + 0.03);
-    for (const s of [-1, 1]) { const r = box(g, 0.035, 0.16, len, wm, s * (w / 2 - 0.018), 0, 0); r.position.y = h / 2 - 0.05; r.rotation.x = ang; }
-    const rail = mat(0x33373a, { metalness: 0.5, roughness: 0.4 }), r = box(g, 0.035, 0.035, len * 0.92, rail, w / 2 - 0.018, 0, 0); r.position.y = h / 2 + 0.72; r.rotation.x = ang;
-    for (const f of [0.12, 0.5, 0.88]) box(g, 0.025, 0.74, 0.025, rail, w / 2 - 0.018, h * f, d / 2 - d * f);
+    const g = new THREE.Group(), low = h <= 1.5, n = low ? Math.max(2, Math.round(h / 0.17)) : Math.max(4, Math.round(h / 0.235)), run = d / (n - 1), wm = mat(color, { roughness: 0.6 }), len = Math.hypot(d, h), ang = Math.atan2(h, d);
+    if (low) for (let i = 1; i < n; i++) { box(g, w - 0.05, 0.04, run + 0.02, wm, 0, (h * i) / n - 0.04, d / 2 - run * (i - 0.5) + 0.01); box(g, w - 0.05, h / n - 0.04, 0.018, mat(0xe9e4da, { roughness: 0.85 }), 0, (h * (i - 1)) / n, d / 2 - run * (i - 1) - 0.01); }
+    else for (let i = 1; i < n; i++) box(g, w - 0.06, 0.03, 0.2, wm, 0, (h * i) / n - 0.03, d / 2 - (d * i) / n + 0.03);
+    for (const s of [-1, 1]) {
+      if (low) { const sh = new THREE.Shape([[-d / 2, 0], [d / 2, 0], [d / 2, h / n + 0.02], [-d / 2 + 0.01, h], [-d / 2, h]].map(([z, y]) => new THREE.Vector2(z, y))), side = add(g, new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }), wm, s * (w / 2 - 0.015) + 0.015, 0, 0); side.rotation.y = -Math.PI / 2; }
+      else { const r = box(g, 0.035, 0.16, len, wm, s * (w / 2 - 0.018), 0, 0); r.position.y = h / 2 - 0.05; r.rotation.x = ang; }
+    }
+    const rail = mat(0x33373a, { metalness: 0.5, roughness: 0.4 }), up = low ? 0.88 : 0.72, r = box(g, 0.035, 0.035, len * (low ? 1 : 0.92), rail, w / 2 - 0.018, 0, 0); r.position.y = h / 2 + up; r.rotation.x = ang;
+    for (const f of low ? [0.03, 0.5, 0.97] : [0.12, 0.5, 0.88]) box(g, 0.025, up + 0.02, 0.025, rail, w / 2 - 0.018, h * f, d / 2 - d * f);
     return solid(g, w, d);
   },
   stairs({ w, d, h, color }) {
