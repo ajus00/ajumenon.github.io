@@ -262,6 +262,8 @@ input[type=checkbox],input[type=radio]{width:20px;min-height:20px;accent-color:v
 
 /* platform share button, drawn by the page (ui claims all) */
 .nav-end{display:flex;align-items:center;gap:14px}
+#navfood{display:inline-flex;align-items:center;min-height:44px;font-weight:500}
+@media(max-width:412px){.nav:has(#navfood:not([hidden])) .brand{font-size:0;gap:0}}
 @media(max-width:900px){.nav-end{margin-left:auto}}
 claude-share{--claude-height:38px;--claude-radius:999px;--claude-font-family:var(--font);--claude-color:var(--accent);--claude-background:var(--accent-soft)}
 @media(max-width:600px){.nav claude-share{display:none}}
@@ -420,7 +422,7 @@ claude-share{--claude-height:38px;--claude-radius:999px;--claude-font-family:var
     <a href="#library" data-nav="library">Exercises</a>
     <a href="#research" data-nav="research">Research</a>
   </nav>
-  <div class="nav-end"><a class="btn" id="navgo" href="#plan">Build my plan</a></div>
+  <div class="nav-end"><a id="navfood" href="../storkok/" hidden>Storkok</a><a class="btn" id="navgo" href="#plan">Build my plan</a></div>
 </header>
 <div class="banner" id="banner" role="status" hidden></div>
 <main id="main">
@@ -2188,6 +2190,20 @@ function dayTargets(P, plan, i, sessions, mode, today = ymd()) {
   });
 }
 
+// ---------- Storkok, the food and supplement app on this site. It leaves a short summary in this browser; this app only reads it.
+function stork() {
+  if (S.mode !== 'local' || S.demo) return null;
+  const x = LS.get('storkok-link');
+  return x && x.v === 1 && x.ok && x.kcal > 1000 && x.protein > 20 && isDate(x.day) && dayDiff(x.day, ymd()) <= 21 ? x : null;
+}
+// own weigh-ins first; Storkok's fill the other days and are marked, so they are never saved here
+function bodyAll() {
+  const x = stork(); if (!x || !Array.isArray(x.body)) return S.body;
+  const have = new Set(S.body.map(b => b.date)), more = x.body.filter(b => b && isDate(b.date) && +b.kg > 20 && +b.kg < 400 && !have.has(b.date)).map(b => ({ date: b.date, kg: +b.kg, from: 'Storkok' }));
+  return more.length ? [...S.body, ...more].sort((a, b) => a.date.localeCompare(b.date)) : S.body;
+}
+const STORK_URL = '../storkok/';
+
 // ---------- Body weight trend and nutrition
 function bodyTrend(body, today = ymd(), P = null) {
   let pts = body.filter(b => { const d = dayDiff(b.date, today); return d >= 0 && d <= 28; }).sort((a, b) => a.date.localeCompare(b.date));
@@ -2224,7 +2240,8 @@ function nutrition(P, body) {
     const mid = (tgt[0] + tgt[1]) / 2;
     if (tr.pct < tgt[0] || tr.pct > tgt[1]) adj = Math.round((mid - tr.pct) / 100 * tr.avg * 1100 / 50) * 50;
   }
-  return { kg, bmr, tdee, kcal, protein, lean, act, tr, tgt, adj };
+  const sk = stork(); if (sk) { kcal = sk.kcal; protein[0] = protein[1] = sk.protein; adj = null; }   // one plan for both apps
+  return { kg, bmr, tdee, kcal, protein, lean, act, tr, tgt, adj, stork: sk };
 }
 
 // ---------- Coach notes: what the log says
@@ -2293,7 +2310,7 @@ function insights(P, sessions, body, plan, now = new Date()) {
     const p = r1(tr.pct);
     if (tr.pct < tg[0] || tr.pct > tg[1]) {
       const nu = nutrition(P, body);
-      const adj = nu && nu.adj ? ` Change intake by about ${nu.adj > 0 ? '+' : ''}${nu.adj} kcal a day.` : '';
+      const adj = nu && nu.stork ? ' Storkok sets your calories from the same weigh-ins; see Goal there.' : nu && nu.adj ? ` Change intake by about ${nu.adj > 0 ? '+' : ''}${nu.adj} kcal a day.` : '';
       out.push({ tone: 'warn', t: goal === 'bulk' ? (tr.pct > tg[1] ? 'Gaining faster than needed' : 'Gaining too slowly') : (tr.pct < tg[0] ? 'Losing weight too fast' : 'Losing too slowly'), g: goal === 'bulk' ? 'g_bulk' : 'g_cut',
         d: `Your weight is changing ${p > 0 ? '+' : ''}${p}% a week; the target is ${tg[0]} to ${tg[1]}%.${adj}` });
     } else out.push({ tone: 'up', t: 'Weight trend on target', g: goal === 'bulk' ? 'g_bulk' : 'g_cut', d: `${p > 0 ? '+' : ''}${p}% a week, inside the ${tg[0]} to ${tg[1]}% target.` });
@@ -3158,7 +3175,7 @@ function vToday() {
   const sess = `<div class="head left"><h2>${sessHead}: ${esc(days[di].name)}</h2><p class="lead">${esc(sessLine(days[di]))} Weights and reps come from your last sessions.</p></div>
     <div class="seg" role="group" aria-label="Plan day" style="margin-bottom:20px">${days.map((d, i) => `<button type="button" data-act="pick" data-d="${i}" aria-pressed="${i === di}">${esc(d.name)}</button>`).join('')}</div>
     <div class="sess">${tg.map(t => sessRow(t, u)).join('')}</div>`;
-  const ins = insights(P, S.sessions, S.body, P.plan, now);
+  const ins = insights(P, S.sessions, bodyAll(), P.plan, now);
   const insH = ins.length ? `<div class="grid g2">${ins.map(i => {
     const btns = (i.deload ? `<button class="btn soft sm" data-act="deload">Start deload week</button>` : '') +
       (i.swap ? `<button class="btn soft sm" data-act="pswapex" data-id="${esc(i.swap)}">Swap in plan</button>` : '') +
@@ -3168,15 +3185,26 @@ function vToday() {
   }).join('')}</div>` : `<div class="empty"><h3>Notes appear as you log</h3><p class="muted">After a few workouts the coach flags lifts ready for more weight, stalls, missing volume, sets that are too easy and when to deload.</p></div>`;
   const wk = weekOf(today), wkS = S.sessions.filter(s => s.date >= wk);
   const setsWk = sum(wkS.map(s => sessionStats(s).sets)), pr28 = prList(S.sessions).filter(p => dayDiff(p.date, today) < 28).length;
-  const tr = bodyTrend(S.body, today, P), lastBw = S.body.length ? S.body[S.body.length - 1].kg : null;
+  const BW = bodyAll(), tr = bodyTrend(BW, today, P), lastBw = BW.length ? BW[BW.length - 1].kg : null;
   const stats = `<div class="head left"><h2>This week</h2></div><div class="stats">
     <div class="stat"><b>${uniq(wkS.map(s => s.date)).length}<small>of ${P.days}</small></b><span>Workouts done</span></div>
     <div class="stat"><b>${setsWk}</b><span>Hard sets logged</span></div>
     <div class="stat"><b>${pr28}</b><span>New records in the last 4 weeks</span></div>
     <div class="stat"><b>${lastBw ? fmtBW(lastBw, u, false) : '–'}<small>${u}</small></b><span>${tr ? `Body weight, ${tr.perWk >= 0 ? '+' : '−'}${fmtRate(Math.abs(tr.perWk), u)} a week` : 'Body weight: log it under Progress'}</span></div></div>`;
-  const rest = [[sess], [cycleHTML(P, today), 'cycle-today'], [`<div class="head left"><h2>Coach notes</h2><p class="lead">What your log says, with the research behind each call.</p></div>${insH}`],
+  const rest = [[sess], [storkHTML(today), 'food'], [cycleHTML(P, today), 'cycle-today'], [`<div class="head left"><h2>Coach notes</h2><p class="lead">What your log says, with the research behind each call.</p></div>${insH}`],
     [keepHTML(P, today), 'keep'], [stats], [CAP.sample ? aiHTML() : '', 'coach']].filter(x => x[0]);
   return band('first bg-studio', hero) + rest.map(([h, id], i) => band(i % 2 ? '' : 'bg-soft', h, id)).join('');
+}
+
+// ---------- Food and supplements from Storkok on Today
+function storkHTML(today) {
+  const x = stork(); if (!x) return '';
+  const live = x.day === today, k = live && x.eaten ? +x.eaten.k || 0 : 0, p = live && x.eaten ? +x.eaten.p || 0 : 0, sup = (live && Array.isArray(x.supps) ? x.supps : []).filter(s => s && s.n), left = Math.max(0, x.kcal - k), w = x.week || {};
+  const bar = (n, v, of, txt) => `<div class="bar on"><span>${n}</span><i style="--v:${clamp(v / of * 100, 0, 100).toFixed(0)}%"></i><b>${txt}</b></div>`;
+  const low = w.days >= 4 && w.k < x.kcal * 0.9 ? `<p class="note" style="margin-top:20px">You ate ${fmtN(w.k)} kcal a day over the last ${w.days} logged days, ${fmtN(x.kcal - w.k)} under the plan. Lifts stall sooner on too little food.</p>` : '';
+  return `<div class="head left"><h2>${!live ? 'Food and supplements' : left > x.kcal * 0.04 ? `${fmtN(left)} kcal left today` : 'Food done for today'}</h2><p class="lead">${live ? 'From Storkok.' : 'Open Storkok to start the day; it was last open on ' + esc(fmtD(x.day)) + '.'}</p></div>
+    <div class="grid g2" style="align-items:start"><div><div class="bars">${bar('Calories', k, x.kcal, `${fmtN(k)}/${fmtN(x.kcal)}`)}${bar('Protein', p, x.protein, `${fmtN(p)}/${fmtN(x.protein)} g`)}</div>${low}<div class="actions" style="margin-top:24px"><a class="btn soft" href="${STORK_URL}">Open Storkok</a></div></div>
+    <div>${sup.length ? `<ul class="bwl" aria-label="Supplements today">${sup.map(s => `<li><b>${esc(s.n)}, ${esc(s.amt)}</b><span class="small">${esc(s.when || '')}</span><span class="tag${s.done ? ' good' : ''}">${s.done ? 'Taken' : 'Not yet'}</span></li>`).join('')}</ul>` : `<p class="muted">${live ? 'No supplements planned today.' : 'Your supplements show here once it is open.'}</p>`}</div></div>`;
 }
 
 // ---------- Cycle card on Today (only when tracking is on)
@@ -3231,7 +3259,7 @@ function weekDots(sk) {
 }
 function keepHTML(P, today) {
   if (!S.sessions.length) return '';
-  const sk = weekStreak(P, S.sessions, today), ch = weekChallenge(P, S.sessions, S.body, today), lv = levelOf(totalStars(S.sessions, P.plan));
+  const sk = weekStreak(P, S.sessions, today), ch = weekChallenge(P, S.sessions, bodyAll(), today), lv = levelOf(totalStars(S.sessions, P.plan));
   const msg = sk.metNow ? `This week’s goal is met: ${sk.done} of ${sk.goal} workouts. Rest days never break a streak.` : sk.n ? `${plural(sk.left, 'more workout')} this week keeps your streak going. Rest days never break it.` : `Do ${sk.goal} workouts this week to start a streak. Rest days never break it.`;
   return `<div class="head left"><h2>Keep it going</h2><p class="lead">${esc(msg)} ${whyBtn('g_streak')}</p></div>
     <div class="grid g2"><div>
@@ -3301,24 +3329,24 @@ function vPlan() {
         <span class="stepper"><button type="button" data-act="pset" data-d="${i}" data-j="${j}" data-v="-1" aria-label="Fewer sets of ${esc(ex.n)}">−</button><span>${it.sets}</span><button type="button" data-act="pset" data-d="${i}" data-j="${j}" data-v="1" aria-label="More sets of ${esc(ex.n)}">+</button></span></li>`;
     }).join('')}</ol><button type="button" class="btn soft sm" data-act="padd" data-d="${i}">${ICON.plus}Add exercise</button></article>`).join('')}</div>`;
   const vol = `<div class="head left"><h2>Weekly sets per muscle</h2><p class="lead">What this plan adds up to, against the range that drives ${esc(lc(g.n))}.</p></div>${volBars(pv, P.goal)}`;
-  const nu = nutrition(P, S.body), tg = rateTarget(P);
+  const BW = bodyAll(), nu = nutrition(P, BW), tg = rateTarget(P);
   const hU = u === 'lb' ? 'in' : 'cm', hV = P.height ? (u === 'lb' ? r1(P.height / 2.54) : P.height) : '';
   const inp = (k, lab, val, unit, hint) => `<label for="f-${k}"><span>${lab}</span><div class="field"><input id="f-${k}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(val == null ? '' : val)}"><span class="unit">${unit}</span></div>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
-  const bwV = S.body.length ? '' : P.bw ? fmtBW(P.bw, u, false) : '';
+  const bwV = BW.length ? '' : P.bw ? fmtBW(P.bw, u, false) : '';
   const fig = [];
-  if (nu && nu.kcal) fig.push(`<div class="stat"><b>${fmtN(Math.round(nu.kcal / 50) * 50)}<small>kcal</small></b><span>A day for ${esc(lc(g.n))}${nu.adj ? `, then ${nu.adj > 0 ? 'add' : 'cut'} about ${Math.abs(nu.adj)} kcal based on your weight trend` : ''}</span></div>`);
-  if (nu) fig.push(`<div class="stat"><b>${fmtN(nu.protein[0])}–${fmtN(nu.protein[1])}<small>g</small></b><span>Protein a day</span></div>`);
+  if (nu && nu.kcal) fig.push(`<div class="stat"><b>${fmtN(nu.stork ? nu.kcal : Math.round(nu.kcal / 50) * 50)}<small>kcal</small></b><span>A day for ${esc(lc(g.n))}${nu.adj ? `, then ${nu.adj > 0 ? 'add' : 'cut'} about ${Math.abs(nu.adj)} kcal based on your weight trend` : ''}</span></div>`);
+  if (nu) fig.push(`<div class="stat"><b>${nu.stork ? fmtN(nu.stork.protein) : `${fmtN(nu.protein[0])}–${fmtN(nu.protein[1])}`}<small>g</small></b><span>Protein a day</span></div>`);
   if (tg) {
     const gain = tg[1] > 0, lo = Math.min(Math.abs(tg[0]), Math.abs(tg[1])), hi = Math.max(Math.abs(tg[0]), Math.abs(tg[1]));
     fig.push(`<div class="stat"><b>${fmtN(lo, 2)}–${fmtN(hi, 2)}<small>%</small></b><span>Target weight ${gain ? 'gain' : 'loss'} a week${nu && nu.tr ? `; your trend is ${nu.tr.pct >= 0 ? '+' : '−'}${fmtN(Math.abs(nu.tr.pct), 1)}%` : ''}</span></div>`);
   }
-  const nut = `<div class="head left"><h2>Food for your goal</h2><p class="lead">Estimates from your body stats; your weekly weight trend fine-tunes them.</p></div>
+  const nut = `<div class="head left"><h2>Food for your goal</h2><p class="lead">${nu && nu.stork ? 'From your plan in Storkok, so both apps say the same.' : 'Estimates from your body stats; your weekly weight trend fine-tunes them.'}</p></div>
     <div class="grid g2"><div class="form">
-      ${S.body.length ? `<p class="small">Body weight comes from your log: ${fmtBW(S.body[S.body.length - 1].kg, u)} on ${esc(fmtD(S.body[S.body.length - 1].date))}. Log new weights under Progress.</p>` : inp('bw', 'Body weight', bwV, u)}
+      ${BW.length ? `<p class="small">Body weight comes from your log: ${fmtBW(BW[BW.length - 1].kg, u)} on ${esc(fmtD(BW[BW.length - 1].date))}${BW[BW.length - 1].from ? ', in Storkok' : ''}. Log new weights under Progress.</p>` : inp('bw', 'Body weight', bwV, u)}
       <div class="row2">${inp('height', 'Height', hV, hU)}${inp('age', 'Age', P.age || '', 'years')}</div>
       <div class="row2"><div class="label">Sex for the calorie formula<div class="seg" role="group">${[['m', 'Male'], ['f', 'Female'], ['', 'Skip']].map(([v, l]) => `<button type="button" data-act="set" data-k="sex" data-v="${v}" aria-pressed="${(P.sex || '') === v}">${l}</button>`).join('')}</div></div>${inp('bf', 'Body fat (optional)', P.bf || '', '%', 'Used for protein in a cut.')}</div>
     </div><div>${fig.length ? `<div class="stats">${fig.join('')}</div>` : `<p class="muted">Add your body weight to see protein and calorie targets.</p>`}
-      <p class="small" style="margin-top:18px">Calories use the Mifflin–St Jeor equation times an activity factor for ${P.days} training days. </p>${cycleOn(P) && (P.cycle.stage === 'regular' || P.cycle.stage === 'irregular') ? `<p class="small" style="margin-top:6px">Before your period, hunger often rises a little: on average people eat about 170 kcal a day more then. ${whyBtn('g_cyclefood')}</p>` : ''}<p class="small" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 18px">${whyBtn(P.goal === 'cut' ? 'g_cut' : P.goal === 'bulk' ? 'g_bulk' : 'g_tdee', 'Why these calories?')}${whyBtn('g_protein', 'Why this much protein?')}</p></div></div>`;
+      ${nu && nu.stork ? `<p class="actions" style="margin-top:18px"><a class="btn soft" href="${STORK_URL}#goal">Change it in Storkok</a></p>` : `<p class="small" style="margin-top:18px">Calories use the Mifflin–St Jeor equation times an activity factor for ${P.days} training days. </p>`}${cycleOn(P) && (P.cycle.stage === 'regular' || P.cycle.stage === 'irregular') ? `<p class="small" style="margin-top:6px">Before your period, hunger often rises a little: on average people eat about 170 kcal a day more then. ${whyBtn('g_cyclefood')}</p>` : ''}<p class="small" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 18px">${whyBtn(P.goal === 'cut' ? 'g_cut' : P.goal === 'bulk' ? 'g_bulk' : 'g_tdee', 'Why these calories?')}${whyBtn('g_protein', 'Why this much protein?')}</p></div></div>`;
   const cyc = cycleSettingsHTML(P);
   const where = S.demo ? 'Sample data is never saved.' : S.mode === 'db' ? 'Saved to your Claude account and private to you: other people who open this app can’t see it.' : 'Saved in this browser only. Export it now and then to keep a copy.';
   const data = `<div class="head left"><h2>Your data</h2><p class="lead">${where}</p></div>
@@ -3430,14 +3458,14 @@ function patternHTML(P) {
   return `<div class="head left"><h2>Your lifts across your cycle</h2><p class="lead">${pat.ready ? (pat.lower ? `On period days your lifts run about ${Math.round(pat.dip * 100)}% lower, so the coach holds weights on those days.` : pat.higher ? `On period days your lifts run about ${Math.round(-pat.dip * 100)}% higher.` : 'No clear difference between period days and the rest of your cycle, which matches the research.') : 'The coach compares your own lifts on period days with the rest of your cycle.'} ${whyBtn('g_cycle')}</p></div>${body}`;
 }
 function bodyHTML(u, today) {
-  const b = S.body, tr = bodyTrend(b, today, S.P), tg = S.P ? rateTarget(S.P) : null;
+  const b = bodyAll(), tr = bodyTrend(b, today, S.P), tg = S.P ? rateTarget(S.P) : null;
   const last = b.slice(-5).reverse();
   return `<div class="head left"><h2>Body weight</h2><p class="lead">${tr ? `Trend over 4 weeks: ${tr.perWk >= 0 ? '+' : '−'}${esc(fmtRate(Math.abs(tr.perWk), u))} a week (${tr.pct >= 0 ? '+' : ''}${r1(tr.pct)}%)${tg ? `; the target for your goal is ${tg[0]} to ${tg[1]}%.` : '.'}${tr.skipped ? ` It leaves out ${plural(tr.skipped, 'weigh-in')} from the days around a period start, when water retention peaks. ${whyBtn('g_cyclefood')}` : ''}` : 'Weigh in a few times a week, ideally in the morning. The trend matters more than any single day.'}</p></div>
     <div class="grid g2" style="align-items:start"><div class="form">
       <div class="row2"><label for="bwv"><span>Weight</span><div class="field"><input id="bwv" type="text" inputmode="decimal" autocomplete="off" placeholder="${b.length ? esc(fmtBW(b[b.length - 1].kg, u, false)) : ''}"><span class="unit">${u}</span></div></label>
       <label for="bwd"><span>Date</span><input id="bwd" type="date" value="${today}" max="${today}"></label></div>
       <div class="actions"><button type="button" class="btn" data-act="logbw">Log weight</button></div>
-      ${last.length ? `<ul class="bwl" aria-label="Recent weights">${last.map(x => `<li><b class="num">${esc(fmtBW(x.kg, u))}</b><span class="small">${esc(fmtD(x.date))}</span><button type="button" class="iconbtn" data-act="bwdel" data-d="${x.date}" aria-label="Delete the weight for ${esc(fmtD(x.date))}">${ICON.trash}</button></li>`).join('')}</ul>` : ''}
+      ${last.length ? `<ul class="bwl" aria-label="Recent weights">${last.map(x => `<li><b class="num">${esc(fmtBW(x.kg, u))}</b><span class="small">${esc(fmtD(x.date))}</span>${x.from ? `<span class="small">${x.from}</span>` : `<button type="button" class="iconbtn" data-act="bwdel" data-d="${x.date}" aria-label="Delete the weight for ${esc(fmtD(x.date))}">${ICON.trash}</button>`}</li>`).join('')}</ul>` : ''}
     </div><div class="chart" id="bwChart"></div></div>`;
 }
 
@@ -3826,8 +3854,8 @@ function aiPrompt(q) {
   for (const g of GUIDES) if (g[4] !== 'cyc' || cycleOn(P)) L.push('- ' + g[1] + ': ' + g[2]);
   L.push('', `Profile: goal ${G.n} (${G.d}); ${LEVEL[P.level]}; ${P.days} training days a week; equipment: ${P.equip && P.equip.length ? P.equip.map(e => EQUIP[e]).join(', ') : 'full gym'}.`);
   L.push(`Targets for this goal: ${G.reps.c[0]}-${G.reps.c[1]} reps on compound lifts, ${G.reps.i[0]}-${G.reps.i[1]} on isolation, ${G.rir[0]}-${G.rir[1]} reps in reserve, ${G.wk[0]}-${G.wk[1]} hard sets per muscle a week.`);
-  const tr = bodyTrend(S.body, today, P);
-  if (S.body.length) L.push(`Body weight: ${fmtBW(S.body[S.body.length - 1].kg, u)}${tr ? `, trend ${r1(tr.pct)}% a week${tr.skipped ? ' (weigh-ins around period starts left out)' : ''}` : ''}.`);
+  const BW = bodyAll(), tr = bodyTrend(BW, today, P);
+  if (BW.length) L.push(`Body weight: ${fmtBW(BW[BW.length - 1].kg, u)}${tr ? `, trend ${r1(tr.pct)}% a week${tr.skipped ? ' (weigh-ins around period starts left out)' : ''}` : ''}.`);
   const cy = cycleInfo(P, today);
   if (cy) {
     const R = P.ready && P.ready.date === today ? P.ready : {}, pat = cyclePattern(P, S.sessions), ph = cy.phase && PHASES[cy.phase];
@@ -3836,7 +3864,7 @@ function aiPrompt(q) {
     L.push(cy.stage === 'preg' || cy.stage === 'post' ? 'Keep advice within pregnancy and postnatal exercise guidance, and tell them to agree their training with their midwife or doctor.' : 'Adjust training to symptoms, not to cycle phase: research finds no reliable phase effect on strength or muscle growth.');
   }
   if (P.plan) { L.push('', 'Current plan:'); for (const d of P.plan.days) L.push(`- ${d.name}: ${d.items.map(it => getEx(it.ex).n + ' ' + it.sets + ' sets').join('; ')}`); }
-  const ins = insights(P, S.sessions, S.body, P.plan, new Date());
+  const ins = insights(P, S.sessions, bodyAll(), P.plan, new Date());
   if (ins.length) { L.push('', 'Notes the app already shows:'); for (const i of ins) L.push(`- ${i.t}: ${i.d}`); }
   const recent = S.sessions.filter(s => dayDiff(s.date, today) <= 42).slice(-40);
   L.push('', recent.length ? 'Workouts in the last six weeks (sets as weight x reps @ reps in reserve; BW = body weight):' : 'No workouts logged in the last six weeks.');
@@ -4210,12 +4238,13 @@ const AFTER = {
     if (c && el) drawLine(el, c.pts, { trend: true, fy: c.fy, label: 'Progress for ' + c.label,
       tip: p => { const h = p.h, top = h && h.sets.reduce((a, b) => e1rm(b.w || 0, b.r, b.rir) >= e1rm(a.w || 0, a.r, a.rir) ? b : a); return `<b>${esc(fmtN(p.y, c.bwOnly ? 0 : 1))} ${esc(c.unitS)}</b>${esc(fmtD(p.d))}${top ? ' · best set ' + esc(setTxt(top, 'reps', U())) : ''}`; } });
     const b = $('#bwChart'), u = U();
-    if (b) { const pts = S.body.slice(-120).map(x => ({ d: x.date, y: toU(x.kg, u) })); if (pts.length < 2) b.innerHTML = '<p class="small">Log two or more weights to see the trend.</p>'; else drawLine(b, pts, { trend: true, h: 240, fy: v => fmtN(v, 1), label: 'Body weight', tip: p => `<b>${esc(fmtN(p.y, 1))} ${u}</b>${esc(fmtD(p.d))}` }); }
+    if (b) { const pts = bodyAll().slice(-120).map(x => ({ d: x.date, y: toU(x.kg, u) })); if (pts.length < 2) b.innerHTML = '<p class="small">Log two or more weights to see the trend.</p>'; else drawLine(b, pts, { trend: true, h: 240, fy: v => fmtN(v, 1), label: 'Body weight', tip: p => `<b>${esc(fmtN(p.y, 1))} ${u}</b>${esc(fmtD(p.d))}` }); }
   }
 };
 function navState() {
   for (const a of $$('[data-nav]')) { if (a.dataset.nav === S.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   const b = $('#navgo');
+  $('#navfood').hidden = !stork();
   if (S.active) { b.textContent = 'Resume workout'; b.setAttribute('href', '#workout'); b.removeAttribute('data-act'); }
   else if (S.P && S.P.plan) { b.textContent = 'Start workout'; b.setAttribute('href', '#workout'); b.setAttribute('data-act', 'start'); }
   else { b.textContent = 'Build my plan'; b.setAttribute('href', '#plan'); b.removeAttribute('data-act'); }
@@ -4320,6 +4349,9 @@ async function boot() {
   else { startLocal(); if (viewOnly) setBanner('info', 'This app was shared with you as view-only, so your log is saved in this browser only.'); }
 }
 boot();
+addEventListener('pageshow', e => { if (e.persisted) renderSoft(); });
+addEventListener('storage', e => { if (e.key === 'storkok-link') renderSoft(); });
+if ('serviceWorker' in navigator && /(^|\.)ajumenon\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 }</script>
 </body>

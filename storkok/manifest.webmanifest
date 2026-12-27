@@ -1,0 +1,24 @@
+{
+  "id": "/storkok/",
+  "name": "Storkok",
+  "short_name": "Storkok",
+  "description": "Meals, supplements, workouts and weigh-ins in one daily routine.",
+  "lang": "en",
+  "start_url": "/storkok/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#b4410c",
+  "categories": ["health", "fitness", "food"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": { "action": "/storkok/", "method": "GET", "enctype": "application/x-www-form-urlencoded", "params": { "title": "title", "text": "text", "url": "url" } },
+  "shortcuts": [
+    { "name": "Shopping list", "url": "/storkok/#shop", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Supplements", "url": "/storkok/#supplements", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Workout coach", "url": "/workout-coach/", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}
