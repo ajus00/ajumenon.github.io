@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Storkok bulking planner</title>
-<meta name="claude:search" content="Storkok is a daily routine for gaining weight: meals, supplements, workouts and weigh-ins in one checklist. It counts calories, plans the cheapest week from 74 high-protein recipes and dated prices at ICA Klostergatan and Hemköp in central Jönköping, makes the shopping list, saves recipes from other sites in Swedish or English with calories, protein, vitamins and minerals per portion, shows how long a goal weight takes, tracks creatine, vitamin D, omega-3, citrulline, arginine and zinc by the gram with an estimate of the creatine level, and reads workouts from Workout coach.">
-<meta name="description" content="One daily routine for gaining weight on a budget: meals from two shops in Jönköping, saved recipes with full nutrition, supplements by the gram, workouts and weigh-ins.">
+<meta name="claude:search" content="Storkok is a daily routine for gaining weight: meals, supplements, workouts and weigh-ins in one checklist. It counts calories, plans the cheapest week from 74 high-protein recipes and dated prices at ICA Klostergatan and Hemköp in central Jönköping, makes the shopping list, scans barcodes on food and logs every nutrition value of the product, saves recipes from other sites in Swedish or English with calories, protein, vitamins and minerals per portion, shows how long a goal weight takes, tracks creatine, vitamin D, omega-3, citrulline, arginine and zinc by the gram with an estimate of the creatine level, and reads workouts from Workout coach.">
+<meta name="description" content="One daily routine for gaining weight on a budget: meals from two shops in Jönköping, a barcode scanner that logs every nutrition value, saved recipes, supplements by the gram, workouts and weigh-ins.">
 <meta name="theme-color" content="#b4410c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -208,7 +208,7 @@ input[type=range]{min-height:44px;padding:0;border:0;background:none;box-shadow:
 dialog.sheet{width:min(560px,calc(100% - 32px));max-width:none;max-height:min(88dvh,880px);margin:auto;padding:0;border:0;border-radius:var(--r-lg);overflow:hidden;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--ring),0 32px 80px -16px var(--sh)}dialog.sheet::backdrop{background:rgb(10 12 16/.5)}
 #sheetIn{display:grid;gap:20px;max-height:min(88dvh,880px);padding:22px clamp(18px,4vw,28px) calc(28px + env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain}#sheetIn>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}#sheetIn>header h2{padding-top:6px;font-size:1.5rem;line-height:1.2}#sheetIn>header .icon{margin:-2px -8px 0 0;background:var(--well)}
 @media(max-width:640px){dialog.sheet{width:100%;margin:auto 0 0;border-radius:var(--r-lg) var(--r-lg) 0 0}}
-@media(max-width:480px){.sheet .seg button{padding:0 12px}}#tabin{display:grid;gap:16px}#fl{max-height:none}.formgrid{display:grid;gap:18px}.formgrid h3{font-size:1.125rem}.two2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}table.ing td{padding:10px 0}table.ing .r{font-weight:600;white-space:nowrap}.cam{overflow:hidden;border-radius:var(--r-md);background:#000}.cam video{display:block;width:100%}.old{opacity:.65}
+@media(max-width:480px){.sheet .seg button{padding:0 12px}}#tabin{display:grid;gap:16px}#fl{max-height:none}.formgrid{display:grid;gap:18px}.formgrid h3{font-size:1.125rem}.two2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}table.ing td{padding:10px 0}table.ing .r{font-weight:600;white-space:nowrap}.old{opacity:.65}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:80;translate:-50% 0;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);min-height:48px;padding:4px 20px;border-radius:99px;background:#1b1d23;color:#fff;font-size:.9375rem;box-shadow:0 16px 40px -12px rgb(0 0 0/.6),0 0 0 1px rgb(255 255 255/.14)}.toast button{min-height:44px;margin-right:-12px;padding:0 14px;border:0;background:none;color:#ff9a5c;font:600 .9375rem var(--font);cursor:pointer}@media(min-width:901px){.toast{bottom:32px}}
 .foot .links2{display:flex;gap:20px}.foot a{display:inline-flex;align-items:center;min-height:40px}
 @media(max-width:480px){.roomy{display:none}}
@@ -248,6 +248,17 @@ dialog.sheet{width:min(560px,calc(100% - 32px));max-width:none;max-height:min(88
 .stats.four{grid-template-columns:1.45fr 1fr 1fr 1fr;gap:10px}.bsum{display:grid;gap:16px}.warnt{color:var(--warn)}.nutri{padding:0 18px}.nutt th{padding:20px 0 6px;color:var(--ink)}.nutt th:last-child{font-weight:400;color:var(--ink-3)}.nutt tr:first-child th{padding-top:4px}.nutt td+td{width:5.5rem}.nutt td:last-child{width:4rem}table.ing.nutt td{padding:8px 0}table.ing.nutt td.r:last-child{font-weight:400;color:var(--ink-2)}.nutt .subr td:first-child{padding-left:16px;color:var(--ink-2)}.nutt+.small{margin-top:14px}
 #sheetIn textarea{min-height:140px;resize:vertical}.sheet .actions .btn{flex:0 1 auto}
 @media(max-width:400px){.four .seg{gap:2px}.four .seg button{padding:0 10px}}
+
+/* scanning */
+.add2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.add2 .btn{padding:0 10px}
+.cam{position:relative;width:100%;height:min(42dvh,calc(75vw - 27px),360px);overflow:hidden;border-radius:var(--r-md);background:#15171b;isolation:isolate}.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.aim{position:absolute;inset:24% 10%;border-radius:16px;box-shadow:0 0 0 600px rgb(10 12 16/.45);--c:linear-gradient(#fff,#fff);background:var(--c) 0 0/30px 3px,var(--c) 0 0/3px 30px,var(--c) 100% 0/30px 3px,var(--c) 100% 0/3px 30px,var(--c) 0 100%/30px 3px,var(--c) 0 100%/3px 30px,var(--c) 100% 100%/30px 3px,var(--c) 100% 100%/3px 30px;background-repeat:no-repeat}.aim::after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:#ff9a5c}.cam:not(.live) .aim{opacity:.35}
+.icon.lamp{position:absolute;right:10px;bottom:10px;background:rgb(10 12 16/.6);color:#fff}.icon.lamp[aria-pressed=true]{background:#fff;color:#111216}
+.camsay{min-height:1.55em;text-align:center;font-size:.9375rem;color:var(--ink-2)}.camact{justify-content:center;gap:10px}.camact label.btn{display:inline-flex}.camact input:focus-visible+label{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px}
+.busy{position:relative;height:6px;margin:10px 0 18px;border-radius:99px;overflow:hidden;background:var(--well)}.busy::after{content:"";position:absolute;inset:0 62% 0 0;border-radius:inherit;background:var(--accent-bg);animation:busy 1.1s ease-in-out infinite alternate}@keyframes busy{to{transform:translateX(164%)}}@media(prefers-reduced-motion:reduce){.busy::after{inset:0}}
+.prod{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;min-height:1.5em}.prod img{width:72px;height:72px;padding:4px;border-radius:var(--r-sm);object-fit:contain;background:#fff;box-shadow:0 0 0 1px var(--line)}.prod p:only-child{grid-column:1/-1}
+#sheetIn textarea.short{min-height:96px}.formgrid label em{font-style:normal;font-weight:400;color:var(--ink-3)}.nutri .two2,.nutri .formgrid{padding-bottom:4px}
+.nbars{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 40px}.nbars .bar{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}.nbars .bar i{grid-column:1/-1;grid-row:2}@media(max-width:640px){.nbars{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -1418,7 +1429,7 @@ const MIN = { ca: ['Calcium', 'mg', 0, 950, 950], fe: ['Iron', 'mg', 1, 9, 15], 
 /* rows for the table. day: { kcal, protein, sex } of the plan */
 function rows(t, day) {
   const mj = day.kcal * .004184, w = day.sex === 'f' ? 4 : 3, need = (k, x) => k === 'b1' ? .1 * mj : k === 'b3' ? 1.6 * mj : x[w], v = (k, x) => ({ k, n: x[0], u: x[1], d: x[2], v: k === 'b3' ? t.b3 + t.p / 6 : t[k], of: need(k, x) });   // the body makes niacin from protein, about 1 mg from 6 g
-  return { main: [{ n: 'Energy', u: 'kcal', d: 0, v: t.kcal, of: day.kcal }, { n: 'Protein', u: 'g', d: 0, v: t.p, of: day.protein }, { n: 'Carbohydrate', u: 'g', d: 0, v: t.c }, { n: 'of which sugars', u: 'g', d: 1, v: t.sug, sub: 1 }, { n: 'Fat', u: 'g', d: 0, v: t.f }, { n: 'of which saturated', u: 'g', d: 1, v: t.s, sub: 1, of: day.kcal * .1 / 9, max: 1 }, { n: 'monounsaturated', u: 'g', d: 1, v: t.mono, sub: 1 }, { n: 'polyunsaturated', u: 'g', d: 1, v: t.poly, sub: 1 }, { n: 'EPA and DHA (omega-3)', u: 'mg', d: 0, v: t.epa, sub: 1, of: 250 }, { n: 'Fibre', u: 'g', d: 1, v: t.fib, of: day.sex === 'f' ? 25 : 35 }, { n: 'Salt', u: 'g', d: 1, v: t.na * 2.5 / 1000, of: 5.75, max: 1 }], vit: Object.entries(VIT).map(([k, x]) => v(k, x)), min: Object.entries(MIN).map(([k, x]) => v(k, x)) };
+  return { main: [{ k: 'kcal', n: 'Energy', u: 'kcal', d: 0, v: t.kcal, of: day.kcal }, { k: 'p', n: 'Protein', u: 'g', d: 0, v: t.p, of: day.protein }, { k: 'c', n: 'Carbohydrate', u: 'g', d: 0, v: t.c }, { k: 'sug', n: 'of which sugars', u: 'g', d: 1, v: t.sug, sub: 1 }, { k: 'f', n: 'Fat', u: 'g', d: 0, v: t.f }, { k: 's', n: 'of which saturated', u: 'g', d: 1, v: t.s, sub: 1, of: day.kcal * .1 / 9, max: 1 }, { k: 'mono', n: 'monounsaturated', u: 'g', d: 1, v: t.mono, sub: 1 }, { k: 'poly', n: 'polyunsaturated', u: 'g', d: 1, v: t.poly, sub: 1 }, { k: 'epa', n: 'EPA and DHA (omega-3)', u: 'mg', d: 0, v: t.epa, sub: 1, of: 250 }, { k: 'fib', n: 'Fibre', u: 'g', d: 1, v: t.fib, of: day.sex === 'f' ? 25 : 35 }, { k: 'na', n: 'Salt', u: 'g', d: 1, v: t.na * 2.5 / 1000, of: 5.75, max: 1 }], vit: Object.entries(VIT).map(([k, x]) => v(k, x)), min: Object.entries(MIN).map(([k, x]) => v(k, x)) };
 }
 
 /* ---------- a saved recipe as one of the app's own ---------- */
@@ -1473,6 +1484,278 @@ function search(q, max = 30) {
 }
 const api = { PANTRY, COL, LINK, read, line, fromLd, fromHtml, fromText, tokens, match, amounts, yieldOf, minutes, kcalOf, nutri, listOf, rows, food, keyOf, toMeal, sync, cleanBook, search, fold, look };
 if (node) module.exports = api; else root.RECIPE = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Packaged food: what the product database or the table on a packet says, turned into the app's own values per 100 g or 100 ml.
+   Units are those of the food table: g for the big ones, mg or µg for vitamins and minerals. No DOM, no network. */
+(function (root) {
+const node = typeof module !== 'undefined' && module.exports, { PANTRY, COL } = node ? require('./pantry.js') : root.PANTRY, RECIPE = node ? require('./recipe.js') : root.RECIPE;
+const G = ['p', 'c', 'sug', 'fib', 'f', 's', 'mono', 'poly', 'alc'], MCG = ['se', 'va', 'vd', 'vk', 'b9', 'b12'], MICRO = COL.filter(k => !G.includes(k) && k !== 'na');
+/* more than a food can hold: such figures are typing mistakes, often a wrong unit */
+const CAP = { na: 39400, ca: 20000, fe: 500, mg: 10000, ph: 20000, k: 25000, zn: 500, cu: 60, se: 2000, va: 30000, vd: 1000, ve: 1000, vk: 3000, vc: 10000, b1: 200, b2: 200, b3: 2000, b6: 200, b9: 10000, b12: 5000, epa: 40000 };
+const fits = (k, x) => Number.isFinite(x) && x >= 0 && x <= (CAP[k] || 100.5), tidyNum = x => +(+x).toPrecision(4);
+const KJ = 4.184, calc = (v, pol = 0) => 4 * (v.p || 0) + 4 * (v.c || 0) + 9 * (v.f || 0) + 2 * (v.fib || 0) + 7 * (v.alc || 0) - 1.6 * pol;
+
+/* ---------- Open Food Facts: everything there is in grams ---------- */
+const OFF = { p: 'proteins', c: 'carbohydrates', sug: 'sugars', fib: 'fiber', f: 'fat', s: 'saturated-fat', mono: 'monounsaturated-fat', poly: 'polyunsaturated-fat', na: 'sodium', ca: 'calcium', fe: 'iron', mg: 'magnesium', ph: 'phosphorus', k: 'potassium', zn: 'zinc', cu: 'copper', se: 'selenium', va: 'vitamin-a', vd: 'vitamin-d', ve: 'vitamin-e', vk: 'vitamin-k', vc: 'vitamin-c', b1: 'vitamin-b1', b2: 'vitamin-b2', b3: 'vitamin-pp', b6: 'vitamin-b6', b9: 'vitamin-b9', b12: 'vitamin-b12' };
+/* values without a column of their own: shown on the product, not added up for the day */
+const MORE = { 'added-sugars': ['Added sugars', 'g', 1], polyols: ['Sugar alcohols', 'g', 1], starch: ['Starch', 'g', 1], 'omega-3-fat': ['Omega-3 fat', 'g', 1], 'omega-6-fat': ['Omega-6 fat', 'g', 1], 'trans-fat': ['Trans fat', 'g', 1], cholesterol: ['Cholesterol', 'mg', 1e3], caffeine: ['Caffeine', 'mg', 1e3], iodine: ['Iodine', 'µg', 1e6], 'pantothenic-acid': ['Pantothenic acid, B5', 'mg', 1e3], biotin: ['Biotin', 'µg', 1e6], manganese: ['Manganese', 'mg', 1e3], chloride: ['Chloride', 'mg', 1e3], chromium: ['Chromium', 'µg', 1e6], molybdenum: ['Molybdenum', 'µg', 1e6], taurine: ['Taurine', 'mg', 1e3], casein: ['Casein', 'g', 1] };
+const FIELDS = 'code,product_name,product_name_sv,product_name_en,generic_name,generic_name_sv,brands,quantity,product_quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,nutriments,nutriments_estimated,no_nutrition_data,image_front_small_url';
+const said = (o, k) => { const x = o[k + '_100g']; return x === undefined || x === null || x === '' || !Number.isFinite(+x) ? undefined : +x; };
+function vector(o) {
+  const v = {}; for (const k in OFF) { const x = said(o, OFF[k]), y = x === undefined ? undefined : x * (G.includes(k) ? 1 : MCG.includes(k) ? 1e6 : 1e3); if (fits(k, y)) v[k] = tidyNum(y); }
+  if (v.na === undefined) { const x = said(o, 'salt'); if (x >= 0 && x <= 100) v.na = tidyNum(x * 400); } if (v.vk === undefined) { const x = said(o, 'phylloquinone') * 1e6; if (fits('vk', x)) v.vk = tidyNum(x); }
+  const om = ['eicosapentaenoic-acid', 'docosahexaenoic-acid'].map(k => said(o, k)); if (om.some(x => x !== undefined)) { const x = om.reduce((a, b) => a + (b || 0), 0) * 1e3; if (fits('epa', x)) v.epa = tidyNum(x); }
+  const a = said(o, 'alcohol'); if (a > 0 && a <= 100) v.alc = tidyNum(a * .789); return v;                            // listed as per cent by volume
+}
+const shout = s => s.length > 4 && s === s.toUpperCase() && /[A-ZÅÄÖ]{4}/.test(s) ? s[0] + s.slice(1).toLowerCase() : s, words = s => String(s ?? '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, '’').replace(/\s+/g, ' ').trim();
+const size = (n, u, text) => { let g = +n, ml = /^(ml|cl|dl|l)$/i.test(u || ''); if (!(g > 0)) { const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|dl|l)\b/i.exec(text || ''); if (!m) return null; g = +m[1].replace(',', '.') * ({ kg: 1e3, cl: 10, dl: 100, l: 1e3 }[m[2].toLowerCase()] || 1); ml = !/g/i.test(m[2]); } else if (!u && /\d\s*(ml|cl|dl|l)\b/i.test(text || '')) ml = true; return g >= 1 && g <= 20000 ? { g: Math.round(g * 10) / 10, ml } : null; };
+/* x: the product as the database sends it -> { n, br, kcal, p, v, est, ... } or null when it has no nutrition at all */
+function fromOFF(x) {
+  const nu = x.nutriments || {}, v = vector(nu), es = vector(x.nutriments_estimated || {}), pol = said(nu, 'polyols') || 0, big = ['p', 'c', 'f'].filter(k => v[k] !== undefined), sum = calc(v, pol);
+  let kcal = said(nu, 'energy-kcal') ?? (said(nu, 'energy-kj') ?? said(nu, 'energy')) / KJ, made = false; if (kcal > 905 && kcal / KJ <= 905) kcal /= KJ;                                        // kJ typed in the kcal box
+  if (big.length === 3 && (!(kcal >= 0) || kcal > 905 || (kcal < 1 && sum > 25))) { kcal = sum; made = true; } if (!(kcal >= 0 && kcal <= 905)) kcal = undefined;
+  const name = [x.product_name, x.product_name_sv, x.product_name_en, x.generic_name_sv, x.generic_name].map(words).find(Boolean) || '', br = shout(words(String(x.brands ?? '').split(',')[0]));
+  const pack = size(x.product_quantity, x.product_quantity_unit, x.quantity), por = size(x.serving_quantity, x.serving_quantity_unit, x.serving_size), ml = pack ? pack.ml : !!por?.ml;
+  const o = { n: shout(name).slice(0, 70), ...(br ? { br: br.slice(0, 40) } : {}), v, est: [], ml: ml ? 1 : 0 }; if (por && por.g <= 1500 && por.g !== 100) o.portion = por.g; if (pack) o.pack = pack.g;
+  const pic = String(x.image_front_small_url || ''); if (/^https:\/\/images\.openfoodfacts\.org\/[\w\/.-]+$/.test(pic)) o.pic = pic;
+  const more = {}; for (const k in MORE) { const y = said(nu, k); if (y > 0 && y <= 100) more[k] = tidyNum(y * MORE[k][2]); } if (Object.keys(more).length) o.more = more;
+  if (kcal !== undefined) o.kcal = Math.round(kcal * 10) / 10; if (made) o.made = 1; if (v.b3 !== undefined && v.p !== undefined) v.b3 = tidyNum(Math.max(0, v.b3 - v.p / 6));   // labels count the niacin the body makes from protein; the app adds that itself
+  if (Object.keys(es).length) guess(o, es, 'ing'); return kcal === undefined && !Object.keys(v).length ? { ...o, none: 1 } : o;
+}
+/* fills in what the label leaves out. by: 'ing' worked out from the ingredient list, or the name of a similar food */
+function guess(o, es, by) {
+  const far = ['p', 'c', 'f'].reduce((a, k) => a + (es[k] === undefined || o.v[k] === undefined ? 0 : Math.abs(es[k] - o.v[k])), 0); if (far > 30) return o; let n = 0;
+  for (const k of COL) { if (o.v[k] !== undefined || es[k] === undefined || k === 'alc' || ['p', 'c', 'f', 'na'].includes(k)) continue; if (k === 'sug' && es.sug > (o.v.c ?? 100) || ['s', 'mono', 'poly'].includes(k) && es[k] > (o.v.f ?? 100) - ['s', 'mono', 'poly'].reduce((a, j) => a + (j !== k && o.v[j] || 0), 0) + .3) continue; o.v[k] = es[k]; o.est.push(k); n++; }
+  if (n) o.by = by; return o;
+}
+/* a food of the table with the same name says what a usual portion is; with nearly the same protein, carbs and fat it can also stand in for the vitamins and minerals */
+function similar(o) {
+  const l = o.n && RECIPE.line('100 g ' + o.n), x = l && l.k && l.ok >= 2 && PANTRY[l.k]; if (x && !o.portion) { const q = x.srv || (x.f && RECIPE.food(x.f)?.q?.[0]) || (x.pc >= 20 && x.pc <= 300 ? x.pc : 0); if (q > 0) o.usual = Math.round(q); }
+  if (MICRO.filter(k => o.v[k] !== undefined).length > 5 || ['p', 'c', 'f'].some(k => o.v[k] === undefined)) return o;
+  if (!x || (x.ed || 1) < 1) return o; const near = (a, b, d) => Math.abs(a - b) <= Math.max(d, Math.max(a, b) * .22);
+  return near(o.v.p, x.v.p, 2.5) && near(o.v.c, x.v.c, 4) && near(o.v.f, x.v.f, 2.5) ? guess(o, x.v, x.n) : o;
+}
+/* what doesn't add up, in plain words */
+function odd(o) {
+  const v = o.v, all = ['p', 'c', 'f'].every(k => v[k] !== undefined), s = calc(v, o.more?.polyols || 0), out = [];
+  if (all && o.kcal !== undefined && Math.abs(o.kcal - s) > Math.max(45, s * .22)) out.push('The calories don’t match the protein, carbs and fat.');
+  if ((v.p || 0) + (v.c || 0) + (v.f || 0) + (v.na || 0) / 400 > 104) out.push('The figures add up to more than 100 g.');
+  if (v.sug > (v.c ?? 100) + 1 || (v.s || 0) > (v.f ?? 100) + 1) out.push('A part is bigger than its whole.');
+  return out;
+}
+
+/* ---------- the numbers under the bars ---------- */
+const check = d => { let s = 0; for (let i = 0; i < d.length; i++) s += +d[d.length - 1 - i] * (i % 2 ? 1 : 3); return (10 - s % 10) % 10; };
+/* digits as typed or read -> the code the way the database writes it, or null */
+function code(raw) { let c = String(raw).replace(/[\s-]/g, ''); if (/^\d{14}$/.test(c) && c[0] === '0') c = c.slice(1); if (!/^(\d{8}|\d{12,14})$/.test(c) || check(c.slice(0, -1)) !== +c.slice(-1)) return null; return c.length === 12 ? '0' + c : c; }
+/* Swedish shops print their own codes on food sold by weight: 23, 24 and 25 hold the weight, 20, 21 and 22 the price */
+function weighed(c) { if (!/^2[0-5]\d{11}$/.test(c)) return null; const t = +c[1], x = +c.slice(8, 12), item = c.slice(2, 8); return t > 2 ? { item, g: x * [1, 10, 100][t - 3] } : { item, kr: x / [100, 10, 1][t] }; }
+
+/* ---------- the table on a packet, as pasted or scanned text ---------- */
+const E = '(?![a-zåäöæøéü])', FATTY = '(?:[ \\-]*(?:fettsyror|fettsyrer|fedtsyrer|fatty acids|fettsäuren|rasvahapot|rasvahappoja|rasvaa|fett|fedt|fat|fats))?';
+const LAB = [['mono', '(?:enkelomätta\\w*|enkelomatta\\w*|mono-?\\s?unsaturate[ds]|enkeltumætte\\w*|enumette\\w*|kertatyydyttym\\S*|einfach ungesättigte)' + FATTY], ['poly', '(?:fleromätta\\w*|fleromatta\\w*|poly-?\\s?unsaturate[ds]|flerumætte\\w*|flerumette\\w*|monityydyttym\\S*|mehrfach ungesättigte)' + FATTY], ['x', '(?:trans)' + FATTY + '|omega[ -]?[369]\\w*|epa\\b.{0,8}dha|linolsyra|linolensyra'],
+  ['s', '(?:mätta(?:t|de|d)|matta(?:t|de)|saturate[ds]|mætte\\w*|mette(?:de|t)|tyydyttyne\\S*|tyydyttyny\\S*|gesättigte)' + FATTY], ['x', '(?:tillsatt socker|added sugars?|tilsat sukker)'], ['sug', '(?:sockerarter|socker|sugars?|sukkerarter|sukker|sokere(?:ita|ja)|zucker)' + E], ['polyols', '(?:polyoler|polyols|polyoleja|sockeralkoholer)'], ['starch', '(?:stärkelse|starkelse|starch|stivelse|tärkkelys\\S*)'],
+  ['energy', '(?:energi(?:värde|innehåll|indhold|innhold)?|energy(?: value)?|energia(?:sisältö)?|energie|brennwert)' + E], ['f', '(?:fetthalt|fett|fedt|fat|rasvaa|rasva)' + E], ['c', '(?:kolhydrat(?:er)?|carbohydrates?|kulhydrat(?:er)?|karbohydrat(?:er)?|hiilihydraa\\S*|kohlenhydrate|total carbohydrates?)'], ['fib', '(?:kostfib(?:er|re|rer)|dietary fib(?:er|re)|fibre|fibrer|fiber|fibres|ravintokuitu\\S*|ravintokuidut|ballaststoffe)' + E], ['p', '(?:proteiini\\S*|proteiner|proteins?|eiweiß|eiweiss)' + E], ['salt', '(?:salt|suola|suolaa|salz)' + E], ['na', '(?:natrium|sodium)'],
+  ['b12', '(?:kobalamin|vitamin\\s*b\\s?12|b\\s?12\\s*-?vitamin|b12-vitamiini)'], ['b6', '(?:pyridoxin|vitamin\\s*b\\s?6|b6-vitamiini)'], ['b1', '(?:thiamine?|tiamin|vitamin\\s*b\\s?1' + '(?!\\d))'], ['b2', '(?:riboflavin|vitamin\\s*b\\s?2)'], ['b3', '(?:niacine?|niasiini|vitamin\\s*b\\s?3)'], ['b9', '(?:folsyra|folat|folate|folic acid|folacin|foolihappo|folsyre)'], ['pantothenic-acid', '(?:pantoten\\w*|pantothen\\w*(?: acid)?)'], ['biotin', 'biotin'], ['va', 'vitamin\\s*a' + E], ['vd', 'vitamin\\s*d\\s?[23]?' + E], ['ve', 'vitamin\\s*e' + E], ['vk', 'vitamin\\s*k\\s?[12]?' + E], ['vc', '(?:vitamin\\s*c' + E + '|askorbinsyra)'],
+  ['ca', '(?:kalcium|calcium|kalsium|kalzium)'], ['fe', '(?:järn|jarn|iron|jern|rauta\\S*|eisen)' + E], ['mg', 'magnesium'], ['ph', '(?:fosfor|phosphorus|phosphor|fosfori\\S*)'], ['k', '(?:kalium|potassium)'], ['zn', '(?:zink|zinc|sink|sinkki\\S*)' + E], ['cu', '(?:koppar|copper|kobber|kupari\\S*|kupfer)' + E], ['se', '(?:selenium|selen|seleeni\\S*)' + E], ['iodine', '(?:jod|iodine|jodi\\S*)' + E], ['caffeine', '(?:koffein|caffeine|kofeiini\\S*)']].map(([k, s]) => [k, new RegExp('(^|[^a-zåäöæøéü])(' + s + ')', 'g')]);
+const UNIT = { g: 1, mg: 1e-3, 'µg': 1e-6 };
+function fromLabel(text) {
+  let t = String(text).toLowerCase().replace(/[\u00a0\t]/g, ' ').replace(/[µμ]g|\b(?:ug|mcg)\b/g, 'µg').replace(/(\d)\s?,\s?(\d)/g, '$1.$2').replace(/(\d)[ .](\d{3})(?=\s*(?:kj|kcal))/g, '$1$2').replace(/(^|[\s<])o\s?[.,]\s?(\d)/g, '$10.$2').replace(/(\d)\s*(kj|kcal|mg|g|ml)\b/g, '$1 $2').replace(/\bkcai\b|\bkca1\b/g, 'kcal');
+  const blank = (i, n) => { t = t.slice(0, i) + ' '.repeat(n) + t.slice(i + n); };
+  /* what the columns are: per 100 g or 100 ml, and per portion */
+  let hund = -1, ml = false, por = -1, size = 0, m; const H = /(?:per|pr\.?|\/|i|pro)?\s*100 ?(g|ml|gram|milliliter)(?![a-z])/g, Q = /(?:per|pr\.?)?\s*(?:portion|portions|serving|port\.?|annos|annosta|servering|glas|glass|bar|skiva|slice|burk|flaska)(?:sstorlek)?[^\d\n]{0,14}?\(?\s*(\d+(?:\.\d+)?) ?(g|ml)\)?|(\d+(?:\.\d+)?) ?(g|ml)[ /(]{0,3}(?:portion|serving)/g;
+  while (m = H.exec(t)) { if (hund < 0) { hund = m.index; ml = /ml|milli/.test(m[1]); } blank(m.index, m[0].length); } while (m = Q.exec(t)) { if (por < 0) { por = m.index; size = +(m[1] || m[3]); } blank(m.index, m[0].length); } if (por < 0) { const w = /\bper (?:portion|serving)\b|\bpr portion\b/.exec(t); if (w) por = w.index; }
+  const L = []; for (const [k, r] of LAB) { r.lastIndex = 0; while (m = r.exec(t)) { const i = m.index + m[1].length; L.push({ k, i, e: i + m[2].length }); blank(i, m[2].length); r.lastIndex = i; } } L.sort((a, b) => a.i - b.i);
+  const N = [], R = /(<|mindre än|less than|under)?\s*(\d+(?:\.\d+)?)(?: ?(kj|kcal|mg|µg|g|%))?/g; while (m = R.exec(t)) { const e = m.index + m[0].length; if (m[3] !== '%' && !/^\s*%/.test(t.slice(e))) N.push({ x: m[1] ? 0 : +m[2], u: m[3] || '', i: e - m[0].trimStart().length, e }); }
+  const K = N.filter(n => n.u === 'kcal'), J = N.filter(n => n.u === 'kj'), first = L.findIndex(l => l.k === 'energy'), from = first >= 0 ? L[first].i : (J[0] || K[0])?.i ?? 0;
+  /* labels before the energy line belong to the product name or the ingredients */
+  const use = L.filter(l => l.i >= from && l.k !== 'energy'), rest = N.filter(n => n.i >= from && n.u !== 'kj' && n.u !== 'kcal'), got = {}; let lone = 0;
+  const row = (l, j) => { const next = use[j + 1]?.i ?? 1e9, o = []; let e = l.e; for (const n of rest) if (n.i >= l.e - 1 && n.i < next) { if (n.i - e > 34) break; o.push(n); e = n.e; } return o; };
+  const rows = use.map(row), merged = []; use.forEach((l, j) => { const p = merged[merged.length - 1]; if (p && p.k === l.k && !p.r.length) p.r = rows[j]; else merged.push({ k: l.k, r: rows[j] }); }); lone = merged.filter(x => !x.r.length).length;
+  /* the portion column comes first on some packets; numbers that read like "1459/334" have lost their unit */
+  const second = por >= 0 && hund >= 0 && por < hund, pick = r => r[second && r.length > 1 ? 1 : 0], en = first >= 0 ? N.filter(n => n.i > L[first].i && n.i < (use[0]?.i ?? 1e9)) : [];
+  let kcal = K.length ? pick(K).x : undefined; const kj = J.length ? pick(J).x : undefined; if (kcal === undefined && kj > 0) kcal = kj / KJ; if (kcal === undefined && en.length > 1 && Math.abs(en[0].x / en[1].x / KJ - 1) < .09) { kcal = en[1].x; rest.splice(0, rest.length, ...rest.filter(n => !en.includes(n))); }
+  if (merged.length > 2 && lone > merged.length * .5) {                   // all the names first, then all the numbers
+    const names = merged.filter((x, j) => merged.findIndex(y => y.k === x.k) === j).map(x => x.k), n = names.length, q = rest.slice(), pairs = q.length >= 2 * n && names.every((_, j) => { const r = q[0].x && q[1].x ? q[1].x / q[0].x : 0; return !q[2 * j].x || !q[2 * j + 1].x || Math.abs(q[2 * j + 1].x / q[2 * j].x / r - 1) < .35; });
+    if (q.length >= n - 1) names.forEach((k, j) => { const x = pairs ? q[2 * j + (second ? 1 : 0)] : q[(second && q.length >= 2 * n ? n : 0) + j]; if (x) got[k] = x; });
+  } else for (const x of merged) if (x.r.length && !got[x.k]) got[x.k] = pick(x.r);
+  let f = 1; if (hund < 0 && por >= 0) { if (!(size > 0)) return null; f = 100 / size; } if (kcal !== undefined) kcal *= f;       // only a portion is given
+  const v = {}, more = {}; for (const k in got) {
+    if (k === 'x') continue; const { x, u } = got[k], g = x * f * (UNIT[u] || (G.includes(k) || k === 'salt' ? 1 : NaN)); if (!Number.isFinite(g)) continue;
+    if (k === 'salt') { if (g <= 100) v.na = tidyNum(g * 400); } else if (MORE[k]) { if (g > 0) more[k] = tidyNum(g * MORE[k][2]); } else { const y = g * (G.includes(k) ? 1 : MCG.includes(k) ? 1e6 : 1e3); if (fits(k, y)) v[k] = tidyNum(y); }
+  }
+  if (v.b3 !== undefined && v.p !== undefined) v.b3 = tidyNum(Math.max(0, v.b3 - v.p / 6)); if (kcal > 905) kcal = undefined;
+  const n = Object.keys(v).length + (kcal !== undefined ? 1 : 0); return n < 2 ? null : { ...(kcal !== undefined ? { kcal: Math.round(kcal * 10) / 10 } : {}), v, ...(Object.keys(more).length ? { more } : {}), ml: ml ? 1 : 0, ...(size > 0 && size <= 1500 ? { portion: size } : {}), n: n + Object.keys(more).length };
+}
+
+/* ---------- a saved product: take only what has the right shape ---------- */
+function clean(o) {
+  const out = {}, pos = (x, a, b) => typeof x === 'number' && x >= a && x <= b;
+  for (const f in o) { const x = o[f]; if (!/^[bow][\w]{3,24}$/.test(f) || !x || typeof x !== 'object' || typeof x.n !== 'string' || !pos(x.kcal, 0, 910) || !pos(x.p, 0, 101)) continue;
+    const y = { n: x.n.slice(0, 90), kcal: x.kcal, p: x.p }; if (typeof x.br === 'string' && x.br) y.br = x.br.slice(0, 40); if (x.ml) y.ml = 1;
+    if (x.v && typeof x.v === 'object') { y.v = {}; for (const k of COL) if (fits(k, x.v[k])) y.v[k] = x.v[k]; y.v.p = x.p; y.est = Array.isArray(x.est) ? x.est.filter(k => y.v[k] !== undefined) : []; if (typeof x.by === 'string') y.by = x.by.slice(0, 60); }
+    if (x.more && typeof x.more === 'object') { y.more = {}; for (const k in MORE) if (pos(x.more[k], 0, 1e5)) y.more[k] = x.more[k]; }
+    for (const [k, a, b] of [['portion', .5, 5000], ['usual', 1, 1000], ['pack', .5, 30000], ['last', .1, 5000], ['per', 0, 100]]) if (pos(x[k], a, b)) y[k] = x[k]; if (/^https:\/\/images\.openfoodfacts\.org\/[\w\/.-]+$/.test(x.pic)) y.pic = x.pic; if (['off', 'own', 'table'].includes(x.src)) y.src = x.src; if (/^\d{4}-\d\d-\d\d$/.test(x.d)) y.d = x.d; if (typeof x.like === 'string') y.like = x.like.slice(0, 30); out[f] = y; }
+  return out;
+}
+const api = { FIELDS, MORE, MICRO, G, MCG, fromOFF, similar, odd, code, check, weighed, fromLabel, clean, calc, fits, tidyNum };
+if (node) module.exports = api; else root.PRODUCT = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Reads the barcodes on food (EAN-13 and EAN-8, and the American UPC-A) from a grey picture. No DOM, no network, nothing to download.
+   Instead of looking for sharp edges it compares each digit with a blurred drawing of what it should look like, so it also copes with small, soft and noisy pictures.
+   read(grey, width, height) -> { code, kind, sure, at } or null. */
+(function (root) {
+const BARLIB = function () {                                               // self-contained, so that its own text can run in the background
+const Lp = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], flip = s => [...s].map(c => c === '0' ? '1' : '0').join(''), Rp = Lp.map(flip), Gp = Rp.map(s => [...s].reverse().join(''));
+const PAR13 = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+const K = 2, SIG = [.2, .45, .7, .95], INK = [0, -.3, .3];                   // samples a module; how blurred the picture may be, and how much too thin or thick the bars look, in modules
+const erf = x => { const t = 1 / (1 + .3275911 * Math.abs(x)), y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return x < 0 ? -y : y; };
+/* a pattern as the camera sees it: context, modules, context -> values with mean 0 and length 1 */
+function drawing(bits, from, n, sig, ink) {
+  const o = new Float32Array(n * K), run = []; let m = 0; for (let j = 0; j < bits.length; j++) if (bits[j] === '1') { let k = j; while (bits[k + 1] === '1') k++; run.push([j - (j ? ink / 2 : 0), k + 1 + (k < bits.length - 1 ? ink / 2 : 0)]); j = k; }
+  for (let i = 0; i < o.length; i++) { const c = from + (i + .5) / K; let v = 0; for (const [a, b] of run) v += erf((b - c) / (sig * Math.SQRT2)) - erf((a - c) / (sig * Math.SQRT2)); o[i] = v; m += v; }
+  m /= o.length; let s = 0; for (let i = 0; i < o.length; i++) { o[i] -= m; s += o[i] * o[i]; } s = Math.sqrt(s) || 1; for (let i = 0; i < o.length; i++) o[i] /= s; return o;
+}
+/* In the left half a digit starts with a space and ends with a bar, and stands between a bar and a space; in the right half it is the other way round. */
+const made = []; const T = (si, k) => made[si * 3 + k] || (made[si * 3 + k] = (s => { const z = (b, f, n) => drawing(b, f, n, s, INK[k]); return { left8: Lp.map(p => z('01' + p + '01', 2, 7)), left: [...Lp, ...Gp].map(p => z('01' + p + '01', 2, 7)), right: Rp.map(p => z('10' + p + '10', 2, 7)), start: z('0000000' + '101' + '0', 2, 9), mid: [z('1' + '01010' + '1', 1, 5)], end: z('0' + '101' + '0000000', 0, 9) }; })(SIG[si]));
+const KIND = { ean13: { n: 95, l: 6, r: 6 }, ean8: { n: 67, l: 4, r: 4 } };
+const ob = new Float32Array(32);
+/* one line across the code: the darkness along it, added up, so that the mean of any stretch is quick to get */
+function Line(d) { const n = d.length, c = new Float64Array(n + 1); for (let i = 0; i < n; i++) c[i + 1] = c[i] + d[i]; return { n, c }; }
+function look(q, x, w, m) {                                                // m modules from x, each w wide -> ob with mean 0 and length 1; gives the contrast
+  const st = w / K, N = m * K, c = q.c, n = q.n; let a = x, ia = a < 0 ? 0 : a > n ? n : a, f = ia | 0, va = f >= n ? c[n] : c[f] + (ia - f) * (c[f + 1] - c[f]), mean = 0;
+  for (let i = 0; i < N; i++) { a += st; ia = a < 0 ? 0 : a > n ? n : a; f = ia | 0; const vb = f >= n ? c[n] : c[f] + (ia - f) * (c[f + 1] - c[f]); ob[i] = vb - va; mean += ob[i]; va = vb; }
+  mean /= N; let s = 0; for (let i = 0; i < N; i++) { ob[i] -= mean; s += ob[i] * ob[i]; } s = Math.sqrt(s) || 1e-9; for (let i = 0; i < N; i++) ob[i] /= s; return s / st / Math.sqrt(N);
+}
+const dot = t => { let s = 0; for (let i = 0; i < t.length; i++) s += ob[i] * t[i]; return s; };
+const fit = r => r <= 0 ? 0 : -7 * Math.log(1.015 - r * r);                // how likely a match is
+/* follow the code along the line from its first bar, digit by digit, letting the width drift a little. bend: how the width changes on the way when the code runs round a tin */
+function follow(q, x0, w0, kind, si, ink, bend) {
+  const t = T(si, ink), k = KIND[kind]; let i = 0, B = [0, -.045, .045, -.09, .09].map(z => ({ x: x0 + 3 * w0 * (1 + z), w: w0 * (1 + z), s: -Math.abs(z) * 8, tab: null, up: null }));   // a code seen at an angle is wider at one end
+  const step = (set, m, keep) => { const nx = [], f = bend ? bend[i++] : 1; for (const b of B) for (let dw = -1; dw <= 1; dw++) { const w = b.w * f * (1 + dw * .022); for (let dx = -2; dx <= 2; dx++) { const x = b.x + dx * .14 * w; look(q, x, w, m); let best = -1; const tab = keep ? new Float32Array(set.length) : null; for (let i = 0; i < set.length; i++) { const f = fit(dot(set[i])); if (tab) tab[i] = f; if (f > best) best = f; } nx.push({ x: x + m * w, w, s: b.s + best - (Math.abs(dx) + Math.abs(dw)) * .35, tab, up: b }); } }
+    nx.sort((a, b) => b.s - a.s); B = []; for (const b of nx) { if (B.length === 6) break; if (!B.some(z => Math.abs(z.x - b.x) < b.w * .12 && Math.abs(z.w - b.w) < b.w * .012)) B.push(b); } };
+  for (let i = 0; i < k.l; i++) step(kind === 'ean8' ? t.left8 : t.left, 7, true); step(t.mid, 5, false); for (let i = 0; i < k.r; i++) step(t.right, 7, true);
+  let top = null; for (const b of B) { let e = -1; for (let dx = -2; dx <= 2; dx++) { look(q, b.x + (dx * .14 - 1) * b.w, b.w, 9); e = Math.max(e, dot(t.end)); } const s = b.s + fit(e); if (!top || s > top.s) top = { b, s, e }; }
+  const tabs = []; for (let b = top.b; b; b = b.up) if (b.tab) tabs.unshift(b.tab); return { s: top.s, end: top.e, tabs, x1: top.b.x };
+}
+/* round a tin the bars look closer together towards the sides. From the width of the outer bars at both ends (as parts of the average width): the width at the start, and the change from digit to digit */
+function bends(a, z, kind) {
+  const C = Math.max(-.45, Math.min(.1, ((a + z) / 2 - 1) * 1.5)), D = Math.max(-.2, Math.min(.2, (z - a) / 2)), A = 1 - C / 3, k = KIND[kind], at = t => A + D * t + C * t * t, f = []; let m = 1.5, w = at(-1 + 2 * m / k.n); const w0 = w; m = 3;
+  for (let i = 0; i <= k.l + k.r; i++) { const L = i === k.l ? 5 : 7, v = at(-1 + 2 * (m + L / 2) / k.n); f.push(v / w); w = v; m += L; } return { w0, f };
+}
+/* how well the best digits fit, counting only orders of L and G that exist: this tells a code from the same code upside down */
+function worth(tabs, kind) {
+  let s = 0; const top = (t, a, b) => { let m = -1; for (let z = a; z < b; z++) if (t[z] > m) m = t[z]; return m; };
+  if (kind === 'ean8') { for (const t of tabs) s += top(t, 0, 10); return s; }
+  const L = [], G = []; for (let i = 0; i < 6; i++) { L.push(top(tabs[i], 0, 10)); G.push(top(tabs[i], 10, 20)); s += top(tabs[i + 6], 0, 10); }
+  let m = -1; for (const p of PAR13) { let v = 0; for (let i = 0; i < 6; i++) v += p[i] === 'L' ? L[i] : G[i]; if (v > m) m = v; } return s + m;
+}
+/* the most likely digits that also give the right check digit. tabs: how well each digit fits at each place */
+function solve(tabs, kind) {
+  const best = []; const run = (sets, wt, first, fin) => {                // sets: which patterns count at each place
+    let S = Array.from({ length: 10 }, () => null); S[first.r] = { s: 0, d: [] };
+    for (let i = 0; i < sets.length; i++) { const N = Array.from({ length: 10 }, () => []); for (let r = 0; r < 10; r++) if (S[r]) for (const z of [S[r], S[r].b2].filter(Boolean)) for (let d = 0; d < 10; d++) { const v = tabs[i][sets[i] + d], k = (r + d * wt[i]) % 10; N[k].push({ s: z.s + v, d: [...z.d, d] }); } S = N.map(l => { if (!l.length) return null; l.sort((a, b) => b.s - a.s); return { ...l[0], b2: l[1] }; }); }
+    for (let r = 0; r < 10; r++) if (S[r] && fin(r)) for (const z of [S[r], S[r].b2].filter(Boolean)) best.push({ s: z.s, code: first.t + z.d.join('') });
+  };
+  if (kind === 'ean13') PAR13.forEach((p, f) => run([...[...p].map(c => c === 'L' ? 0 : 10), 0, 0, 0, 0, 0, 0], [3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1], { r: f, t: String(f) }, r => r === 0));
+  else run([0, 0, 0, 0, 0, 0, 0, 0], [3, 1, 3, 1, 3, 1, 3, 1], { r: 0, t: '' }, r => r === 0);
+  best.sort((a, b) => b.s - a.s); const a = best[0], b = best.find(x => x.code !== a?.code); return a ? { code: a.code, s: a.s, gap: a.s - (b ? b.s : 0) } : null;
+}
+const check = d => { let s = 0; for (let i = 0; i < d.length; i++) s += +d[d.length - 1 - i] * (i % 2 ? 1 : 3); return (10 - s % 10) % 10; };
+const valid = c => /^(\d{8}|\d{12,14})$/.test(c) && check(c.slice(0, -1)) === +c.slice(-1);
+
+/* where in the picture is something with many parallel bars? */
+function places(g, W, H) {
+  const B = Math.max(8, Math.min(24, Math.round(Math.sqrt(W * H) / 60))), cnt = B * B / 4, bw = W / B | 0, bh = H / B | 0, N = bw * bh; if (N < 4) return []; const f3 = () => new Float32Array(N), xx = f3(), yy = f3(), xy = f3(), lt = f3(), e = f3();
+  for (let y = 1; y < bh * B - 1; y += 2) { const r = y * W, bi = (y / B | 0) * bw; for (let x = 1; x < bw * B - 1; x += 2) { const i = r + x, a = g[i + 1] - g[i - 1], b = g[i + W] - g[i - W], k = bi + (x / B | 0); xx[k] += a * a; yy[k] += b * b; xy[k] += a * b; if (g[i] > lt[k]) lt[k] = g[i]; } }
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { let l = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < bw && Y < bh && lt[Y * bw + X] > l) l = lt[Y * bw + X]; } const i = y * bw + x, f = 40000 / ((l + 20) * (l + 20)); xx[i] *= f; yy[i] *= f; xy[i] *= f; }        // contrast against the lightest spot near by: a shadow must not cut the code in two
+  const wide = m => { const t = f3(), o = f3(); for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = y * bw + x; t[i] = (m[i] * 2 + (x ? m[i - 1] : 0) + (x < bw - 1 ? m[i + 1] : 0)) / 4; } for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = y * bw + x; o[i] = (t[i] * 2 + (y ? t[i - bw] : 0) + (y < bh - 1 ? t[i + bw] : 0)) / 4; } return o; };
+  const A = wide(xx), Y2 = wide(yy), X2 = wide(xy); for (let i = 0; i < N; i++) { const s = A[i] + Y2[i], c = Math.hypot(A[i] - Y2[i], 2 * X2[i]); e[i] = s > cnt * 7 ? c * c / s : 0; }   // strong and all in one direction; a wide bar can fill a whole block, so its neighbours count too
+  const srt = Float32Array.from(e).sort(), hi = srt[N - 1 - (N * .012 | 0)] || 0; if (!hi) return []; const min = Math.max(cnt * 5, hi * .12), seen = new Uint8Array(N), out = [];
+  const ang = i => .5 * Math.atan2(2 * X2[i], A[i] - Y2[i]), order = [...e.keys()].filter(i => e[i] > min).sort((a, b) => e[b] - e[a]);
+  for (const s of order) {
+    if (seen[s]) continue; const Q = [s], C = []; seen[s] = 1; let sx = A[s], sy = Y2[s], sxy = X2[s];
+    while (Q.length) { const i = Q.pop(); C.push(i); const x = i % bw, y = i / bw | 0, am = .5 * Math.atan2(2 * sxy, sx - sy); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, j = Y * bw + X; if (X < 0 || Y < 0 || X >= bw || Y >= bh || seen[j] || e[j] < min) continue; let da = Math.abs(ang(j) - am); if (da > Math.PI / 2) da = Math.PI - da; const co = Math.hypot(A[j] - Y2[j], 2 * X2[j]) / (A[j] + Y2[j]); if (da < .3 && co > .45) { seen[j] = 1; Q.push(j); sx += A[j]; sy += Y2[j]; sxy += X2[j]; } } }
+    if (C.length < 4) continue; const a = .5 * Math.atan2(2 * sxy, sx - sy), ux = Math.cos(a), uy = Math.sin(a), D = C.filter(i => xx[i] + yy[i] > min * .5); if (D.length < 3) continue; let cx = 0, cy = 0, w = 0; for (const i of D) { const z = Math.sqrt(e[i]); cx += (i % bw + .5) * B * z; cy += ((i / bw | 0) + .5) * B * z; w += z; } cx /= w; cy /= w;
+    let u0 = 0, u1 = 0, v0 = 0, v1 = 0, E = 0; for (const i of D) { const x = (i % bw + .5) * B - cx, y = ((i / bw | 0) + .5) * B - cy, u = x * ux + y * uy, v = y * ux - x * uy; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); E += Math.sqrt(e[i]); }
+    if (u1 - u0 < B * 3) continue; out.push({ cx, cy, ux, uy, u0: u0 - B * .5, u1: u1 + B * .5, v0: v0 - B * .3, v1: v1 + B * .3, E });
+  }
+  return out.sort((a, b) => b.E - a.E).slice(0, 4);
+}
+/* darkness along a line through the picture, averaged over a few pixels along the bars */
+function across(g, W, H, p, v, a, b, thick) {
+  const n = Math.ceil((b - a) / .5), d = new Float32Array(n), vx = -p.uy, vy = p.ux, m = Math.max(1, thick | 0);
+  for (let j = 0; j < m; j++) { const o = v + (j - (m - 1) / 2), x0 = p.cx + vx * o, y0 = p.cy + vy * o; for (let i = 0; i < n; i++) { const t = a + i * .5; let x = x0 + p.ux * t, y = y0 + p.uy * t; x = x < 0 ? 0 : x > W - 1.01 ? W - 1.01 : x; y = y < 0 ? 0 : y > H - 1.01 ? H - 1.01 : y; const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy, k = iy * W + ix; d[i] += 255 - ((g[k] * (1 - fx) + g[k + 1] * fx) * (1 - fy) + (g[k + W] * (1 - fx) + g[k + W + 1] * fx) * fy); } }
+  if (m > 1) for (let i = 0; i < n; i++) d[i] /= m; return d;
+}
+/* where the line goes from light to dark and back: half way between each light and dark spot, however faint they are here */
+function edges(d) {
+  const n = d.length, nb = (n >> 4) + 1, lo = new Float32Array(nb).fill(1e9), hi = new Float32Array(nb).fill(-1e9), R = new Float32Array(nb), X = [], E = [];
+  for (let i = 0; i < n; i++) { const b = i >> 4; if (d[i] < lo[b]) lo[b] = d[i]; if (d[i] > hi[b]) hi[b] = d[i]; }
+  for (let b = 0; b < nb; b++) { let l = 1e9, h = -1e9; for (let k = Math.max(0, b - 3); k <= Math.min(nb - 1, b + 3); k++) { if (lo[k] < l) l = lo[k]; if (hi[k] > h) h = hi[k]; } R[b] = Math.max(5, (h - l) * .16); }
+  let up = 1, ex = d[0], xi = 0; for (let i = 1; i < n; i++) { const v = d[i], h = R[i >> 4]; if (up ? v > ex : v < ex) { ex = v; xi = i; } else if (up ? ex - v > h : v - ex > h) { X.push(xi); up ^= 1; ex = v; xi = i; } } X.push(xi);
+  for (let k = 1; k < X.length; k++) { const a = X[k - 1], b = X[k], m = (d[a] + d[b]) / 2, s = d[b] > d[a] ? 1 : -1; let i = a; while (i < b && (d[i + 1] - m) * s < 0) i++; const z = d[i + 1] - d[i]; E.push({ x: i + (z ? (m - d[i]) / z : .5) + .5, up: s > 0 }); }
+  return E;
+}
+/* pairs of outer bars (bar, space, bar with a margin beside it) that stand as far apart as they should */
+function pairs(E, i0, i1) {
+  const A = [], Z = [], o = [], even = (a, b, c, w) => Math.max(a, b, c) < w * 1.75 && Math.min(a, b, c) > w * .4;
+  for (let i = 0; i + 3 < E.length; i++) { if (!E[i].up) continue; const a = E[i + 1].x - E[i].x, b = E[i + 2].x - E[i + 1].x, c = E[i + 3].x - E[i + 2].x, w = (a + b + c) / 3; if (!even(a, b, c, w)) continue;
+    if (i === 0 || E[i].x - E[i - 1].x > w * 3.6) A.push({ x: E[i].x, w, i, ink: (a + c) / 2 - b }); if (i + 4 >= E.length || E[i + 4].x - E[i + 3].x > w * 3.6) Z.push({ x: E[i + 3].x, w, i: i + 3, ink: (a + c) / 2 - b }); }
+  for (const a of A) for (const z of Z) { if (z.x < a.x) continue; const len = z.x - a.x; if (Math.min(z.x, i1) - Math.max(a.x, i0) < len * .3) continue; for (const kind in KIND) { const w = len / KIND[kind].n, r = Math.max(a.w / w, w / a.w), t = Math.max(z.w / w, w / z.w), runs = z.i - a.i, want = kind === 'ean13' ? 59 : 43; if (r < 1.5 && t < 1.5 && runs <= want + 6 && runs > want * .5) o.push({ x: a.x, x1: z.x, w, kind, a: a.w / w, z: z.w / w, ink: (a.ink + z.ink) / 4 / w, q: (r - 1) * 2 + (t - 1) * 2 + Math.abs(runs - want) * .05 }); } }
+  return o.sort((a, b) => a.q - b.q).slice(0, 4);
+}
+/* blurred lines have no clean edges: look for a white margin followed by bar, space, bar near where the code should begin. The best few over all degrees of blur */
+function starts(q, from, to, widths) {
+  const o = []; for (const w of widths) for (let s = from; s <= to; s += w * .3) { if (look(q, s - 5 * w, w, 9) < 2.5) continue; for (let si = 0; si < SIG.length; si++) { const r = dot(T(si, 0).start); if (r > .72) o.push({ x: s, w, r, si }); } }
+  o.sort((a, b) => b.r - a.r); const z = []; for (const c of o) { if (z.length === 6) break; if (!z.some(y => Math.abs(y.x - c.x) < c.w * .8)) z.push(c); } return z;
+}
+/* the share of digits that a single line, on its own, reads the same way */
+function agree(each, code, kind) {
+  const set = kind === 'ean13' ? [...PAR13[+code[0]]].map((c, i) => (c === 'L' ? 0 : 10) + +code[i + 1]).concat([...code.slice(7)].map(Number)) : [...code].map(Number); let ok = 0, all = 0;
+  for (const t of each) t.forEach((x, i) => { let b = 0; for (let z = 1; z < x.length; z++) if (x[z] > x[b]) b = z; ok += b === set[i]; all++; }); return ok / all;
+}
+const back = d => Float32Array.from(d).reverse();
+function decode(d, only, i0, i1) {                                         // one line, both directions, both kinds
+  const n = d.length, len = i1 - i0, Q = [Line(d), null], line = r => Q[r] || (Q[r] = Line(back(d))); let top = null;
+  const go = (kind, rev, x, w, si, ink, bend) => { const f = follow(line(rev), x, w * (bend ? bend.w0 : 1), kind, si, ink, bend && bend.f), m = worth(f.tabs, kind) / f.tabs.length; if (f.end > .6 && m > 8 && (!top || m > top.m)) { top = { m, kind, rev, tabs: f.tabs, si, ink, x, w, bend }; return true; } return false; };
+  const more = () => { for (let r = 0; r < 3 && top.m < 24; r++) { const t = top; for (const k of [1, -1]) if (SIG[t.si + k]) go(t.kind, t.rev, t.x, t.w, t.si + k, t.ink, t.bend); for (let k = 0; k < 3; k++) if (k !== t.ink && (t.ink === 0 || k === 0)) go(t.kind, t.rev, t.x, t.w, t.si, k, t.bend); if (top.m < t.m + .7) break; } };
+  for (const p of pairs(edges(d), i0, i1)) {
+    if (only && p.kind !== only.kind) continue; const ink = p.ink < -.14 ? 1 : p.ink > .14 ? 2 : 0;
+    for (const rev of only ? [only.rev] : [0, 1]) { const x = rev ? n - p.x1 : p.x; go(p.kind, rev, x, p.w, 0, ink); if ((!top || top.m < 18) && Math.min(p.a, p.z) < .93) go(p.kind, rev, x, p.w, 0, ink, bends(rev ? p.z : p.a, rev ? p.a : p.z, p.kind)); } if (top && top.m > 19) break;
+  }
+  if (top) { more(); if (top.m > 17) return top; }
+  for (const kind of only ? [only.kind] : ['ean13', 'ean8']) {
+    const N = KIND[kind].n, est = len / N, W = [.78, .85, .92, 1, 1.08].map(z => est * z), A = starts(line(0), i0 - len * .12, i0 + len * .3, W), Z = starts(line(1), n - i1 - len * .12, n - i1 + len * .3, W), P = [];
+    for (const a of A) for (const z of Z) { const w = (n - z.x - a.x) / N, u = Math.abs(Math.log(a.w / w)), v = Math.abs(Math.log(z.w / w)); if (u < .2 && v < .2) P.push({ a, z, w, q: a.r + z.r - (u + v) * .6 }); }
+    P.sort((a, b) => b.q - a.q); for (const p of P.slice(0, 5)) { const si = Math.min(p.a.si, p.z.si); for (const rev of only ? [only.rev] : [0, 1]) go(kind, rev, rev ? p.z.x : p.a.x, p.w, si, 0); if (top && top.m > 21) break; }
+    if (top) { more(); if (top.m > 18) return top; }
+  }
+  return top;
+}
+/* sure: 2 good enough at once, 1 only when a second picture gives the same answer */
+function read(g, W, H, limit = 1e9) {
+  const t0 = clock(); let best = null;
+  for (const p of places(g, W, H)) {
+    const h = p.v1 - p.v0, len = p.u1 - p.u0, thick = Math.max(2, Math.min(9, len / 95 * 2.4)), reach = Math.hypot(W, H), a = Math.max(-reach, p.u0 - len * .8 - 40), b = Math.min(reach, p.u1 + len * .8 + 40), seen = []; let top = null, here = null;
+    for (const o of [0, -.22, .22, -.36, .36, -.11, .11]) {
+      if (clock() - t0 > limit) return best; const good = top && top.m > 19, r = decode(across(g, W, H, p, (p.v0 + p.v1) / 2 + o * h, a, b, thick), good ? top : null, (p.u0 - a) * 2, (p.u1 - a) * 2); if (!r) { if (o < -.3 && !top) break; continue; }
+      seen.push(r); if (!top || r.m > top.m) top = r; if (top.m < 14) continue;
+      const use = seen.filter(x => x.kind === top.kind && x.rev === top.rev && x.m > top.m * .78); if (use.length < 2) continue;   // a line through a shine or a crease doesn't spoil the good ones
+      const sum = top.tabs.map((t, i) => t.map((_, z) => use.reduce((s, x) => s + x.tabs[i][z], 0))), n = use.length, z = solve(sum, top.kind); if (!z) continue;
+      const x = { code: z.code, kind: top.kind, gap: z.gap, per: z.s / n / sum.length, n, at: p, agree: agree(use.map(u => u.tabs), z.code, top.kind) };
+      if (x.per > 15 && x.gap > 14 && x.gap / n > 6 && x.agree > .87) { x.sure = x.gap > 28 && x.per > 18 && x.agree > .96 ? 2 : 1; here = x; if (x.sure === 2) return x; }
+    }
+    if (here && (!best || here.gap > best.gap)) best = here; if (best) return best;
+  }
+  return best;
+}
+const clock = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
+return { read, valid, check, places };
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = BARLIB(); else root.BARLIB = BARLIB;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Storkok engine: targets, prices, the week optimiser, shopping list and weight trend. No DOM in here. */
@@ -1970,7 +2253,7 @@ const okSel = x => x && E.SIZE[x.vary] && ['m', 'b', 's'].every(k => ids(x[k], k
 const clean = o => {
   const f = fresh(), obj = x => x && typeof x === 'object'; if (!obj(o) || o.v !== 1) return f;
   for (const k in f) if (f[k] === null ? o[k] === null || ['object', 'string'].includes(typeof o[k]) : typeof o[k] === typeof f[k] && o[k] !== null && Array.isArray(o[k]) === Array.isArray(f[k])) f[k] = o[k];
-  f.book = RECIPE.cleanBook(f.book); RECIPE.sync(f.book);                 // saved recipes first: the plan may hold some of them
+  f.foods = PRODUCT.clean(f.foods); f.book = RECIPE.cleanBook(f.book); RECIPE.sync(f.book);                 // saved recipes first: the plan may hold some of them
   const p = { ...SAMPLE }, lim = { age: [18, 90], cm: [130, 220], kg: [30, 250], goal: [30, 260], days: [0, 7], rate: [.01, 2.5] }, q = obj(o.p) ? o.p : {};
   for (const k in p) { const v = q[k]; if (lim[k] ? v >= lim[k][0] && v <= lim[k][1] : k === 'sex' ? v === 'm' || v === 'f' : k === 'act' ? E.ACT[v] : k === 'lvl' ? E.MUSCLE[v] : isDate(v)) p[k] = v; }
   if (q.rate === undefined) p.rate = q.own > 1000 ? clamp((q.own - E.maintenance(p)) * 7 / E.KCAL_KG, .05, 1.5) : ({ lean: .0025, steady: .005, fast: .0075 }[q.pace] || .005) * p.kg;   // saved before the timeline existed
@@ -1993,7 +2276,7 @@ const PR0 = JSON.parse($('#prices0').textContent);
 let S = clean(LS.get(KEY)), PR = PR0, saved = true, CO = null;
 let view = 'today', day = today(), rankBy = 'kcal', rankAll = false, lastLevel = 0, PM = null, WK = null, tryDays = null, rec = { slot: 'm', reg: '', sort: 'kr', all: false };
 function save() { const ok = LS.set(KEY, S); if (ok !== saved) { saved = ok; $('#banner').hidden = ok; $('#banner').textContent = ok ? '' : 'This browser isn’t letting the app save. Copy a backup under Settings before you close it.'; } writeLink(); }
-let BK = null; function touch() { PM = WK = CO = null; if (S.book !== BK) RECIPE.sync(BK = S.book); }
+let BK = null; function touch() { PM = WK = CO = null; VEC.clear(); if (S.book !== BK) RECIPE.sync(BK = S.book); }
 function change(fn, msg) { const prev = JSON.stringify(S); fn(); touch(); save(); render(); if (msg) toast(msg, () => { S = JSON.parse(prev); touch(); save(); render(); }); }
 
 /* Workout coach lives on the same site, so its numbers can be read there (never written). */
@@ -2083,7 +2366,7 @@ ${mark ? '<path d="M86 92H394" stroke="#2b2f36" stroke-width="1.5" stroke-dashar
 }
 
 /* ---------- small pieces ---------- */
-const I = { minus: '<path d="M6 12h12"/>', share: '<path d="M12 15V3.500M8 7l4-4 4 4M7 10.500H5.500v10h13v-10H17"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', chev: '<path d="M9 5.5l6.5 6.5L9 18.5"/>', back: '<path d="M15 5.5L8.5 12l6.5 6.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', warn: '<path d="M12 4.5L20.5 19h-17zM12 10v4M12 16.5v.1"/>', edit: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/>', cam: '<path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17M8 8v8M11 8v8M14 8v8M16.5 8v8"/>' };
+const I = { minus: '<path d="M6 12h12"/>', share: '<path d="M12 15V3.500M8 7l4-4 4 4M7 10.500H5.500v10h13v-10H17"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', chev: '<path d="M9 5.5l6.5 6.5L9 18.5"/>', back: '<path d="M15 5.5L8.5 12l6.5 6.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', warn: '<path d="M12 4.5L20.5 19h-17zM12 10v4M12 16.5v.1"/>', edit: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/>', lamp: '<path d="M13.500 3L6 13.500h5L10 21l7.500-10.500h-5z"/>', pic: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16.500l4.500-4.500 4 4 2.500-2.500 5 4.300M15.800 9.200v.1"/>', cam: '<path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17M8 8v8M11 8v8M14 8v8M16.5 8v8"/>' };
 const ico = (n, s = 22) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const bar = (n, v, of, txt) => `<div class="bar on"><span>${n}</span><i style="--v:${clamp(v / of * 100, 0, 100).toFixed(1)}%"></i><b>${txt}</b></div>`;
 const seg = (name, opts, cur, attr) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) => `<button type="button" ${attr}="${v}" data-f="${attr}${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join('')}</div>`;
@@ -2439,8 +2722,8 @@ ${S.set ? '' : `<p class="note first"><span>${S.p.coach ? 'Your numbers come fro
 <div class="bars">${bar('Protein', e.p, P, `${num(Math.round(e.p))}/${gr(P)}`)}${bar('Fruit, veg', e.fv, 500, `${num(e.fv)}/${gr(500)}`)}</div></div>
 <div class="listside">${R.length ? `<div class="prog"><span><b>${now ? 'Your day' : 'That day'}</b><span class="num">${nOk} of ${R.length} done</span></span><i style="--v:${(nOk / R.length * 100).toFixed(0)}%"></i></div>` : ''}${cook ? `<div class="cook"><p><b>Cook ${now ? 'today' : 'this day'}:</b> ${esc(cook)}.</p>${di === 0 && now && !log.some(x => x.slot !== undefined) ? `<button class="link" ${act('later')}>Not shopped yet? Start tomorrow</button>` : ''}</div>` : ''}${now && S.plan?.sel && day < S.plan.start ? '<div class="cook"><p>Shop before you start.</p><a class="link" href="#shop">Open the shopping list</a></div>' : ''}<ul class="meals">${rows}${extra}</ul>${now && !g.on && perWeek() ? `<p class="small restline">Rest day. ${g.why || ''} <button class="link in" ${act('traintoday')}>Train today</button></p>` : ''}
 ${up ? `<button class="topup" ${act('topup')}><span><b>Still ${kc(gap)} short after the plan</b><span class="meta">Cheapest fix: ${low(up.meal.n)}, ${kc(up.t.kcal)}, ${kr(up.t.kr)}</span></span><span class="plus">${ico('plus')}</span></button>` : ''}
-<button class="btn soft wide" ${act('add')}>${ico('plus', 20)}Add other food</button></div></div></div></div>
-<div class="band slim bg-soft"><div class="wrap grid g2">
+${canScan ? `<div class="add2"><button class="btn" ${act('scan')}>${ico('cam', 20)}Scan food</button><button class="btn soft" ${act('add')}>Add other food</button></div>` : `<button class="btn soft wide" ${act('add')}>${ico('plus', 20)}Add other food</button>`}</div></div></div></div>
+<div class="band slim bg-soft"><div class="wrap grid g2">${dayTile()}
 <article class="tile short"><h3>${kg(kn)}${S.p.goal > kn ? ` of ${kg(S.p.goal, S.p.goal % 1 ? 1 : 0)}` : ''}</h3><p class="muted">${lastW ? `Last weigh-in ${fmtD(lastW.d)}.` : 'No weigh-ins yet.'} The weekly average counts, not one day.</p>${S.p.goal > w0 ? `<div class="prog flat"><i style="--v:${clamp((kn - w0) / (S.p.goal - w0) * 100, 0, 100).toFixed(0)}%"></i></div>` : ''}<p class="end"><button class="btn soft" ${act('weighin')}>Weigh in</button>${S.p.goal > kn ? `<a class="more" href="#goal">${kg(S.p.goal, S.p.goal % 1 ? 1 : 0)} around ${far(plus(today(), daysTo(t)))}</a>` : ''}</p></article>
 <article class="tile short"><h3>The last seven days</h3>${habits()}</article></div></div>`;
 }
@@ -2627,6 +2910,7 @@ function vWhy() {
 <details><summary>How the week is found</summary><div>The app has ${mains} dinners, ${MEALS.filter(m => m.slot === 'b' && !m.mine).length} breakfasts and ${MEALS.filter(m => m.slot === 's' && !m.mine).length} snacks. It starts from several random weeks and swaps one or two dishes at a time until no swap makes the week cheaper. Every week must meet the food limits, use a main protein at most twice and, with five or seven dishes, come from different countries in at least three parts of the world. With five dishes, none comes back for two weeks; with seven, for three. Portions are then scaled to your calories.</div></details>
 <details><summary>Where the prices come from</summary><div>Weekly offers and ordinary prices from the shops’ own pages, Hemköp’s online price list, and for the rest Hemköp’s listing on Wolt with its 30${NB}% mark-up taken off. Two products checked both ways matched to the öre and one was 1${NB}% off. All were read on ${dm(PR.read)}. Shelf prices and stock can differ.</div></details>
 <details><summary>How a saved recipe is counted</summary><div>Each ingredient line is matched to one of ${Object.keys(RECIPE.PANTRY).length} foods and turned into grams, with usual weights for a piece, a clove or a decilitre. The figures come from the US food table SR28. Foods in the app’s own list, and a few such as bean pasta and light cheese, use typical Swedish label values. As a test, 32 recipes that print their own nutrition were counted, 29 of them Swedish. On calories 25 came within 10${NB}%, six were 13 to 30${NB}% higher and one was 15${NB}% lower.<p class="srcs">${src('https://www.livsmedelsverket.se/globalassets/publikationsdatabas/broschyrer-foldrar/slutleverans_nordiska-naringsrekommendationer-2023.pdf', 'What a day needs, NNR 2023')}</p></div></details>
+<details><summary>How a scanned product is counted</summary><div>The barcode is read on your phone. Its number goes to Open Food Facts, which sends back the figures from the label. A label must show seven values; vitamins and minerals are often missing. The app then fills the gap with the database’s own estimate from the ingredient list, or with a plain food of the same name when protein, carbs and fat agree. Such values are marked ≈. Figures that don’t add up get a warning, and you can correct every one.<p class="srcs">${src('https://world.openfoodfacts.org/', 'Open Food Facts')}${src('https://eur-lex.europa.eu/eli/reg/2011/1169/oj', 'EU label rules')}</p></div></details>
 <details><summary>What about supplements?</summary><div>None is needed to reach the goal. Creatine has the best support; most of the others do little for muscle.<p class="srcs"><a class="more" href="#supplements">Each one, with dose and studies</a></p></div></details>
 <details><summary>What to be careful with</summary><div>This is general guidance for healthy adults, not medical advice. Talk to a doctor or dietitian first if you are pregnant, have diabetes, kidney disease or another condition, have had an eating disorder, or lose weight without trying. Nutrition figures are typical label values; check your own packs. Cook chicken and mince all the way through.</div></details></div></div>`;
 }
@@ -2651,7 +2935,7 @@ ${slot === null ? '' : `<div class="label">How much did you eat?${seg('Portion e
 <div class="actions">${id ? (inW ? '' : `<button class="btn" ${act('want', m.id)}>Put in my week</button>`) + `<button class="btn soft" ${act('dish', m.id)}>Log a portion</button>` : `<button class="btn soft" ${act('swap', key)}>Swap this dish</button>`}</div>${own ? `<div class="row"><button class="link" ${act('bookedit', m.id)}>Edit</button><button class="link" ${act('bookdel', m.id)}>Delete</button></div>` : `<button class="link nudge" ${act('never', m.id)}>${no ? 'Suggest this dish again' : 'Don’t suggest this dish again'}</button>`}`);
   $('#sheetIn').onclick = e => { const b = e.target.closest('[data-n],[data-por]'); if (!b) return; if (b.dataset.n) { n = +b.dataset.n; $('#ing').innerHTML = ing(); $$('[data-n]').forEach(q => q.setAttribute('aria-pressed', q === b)); } else { const p = +b.dataset.por; close(); change(() => logSlot(slot, p), 'Logged ' + lab[p] + (p === 1 ? ' portion' : ' of a portion')); } };
 }
-function logSlot(i, x = 1) { const s = slots(day)[i]; if (!s) return; const l = S.log[day] = (S.log[day] || []).filter(e => e.slot !== i); l.push(entry(s.meal.n, mul(s.t, x), { slot: i, m: s.meal.id, x })); }
+function logSlot(i, x = 1) { const s = slots(day)[i]; if (!s) return; const l = S.log[day] = (S.log[day] || []).filter(e => e.slot !== i); l.push(entry(s.meal.n, mul(s.t, x), { slot: i, m: s.meal.id, x, sc: +(week().scale || 1).toFixed(4) })); }
 function swapSheet(key) {
   const w = week(), k = E.slotOf(key), used = w.sel[k], cur = w.rec[key].meal;
   const opt = E.allowed(S.diet, pm(), S.book.map(b => b.id)).filter(m => m.slot === k && !used.includes(m.id) && (key !== 'm0' || m.batch)).map(m => { const b = E.swap(w.sel, key, m.id, S.plan.kcal, pm()); return { m, d: b.kr - w.kr, why: E.clash(b, key, { minMf: S.minMf, protein: S.plan.protein }), t: b.rec[key].t }; }).sort((a, b) => a.d - b.d);
@@ -2723,9 +3007,8 @@ function lineSheet(n) {
 
 /* every nutrient of a portion, with its share of what a day needs */
 function nutTable(m, ing, t) {
-  const g = goal(), day = { kcal: S.plan?.kcal || g.kcal, protein: S.plan?.protein || g.protein, sex: S.p.sex }, l = m.mine ? m.book.items.filter(i => i.k && i.g > 0).map(i => { const f = R.keyOf(i.k), s = m.ing[f] ? (ing[f] || 0) / m.ing[f] : 1; return [i.k, i.g / m.book.por * s]; }) : R.listOf(ing), v = R.nutri(l); for (const k of ['kcal', 'p', 'c', 'f', 's', 'fib']) v[k] = t[k];
-  const r = R.rows(v, day), tr = x => `<tr${x.sub ? ' class="subr"' : ''}><td>${x.n}</td><td class="r">${num(x.v, x.v >= 100 || x.v < .05 ? 0 : x.d)}${NB}${x.u}</td><td class="r">${x.of ? num(x.v / x.of * 100) + '%' : ''}</td></tr>`, head = (n, c = '') => `<tr><th>${n}</th><th class="r"><span class="sr">Amount</span></th><th class="r">${c}</th></tr>`;
-  return `<table class="ing nutt"><tbody>${head('One portion', 'of a day')}${r.main.map(tr).join('')}${head('Vitamins')}${r.vit.map(tr).join('')}${head('Minerals')}${r.min.map(tr).join('')}</tbody></table><p class="small">Saturated fat and salt are shown against the most a day should hold, the rest against what a day needs. Salt you add yourself isn’t counted. Figures are for raw ingredients, and cooking takes some vitamins, vitamin C most. Iodine isn’t in the table.</p>`;
+  const l = m.mine ? m.book.items.filter(i => i.k && i.g > 0).map(i => { const f = R.keyOf(i.k), s = m.ing[f] ? (ing[f] || 0) / m.ing[f] : 1; return [i.k, i.g / m.book.por * s]; }) : R.listOf(ing), v = R.nutri(l); for (const k of ['kcal', 'p', 'c', 'f', 's', 'fib']) v[k] = t[k];
+  return nutHTML(v, 'One portion') + '<p class="small">Saturated fat and salt are shown against the most a day should hold, the rest against what a day needs. Salt you add yourself isn’t counted. Figures are for raw ingredients, and cooking takes some vitamins, vitamin C most. Iodine isn’t in the table.</p>';
 }
 
 /* ---------- the saved ones ---------- */
@@ -2759,55 +3042,216 @@ const BOOKACT = {
 
 
 /* add food */
-const canScan = onSite;
 let tab = 'foods';
 function addSheet() {
-  const tabs = [['foods', 'Foods'], ['out', 'Eating out'], ['own', 'Manual'], ...(canScan ? [['code', 'Barcode']] : [])];
-  sheet('Add food', `${seg('Kind of food', tabs, tab, 'data-tab')}<div id="tabin"></div>`, { input: e => { if (e.target.id === 'q') foods(e.target.value); }, submit: f => { if (f.dataset.form === 'own') { const v = k => parseFloat(String(f.elements[k].value).replace(',', '.')), k = v('kcal'); if (!(k > 0 && k < 6000)) { $('#ownHint').textContent = 'Enter the calories, between 1 and 6,000'; return; } close(); change(() => put(entry(f.elements.n.value.trim() || 'Other food', { kcal: k, p: v('p') || 0, kr: v('kr') || 0 })), 'Added'); } else if (f.dataset.form === 'code') lookup(f.elements.code.value); } });
-  $('#sheetIn').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { stopCam(); tab = b.dataset.tab; $$('[data-tab]').forEach(q => q.setAttribute('aria-pressed', q === b)); body(); } };
-  const body = () => { $('#tabin').innerHTML = tab === 'foods' ? '<label for="q"><span class="sr">Search</span><input id="q" type="search" placeholder="Search oats, kvarg, dal…" autocomplete="off"></label><ul class="meals" id="fl"></ul>' : tab === 'out' ? `<ul class="meals">${OUT.map((o, i) => `<li class="meal two"><button class="mbody" ${act('out', i)}><b>${esc(o.n)}</b><span class="meta num">about ${kc(o.kcal)}, ${gr(o.p)} protein</span></button><span class="plus">${ico('plus', 20)}</span></li>`).join('')}</ul><p class="small">Rough guesses for a normal portion. Use Manual when the menu lists them.</p>` : tab === 'own' ? `<form class="formgrid" data-form="own"><label for="on">Name<input id="on" name="n" autocomplete="off" placeholder="Protein bar"></label><label for="ok"><span>Calories</span><div class="field"><input id="ok" name="kcal" inputmode="decimal" autocomplete="off"><span class="unit">kcal</span></div><span class="hint err" id="ownHint"></span></label><label for="op"><span>Protein</span><div class="field"><input id="op" name="p" inputmode="decimal" autocomplete="off"><span class="unit">g</span></div></label><label for="oc"><span>Price</span><div class="field"><input id="oc" name="kr" inputmode="decimal" autocomplete="off"><span class="unit">kr</span></div></label><button class="btn" type="submit">Add</button></form>` : `<div id="cam" class="cam" hidden></div><button class="btn soft wide" ${act('cam')}>${ico('cam', 20)}Scan with the camera</button><form class="weigh" data-form="code"><label for="code"><span class="sr">Barcode number</span><input id="code" name="code" inputmode="numeric" autocomplete="off" placeholder="Or type the digits"></label><button class="btn" type="submit">Look up</button></form><p class="small" id="codeMsg" role="status">Product facts come from Open Food Facts, which anyone can edit.</p>`; if (tab === 'foods') foods(''); };
-  const foods = q => { q = q.trim().toLowerCase(); const all = [...Object.entries(S.foods).map(([f, x]) => ({ f, n: x.n, s: 'Your product', k: x.kcal })), ...Object.entries({ ...FOODS, ...MORE }).map(([f, x]) => ({ f, n: x.n, s: x.sv, k: x.kcal, ml: x.ml }))], hit = x => !q || (x.n + ' ' + x.s).toLowerCase().includes(q);
+  const tabs = [['foods', 'Foods'], ['out', 'Eating out'], ['own', 'Manual']];
+  sheet('Add food', `${canScan ? `<button class="btn soft wide" ${act('scan')}>${ico('cam', 20)}Scan a barcode</button>` : ''}${seg('Kind of food', tabs, tab, 'data-tab')}<div id="tabin"></div>`, { input: e => { if (e.target.id === 'q') foods(e.target.value); }, submit: f => { if (f.dataset.form === 'own') { const v = k => parseFloat(String(f.elements[k].value).replace(',', '.')), k = v('kcal'); if (!(k > 0 && k < 6000)) { $('#ownHint').textContent = 'Enter the calories, between 1 and 6,000'; return; } close(); change(() => put(entry(f.elements.n.value.trim() || 'Other food', { kcal: k, p: v('p') || 0, kr: v('kr') || 0 })), 'Added'); } } });
+  $('#sheetIn').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; $$('[data-tab]').forEach(q => q.setAttribute('aria-pressed', q === b)); body(); } };
+  const body = () => { $('#tabin').innerHTML = tab === 'foods' ? '<label for="q"><span class="sr">Search</span><input id="q" type="search" placeholder="Search oats, kvarg, dal…" autocomplete="off"></label><ul class="meals" id="fl"></ul>' : tab === 'out' ? `<ul class="meals">${OUT.map((o, i) => `<li class="meal two"><button class="mbody" ${act('out', i)}><b>${esc(o.n)}</b><span class="meta num">about ${kc(o.kcal)}, ${gr(o.p)} protein</span></button><span class="plus">${ico('plus', 20)}</span></li>`).join('')}</ul><p class="small">Rough guesses for a normal portion. Use Manual when the menu lists them.</p>` : `<form class="formgrid" data-form="own"><label for="on">Name<input id="on" name="n" autocomplete="off" placeholder="Protein bar"></label><label for="ok"><span>Calories</span><div class="field"><input id="ok" name="kcal" inputmode="decimal" autocomplete="off"><span class="unit">kcal</span></div><span class="hint err" id="ownHint"></span></label><label for="op"><span>Protein</span><div class="field"><input id="op" name="p" inputmode="decimal" autocomplete="off"><span class="unit">g</span></div></label><label for="oc"><span>Price</span><div class="field"><input id="oc" name="kr" inputmode="decimal" autocomplete="off"><span class="unit">kr</span></div></label><button class="btn" type="submit">Add</button></form><p class="small">Have the packet? <button class="link in" ${act('ownfood')}>Fill in its whole table</button> and the app keeps it.</p>`; if (tab === 'foods') foods(''); };
+  const foods = q => { q = q.trim().toLowerCase(); const all = [...Object.entries(S.foods).map(([f, x]) => ({ f, n: nameOf(x), s: 'Your product', k: x.kcal, ml: x.ml })), ...Object.entries({ ...FOODS, ...MORE }).map(([f, x]) => ({ f, n: x.n, s: x.sv, k: x.kcal, ml: x.ml }))], hit = x => !q || (x.n + ' ' + x.s).toLowerCase().includes(q);
     const ml = MEALS.filter(m => q && m.n.toLowerCase().includes(q)).slice(0, 8), fs = all.filter(hit).sort((a, b) => S.recent.indexOf(b.f) - S.recent.indexOf(a.f));
     if (q.length > 1) { const have = new Set(all.map(x => x.n.toLowerCase())); for (const k of RECIPE.search(q, 40)) { const x = RECIPE.PANTRY[k]; if (!x.f && !FOODS['x-' + k] && !have.has(x.n.toLowerCase())) fs.push({ f: 'x-' + k, n: x.n, s: x.sv, k: RECIPE.kcalOf(x.v) }); } }
     $('#fl').innerHTML = ml.map(m => { const t = E.totals(m.ing, pm()); return `<li class="meal two"><button class="mbody" ${act('dish', m.id)}><b>${esc(m.n)}</b><span class="meta num">1 portion, ${kc(t.kcal)}</span></button>${ico('plus', 20)}</li>`; }).join('') + fs.map(x => `<li class="meal two"><button class="mbody" ${act('food', x.f)}><b>${esc(x.n)}</b><span class="meta num">${esc(x.s)}, ${kc(x.k)} per 100${NB}${x.ml ? 'ml' : 'g'}</span></button>${ico('chev', 18)}</li>`).join('') + (ml.length + fs.length ? '' : '<li class="meal two"><span class="mbody"><b>Not in the list</b><span class="meta">Use Manual with the figures from the pack.</span></span></li>'); };
   body();
 }
 const put = e => { (S.log[day] = S.log[day] || []).push(e); };
-function foodSheet(f, en) {
-  const x = FX(f); if (!x) return; const per = pm()[f]?.per || x.per || 0, u = x.ml ? 'ml' : 'g'; let g = en?.g ?? (x.q ? x.q[Math.min(1, x.q.length - 1)] : x.portion || 100);
-  const tot = () => ({ kcal: x.kcal * g / 100, p: x.p * g / 100, fv: (x.fv || 0) * g, kr: per * g });
-  const out = () => { const t = tot(); $('#ftot').innerHTML = `<div class="stat"><b>${num(Math.round(t.kcal))}<small>kcal</small></b><span>${gr(t.p)} protein${t.kr ? ', ' + kr(t.kr) : ''}</span></div>`; $$('[data-g]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.g === g)); };
-  sheet(esc(x.n), `${x.q ? seg('Amount', x.q.map(q => [q, amt(f, q)]), g, 'data-g') : ''}<form data-form="food" class="formgrid"><label for="fg"><span>Amount</span><div class="field"><input id="fg" name="g" inputmode="decimal" autocomplete="off" value="${g}"><span class="unit">${u}</span></div></label><div id="ftot"></div><button class="btn" type="submit">${en ? 'Save' : 'Add'}</button></form>`, {
-    input: e => { if (e.target.id === 'fg') { const v = parseFloat(e.target.value.replace(',', '.')); if (v > 0 && v < 5000) { g = v; out(); } } },
-    submit: () => { close(); change(() => { const e = entry(x.n, tot(), { f, g }); if (en) S.log[day] = S.log[day].map(q => q.id === en.id ? { ...e, id: en.id } : q); else put(e); S.recent = [...S.recent.filter(q => q !== f), f].slice(-12); }, en ? 'Changed' : `Added ${low(x.n)}`); }, after: out });
-  $('#sheetIn').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { g = +b.dataset.g; $('#fg').value = g; out(); } };
-}
 function entrySheet(id) {
   const en = (S.log[day] || []).find(e => e.id === id); if (!en) return; if (en.f && FX(en.f)) return foodSheet(en.f, en);
   const F = [['kcal', 'Calories', 'kcal', en.k], ['p', 'Protein', 'g', en.p], ['kr', 'Price', 'kr', en.kr || '']];
   sheet(esc(en.n), `<form data-form="entry" class="formgrid">${F.map(([k, l, u, v]) => `<label for="e${k}"><span>${l}</span><div class="field"><input id="e${k}" name="${k}" inputmode="decimal" autocomplete="off" value="${v}"><span class="unit">${u}</span></div></label>`).join('')}<button class="btn" type="submit">Save</button></form>`, { submit: f => { const v = k => parseFloat(String(f.elements[k].value).replace(',', '.')) || 0; close(); change(() => { en.k = Math.round(v('kcal')); en.p = v('p'); en.kr = v('kr'); }, 'Changed'); } });
 }
 
-/* barcode: Open Food Facts, only on the public site */
-let stream = null, camT = 0, h5 = null;
-function stopCam() { clearTimeout(camT); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } if (h5) { const x = h5; h5 = null; x.stop().catch(() => {}).finally(() => { try { x.clear(); } catch {} }); } const c = $('#cam'); if (c) { c.hidden = true; c.innerHTML = ''; } }
+/* ---------- packaged food: scan the bars, get every value, log it ---------- */
+/* The bars are read on the phone (bar.js). Only the number under them goes out, to Open Food Facts, and what comes back is kept, so a product is looked up once. */
+const PD = PRODUCT, canScan = onSite, OFFS = 'https://world.openfoodfacts.org/', unitOfFood = x => x.ml ? 'ml' : 'g', wait = ms => new Promise(ok => setTimeout(ok, ms));
+const howMuch = (g, x) => num(g, g < 100 && g % 1 ? 1 : 0) + NB + unitOfFood(x), nameOf = x => x.br && !x.n.toLowerCase().includes(x.br.toLowerCase()) ? `${x.n}, ${x.br}` : x.n, numIn = t => { const v = parseFloat(String(t).trim().replace(/\s/g, '').replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
+
+/* ---------- the camera ---------- */
+let CAM = null, EYE = null, BARS = null, LOOK = null;                      // the camera in use, the reader in the background, the reader here, the look-up on its way
+const barsHere = () => BARS || (BARS = BARLIB());
+/* reads pictures in the background so that the page stays smooth; if the browser refuses that, it reads them here */
+function eye() {
+  if (EYE) return EYE; let w = null, n = 0; const q = new Map();
+  try { w = new Worker(URL.createObjectURL(new Blob([`const B=(${BARLIB})();onmessage=e=>{const{id,g,w,h,ms}=e.data;let r=null;try{r=B.read(new Uint8Array(g),w,h,ms)}catch(x){}postMessage({id,r:r&&{code:r.code,sure:r.sure}})}`], { type: 'text/javascript' }))); w.onmessage = e => { q.get(e.data.id)?.ok(e.data.r); q.delete(e.data.id); }; w.onerror = () => { w = null; for (const x of q.values()) x.ok(barsHere().read(x.g, x.W, x.H, x.ms)); q.clear(); }; } catch { w = null; }
+  return EYE = { read: (g, W, H, ms) => w ? new Promise(ok => { const id = ++n; q.set(id, { ok, g, W, H, ms }); w.postMessage({ id, g, w: W, h: H, ms }); }) : Promise.resolve(barsHere().read(g, W, H, ms)) };
+}
+const paper = document.createElement('canvas'), ink = paper.getContext('2d', { willReadFrequently: true });
+/* part of a picture in greys: x, y, w, h of the source, drawn W by H */
+function greys(src, x, y, w, h, W, H) { if (paper.width !== W || paper.height !== H) { paper.width = W; paper.height = H; } ink.drawImage(src, x, y, w, h, 0, 0, W, H); const d = ink.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H); for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29 >> 8; return g; }
+const camSay = t => { const m = $('#codeMsg'); if (m && m.textContent !== t) m.textContent = t; };
+function stopCam() { const c = CAM; CAM = null; if (!c) return; c.stream?.getTracks().forEach(t => t.stop()); if (c.v) c.v.srcObject = null; c.box.classList.remove('live'); }
+const NOCAM = { NotAllowedError: 'The camera is not allowed here. Allow it for this site in the browser’s settings, or take a photo or type the digits.', NotFoundError: 'No camera was found. Choose a photo or type the digits.', NotReadableError: 'Another app is using the camera. Close it and try again, or type the digits.' };
 async function startCam() {
-  if (stream || h5) return stopCam(); const c = $('#cam'), hit = code => { if (/^\d{8,14}$/.test(code)) { stopCam(); lookup(code); return true; } }; c.hidden = false;
+  stopCam(); const box = $('#cam'), v = $('#cv'), c = CAM = { box, v, at: performance.now() }; if (!box) return; camSay('Starting the camera…'); $('#again').hidden = true;
+  const off = e => { if (CAM !== c) return; stopCam(); box.hidden = true; $('#again').hidden = !e || e.name === 'NotFoundError'; camSay(NOCAM[e?.name] || 'The camera did not start. Choose a photo or type the digits.'); };
+  if (!navigator.mediaDevices?.getUserMedia) return off(); box.hidden = false;
   try {
-    let det = null; try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('ean_13')) det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'].filter(Boolean) }); } catch {}
-    if (det) { const v = document.createElement('video'); v.playsInline = true; v.muted = true; c.append(v); stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }); v.srcObject = stream; await v.play(); const tick = async () => { if (!stream) return; try { const r = await det.detect(v); if (r.length && hit(r[0].rawValue)) return; } catch {} camT = setTimeout(tick, 180); }; tick(); }
-    else { await (window.Html5Qrcode ? 0 : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'; s.onload = ok; s.onerror = () => no(new Error('scanner did not load')); document.head.append(s); })); c.innerHTML = '<div id="reader"></div>'; const Fm = Html5QrcodeSupportedFormats; h5 = new Html5Qrcode('reader', { verbose: false, formatsToSupport: [Fm.EAN_13, Fm.EAN_8, Fm.UPC_A, Fm.UPC_E] }); await h5.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * .8), height: Math.floor(h * .5) }) }, t => hit(t), () => {}); }
-  } catch (e) { stopCam(); const m = $('#codeMsg'); if (m) m.textContent = e.name === 'NotAllowedError' ? 'Camera permission was refused. Type the digits instead.' : 'The camera is not available. Type the digits instead.'; }
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if (CAM !== c) return s.getTracks().forEach(t => t.stop()); c.stream = s; v.srcObject = s; await v.play().catch(e => { if (e.name !== 'AbortError') throw e; }); if (CAM !== c) return;
+    const t = s.getVideoTracks()[0], can = t.getCapabilities?.() || {}, set = o => t.applyConstraints({ advanced: [o] }).then(() => true, () => false);
+    if (can.focusMode?.includes?.('continuous')) set({ focusMode: 'continuous' }); if (can.zoom?.max >= 1.6) set({ zoom: Math.max(can.zoom.min || 1, Math.min(2, can.zoom.max)) });   // most phones can't focus closer than 15 cm, so look from further away
+    const lamp = $('#lamp'); lamp.hidden = !can.torch; lamp.onclick = async () => { const on = lamp.getAttribute('aria-pressed') !== 'true'; if (await set({ torch: on })) lamp.setAttribute('aria-pressed', on); };
+    box.classList.add('live'); camSay('Hold the barcode in the frame, about 20 cm away.'); c.at = performance.now(); looking(c);
+  } catch (e) { off(e); }
+}
+/* one picture after the other: the whole view, then the middle in full size, and the phone's own reader where it has one */
+async function looking(c) {
+  let own = null, n = 0, last = null; try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('ean_13')) own = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a'] }); } catch {}
+  while (CAM === c) {
+    if (c.stream.getVideoTracks()[0]?.readyState === 'ended' && !document.hidden) return startCam();                  // the phone took the camera back while the app was away
+    if (performance.now() - c.at > 120000) { stopCam(); $('#again').hidden = false; return camSay('The camera is off to save power. Take a photo of the barcode, or type the digits.'); }
+    const v = c.v, W = v.videoWidth, H = v.videoHeight; if (!W || v.readyState < 2 || document.hidden) { await wait(120); continue; } n++; let r = null;
+    try {
+      if (own && n % 2) { const k = (await own.detect(v)).map(x => PD.code(x.rawValue)).find(Boolean); if (k) r = { code: k, sure: 2 }; }
+      else { const near = (own ? n >> 1 : n) % 2, w = near ? Math.min(W, 1280) : W, h = near ? Math.min(H, 1280) : H, s = near && Math.max(w, h) <= 1280 ? 1 : Math.min(1, 1280 / Math.max(w, h)), a = Math.round(w * s), b = Math.round(h * s); r = await eye().read(greys(v, (W - w) / 2, (H - h) / 2, w, h, a, b), a, b, 170); }
+    } catch (e) { if (own && n % 2) own = null; else if (CAM === c) await wait(300); }
+    if (CAM !== c) return; const k = r && PD.code(r.code), now = performance.now();
+    if (k) { if (r.sure === 2 || last && last.k === k && now - last.at < 5000) { navigator.vibrate?.(40); stopCam(); return lookup(k); } last = { k, at: now }; }
+    const s = (now - c.at) / 1000; if (s > 22) camSay('Not found yet. Take a photo of the barcode, or type the digits under it.'); else if (s > 8) camSay('Still looking. Hold the phone still, a bit further away, with light on the barcode.'); await wait(20);
+  }
+}
+/* the bars in a photo: tried in three sizes */
+async function fromPhoto(file) {
+  if (!file) return; stopCam(); $('#cam').hidden = true; $('#again').hidden = false; camSay('Looking at the photo…');
+  try {
+    const b = await createImageBitmap(file); let got = null; const m = Math.max(b.width, b.height), done = new Set(), seen = {};
+    for (const L of [1500, 1000, 2400, 700]) { const s = Math.min(1, L / m), w = Math.max(1, Math.round(b.width * s)), h = Math.max(1, Math.round(b.height * s)); if (done.has(w)) continue; done.add(w); const r = await eye().read(greys(b, 0, 0, b.width, b.height, w, h), w, h, 2500), k = r && PD.code(r.code); if (!k) continue; seen[k] = (seen[k] || 0) + r.sure; if (seen[k] >= 2) { got = k; break; } }
+    b.close?.(); if (!$('#shot')) return; if (got) return lookup(got); camSay('No barcode was found in that photo. Try one where it is closer and sharp, or type the digits.');
+  } catch { camSay('That picture could not be opened. Type the digits instead.'); }
+}
+function scanSheet() {
+  const seen = Object.entries(S.foods).filter(([f]) => /^[bw]/.test(f)).sort((a, b) => S.recent.indexOf(b[0]) - S.recent.indexOf(a[0])).slice(0, 4);
+  sheet('Scan food', `<div class="cam" id="cam"><video id="cv" playsinline muted></video><span class="aim" aria-hidden="true"></span><button class="icon lamp" type="button" id="lamp" aria-label="Light" aria-pressed="false" hidden>${ico('lamp')}</button></div><p class="camsay" id="codeMsg" role="status"></p>
+<div class="actions camact"><button class="btn soft" type="button" id="again" hidden>${ico('cam', 20)}Use the camera</button><input class="sr" id="shot" type="file" accept="image/*"><label class="btn soft" for="shot">${ico('pic', 20)}Use a photo</label></div>
+<form class="weigh" data-form="code"><label for="code"><span class="sr">Digits under the barcode</span><input id="code" name="code" inputmode="numeric" autocomplete="off" placeholder="Or type the digits"></label><button class="btn" type="submit">Look up</button></form>
+${seen.length ? `<div class="bsum"><h3>Scanned before</h3><ul class="meals">${seen.map(([f, x]) => `<li class="meal two"><button class="mbody" ${act('food', f)}><b>${esc(nameOf(x))}</b><span class="meta num">${kc(x.kcal)} per 100${NB}${unitOfFood(x)}${x.last ? `, last time ${howMuch(x.last, x)}` : ''}</span></button>${ico('chev', 18)}</li>`).join('')}</ul></div>` : ''}
+<p class="small">The number goes to Open Food Facts, a free product database. The picture stays on this phone. No barcode? <button class="link in" ${act('ownfood')}>Fill in the packet’s table</button></p>`, { submit: f => { if (f.dataset.form === 'code') lookup(f.elements.code.value); }, after: startCam });
+  $('#shot').onchange = e => fromPhoto(e.target.files[0]); $('#again').onclick = startCam;
+}
+
+/* ---------- the product behind the number ---------- */
+dlg.addEventListener('close', () => { LOOK?.abort(); LOOK = null; });
+const asFood = (o, f) => ({ n: o.n || 'Product ' + f.slice(1), ...(o.br ? { br: o.br } : {}), kcal: o.kcal, p: o.v.p, v: o.v, est: o.est, ...Object.fromEntries(['by', 'more', 'ml', 'portion', 'usual', 'pack', 'pic', 'last', 'per', 'like'].filter(k => o[k]).map(k => [k, o[k]])), src: o.src || 'off', d: today() });
+async function askOFF(code, signal) {
+  const r = await fetch(`${OFFS}api/v2/product/${code}.json?fields=${PD.FIELDS}`, { signal }); if (r.status === 429) return { busy: true }; if (!r.ok && r.status !== 404) throw new Error('answer ' + r.status);
+  const d = await r.json(); return d.status === 1 && d.product ? { o: PD.similar(PD.fromOFF(d.product)) } : { none: true };
 }
 async function lookup(raw) {
-  const code = String(raw).replace(/\s/g, ''), msg = t => { const m = $('#codeMsg'); if (m) m.textContent = t; }; if (!/^\d{8,14}$/.test(code)) return msg('Enter the 8 to 14 digits under the barcode.');
-  if (S.foods['b' + code]) return foodSheet('b' + code); msg('Looking it up…');
-  try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_quantity`); if (!r.ok && r.status !== 404) throw 0; const d = await r.json(), x = d.product, nu = x?.nutriments || {}, k = +(nu['energy-kcal_100g'] ?? (nu['energy_100g'] || 0) / 4.184);
-    if (d.status !== 1) return msg('Not in the database. Use Manual with the figures from the pack.'); if (!(k > 0 && k <= 900)) return msg('The product is listed without calories. Use Manual with the figures from the pack.');
-    S.foods['b' + code] = { n: [x.product_name, x.brands?.split(',')[0]].filter(Boolean).join(', ') || 'Product ' + code, kcal: Math.round(k), p: +(+nu.proteins_100g || 0).toFixed(1), portion: +x.serving_quantity > 0 ? Math.round(+x.serving_quantity) : 100 }; save(); foodSheet('b' + code);
-  } catch { msg('Could not reach the product database. Try again, or use Manual.'); }
+  const code = PD.code(raw); if (!code) { if ($('#codeMsg')) camSay(/^\d{8,14}$/.test(String(raw).replace(/[\s-]/g, '')) ? 'Those digits don’t add up. Check them against the packet.' : 'Enter all 8 or 13 digits under the barcode.'); return; }
+  stopCam(); const by = PD.weighed(code); if (by) return weighSheet(by); const f = 'b' + code, had = S.foods[f]; if (had?.v) return foodSheet(f);
+  LOOK?.abort(); const c = LOOK = new AbortController(), t = setTimeout(() => c.abort(), 15000); let x = null;
+  sheet('Looking it up', `<p class="muted num">${code}</p><div class="busy" role="status"><span class="sr">Asking Open Food Facts</span></div>`);
+  try { x = await askOFF(code, c.signal); } catch {} clearTimeout(t); if (LOOK !== c) return; LOOK = null; if (!dlg.open) return;
+  if (!x || x.busy) return had ? foodSheet(f) : sheet('No answer', `<p>${x ? 'The free database is busy. Wait a minute and try again.' : navigator.onLine === false ? 'There is no connection. Products you have scanned before still work.' : 'Open Food Facts did not answer. Try again in a moment.'}</p><div class="actions"><button class="btn" ${act('code', code)}>Try again</button><button class="btn soft" ${act('fill', f)}>Fill in the packet’s table</button></div>`);
+  if (x.none) return ownSheet(f, {}, `Open Food Facts doesn’t have ${code} yet. Copy the table from the packet once, and the app knows it from then on.`);
+  if (x.o.none || x.o.kcal === undefined || x.o.v.p === undefined) return ownSheet(f, x.o, x.o.none ? 'The database has the name but no nutrition. Copy the table from the packet once, and the app knows it from then on.' : `The database lacks the ${x.o.kcal === undefined ? 'calories' : 'protein'} here. Add what is missing from the packet.`);
+  S.foods[f] = asFood({ ...x.o, last: had?.last, per: had?.per }, f); save(); foodSheet(f);
 }
+/* a label that the shop printed itself: it holds an item number and a weight or a price, not a product */
+function weighSheet(w) {
+  const f = 'w' + w.item; if (S.foods[f]) return foodSheet(f, null, w);
+  sheet('Sold by weight', `<p class="muted">The shop printed this label itself: ${w.g ? howMuch(w.g, {}) : kr(w.kr, 2)}. Which food is it? The app remembers it for next time.</p><label for="wq"><span class="sr">Search</span><input id="wq" type="search" autocomplete="off" placeholder="Search chicken, cheese, minced meat…"></label><ul class="meals" id="wr"></ul>`, { input: e => { if (e.target.id !== 'wq') return; const l = e.target.value.trim() ? R.search(e.target.value, 10) : []; $('#wr').innerHTML = l.map(k => `<li class="meal two"><button type="button" class="mbody" data-wk="${k}"><b>${esc(R.PANTRY[k].n)}</b><span class="meta num">${esc(R.PANTRY[k].sv)}, ${kc(FOODS[R.keyOf(k)]?.kcal || R.kcalOf(R.PANTRY[k].v))} per 100${NB}g</span></button>${ico('chev', 18)}</li>`).join('') || (e.target.value.trim() ? '<li class="meal two"><span class="mbody"><b>Not in the table</b><span class="meta">Try a plainer word.</span></span></li>' : ''); }, after: () => $('#wq').focus() });
+  $('#sheetIn').onclick = e => { const b = e.target.closest('[data-wk]'); if (!b) return; const k = b.dataset.wk, y = R.PANTRY[k], v = R.nutri([[k, 100]]), { kcal, ...rest } = v; S.foods[f] = { ...asFood({ n: y.n, kcal: Math.round(FOODS[R.keyOf(k)]?.kcal || kcal), v: Object.fromEntries(Object.entries(rest).map(([a, z]) => [a, PD.tidyNum(z)])), est: [], like: k, usual: y.srv || FOODS[y.f]?.q?.[0] || 0 }, f), src: 'table' }; save(); foodSheet(f, null, w); };
+}
+
+/* ---------- every value of a food ---------- */
+const VEC = new Map();                                                     // one portion of a dish, worked out once. sc: how much the week had scaled it when it was logged
+function dishVec(id, sc = 1) {
+  const key = id + '@' + sc; if (VEC.has(key)) return VEC.get(key); const m = mealById(id); let v = null;
+  if (m) { const ing = sc === 1 ? m.ing : E.scaled(m, sc), t = E.totals(ing, pm()); v = R.nutri(m.mine ? m.book.items.filter(i => i.k && i.g > 0).map(i => { const f = R.keyOf(i.k); return [i.k, i.g / m.book.por * (m.ing[f] ? (ing[f] || 0) / m.ing[f] : 1)]; }) : R.listOf(ing)); for (const k of ['kcal', 'p', 'c', 'f', 's', 'fib']) v[k] = t[k]; }
+  VEC.set(key, v); return v;
+}
+/* 100 g of a food. What isn't known is left out. Foods of the extra list borrow from the table when the calories agree. */
+function foodVec(f) {
+  const x = FX(f); if (!x) return null; if (S.foods[f]) return { ...(x.v || {}), kcal: x.kcal, p: x.p };
+  let k = f.startsWith('x-') ? f.slice(2) : R.LINK[f]; if (!k) { if (!VEC.has('#' + f)) { const l = R.line('100 g ' + x.n), y = l?.k && l.ok >= 2 && R.PANTRY[l.k]; VEC.set('#' + f, y && Math.abs(R.nutri([[l.k, 100]]).kcal - x.kcal) < Math.max(30, x.kcal * .25) ? l.k : ''); } k = VEC.get('#' + f); }
+  if (!k) return { kcal: x.kcal, p: x.p }; const v = R.nutri([[k, 100]]); for (const q of ['kcal', 'p', 'c', 'f', 's', 'fib']) if (x[q] !== undefined) v[q] = x[q]; return v;
+}
+const times = (v, x) => Object.fromEntries(Object.entries(v).map(([k, z]) => [k, z * x]));
+/* the table: every known value, with its share of what a day needs. est: the ones that are estimates; more: values that only stand on the label */
+function nutHTML(v, title, est = [], more = {}, x = 1) {
+  const g = goal(), r = R.rows(v, { kcal: S.plan?.kcal || g.kcal, protein: S.plan?.protein || g.protein, sex: S.p.sex }), e = new Set(est), known = l => l.filter(y => Number.isFinite(y.v)), show = (z, d, u) => { const n = z >= 100 || z > 0 && z < .05 && d < 2 ? 0 : d || (u === 'g' && z < 10 ? 1 : 0); return num(z, +z.toFixed(n) === Math.round(z) ? 0 : n); };
+  const tr = y => `<tr${y.sub ? ' class="subr"' : ''}><td>${y.n}</td><td class="r">${e.has(y.k) ? '<span class="sr">about </span><span aria-hidden="true">≈</span>' + NB : ''}${show(y.v, y.d, y.u)}${NB}${y.u}</td><td class="r">${y.of ? num(y.v / y.of * 100) + '%' : ''}</td></tr>`, head = (n, c = '') => `<tr><th>${n}</th><th class="r"><span class="sr">Amount</span></th><th class="r">${c}</th></tr>`, part = (n, l) => l.length ? head(n) + l.map(tr).join('') : '';
+  const ex = Object.entries(more).filter(([k]) => PD.MORE[k]).map(([k, z]) => ({ n: PD.MORE[k][0], u: PD.MORE[k][1], v: z * x, d: z * x < 10 ? 1 : 0 }));
+  return `<table class="ing nutt"><tbody>${head(title, 'of a day')}${known(r.main).map(tr).join('')}${part('Vitamins', known(r.vit))}${part('Minerals', known(r.min))}${part('Also on the label', ex)}</tbody></table>`;
+}
+
+/* ---------- one food: how much, and log it ---------- */
+/* the amounts on offer; all: the weight on a label that the shop printed */
+const ways = (x, all) => { const at = []; for (const [g, l] of [[x.last, 'Last time, '], [x.portion, 'Portion, '], [x.portion ? 0 : x.usual, 'Usual, '], [all, 'All of it, '], [100, ''], [x.pack, 'Whole pack, ']]) if (g > 0 && !at.some(y => y[0] === g)) at.push([g, l + howMuch(g, x)]); return at.slice(0, 4); };
+const firstWay = (x, all) => x.last || x.portion || x.usual || [x.pack, all].find(g => g > 0 && g <= 330) || 100;
+function foodSheet(f, en, pre) {
+  const x = FX(f); if (!x) return; const own = S.foods[f], V = foodVec(f), full = V.c !== undefined && V.f !== undefined, micro = PD.MICRO.some(k => V[k] !== undefined), list = own ? ways(x, pre?.g) : (x.q || []).map(q => [q, amt(f, q)]);
+  let g = en?.g ?? (own ? firstWay(x, pre?.g) : x.q ? x.q[Math.min(1, x.q.length - 1)] : x.portion || 100), per = pm()[f]?.per || x.per || 0;
+  const tot = () => ({ kcal: x.kcal * g / 100, p: x.p * g / 100, fv: (x.fv || 0) * g, kr: per * g }), wrong = own ? PD.odd({ kcal: x.kcal, v: V, more: x.more }) : [];
+  const out = () => { const t = tot(), v = times(V, g / 100); $('#ftot').innerHTML = full ? stat(num(Math.round(t.kcal)), 'kcal', t.kr ? kr(t.kr) : howMuch(g, x)) + stat(num(Math.round(t.p)), 'g', 'protein') + stat(num(Math.round(v.c)), 'g', 'carbs') + stat(num(Math.round(v.f)), 'g', 'fat') : `<div class="stat"><b>${num(Math.round(t.kcal))}<small>kcal</small></b><span>${gr(t.p)} protein${t.kr ? ', ' + kr(t.kr) : ''}</span></div>`; $$('[data-g]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.g === g)); $('#fnut').innerHTML = nutHTML(v, howMuch(g, x), x.est, x.more, g / 100); };
+  const put1 = () => change(() => { const e = entry(nameOf(x), tot(), { f, g }); if (en) S.log[day] = S.log[day].map(q => q.id === en.id ? { ...e, id: en.id } : q); else put(e); if (own) S.foods[f] = { ...S.foods[f], last: g }; S.recent = [...S.recent.filter(q => q !== f), f].slice(-12); }, en ? 'Changed' : `Added ${own ? nameOf(x) : low(x.n)}`);
+  const sayKr = () => { const p = $('#prSay'); if (p) p.textContent = per ? `${kr(per / x.kcal * 1e5, 1)} per 1,000 kcal${x.p >= 5 ? `, ${kr(per / x.p * 2500, 1)} per 25 g protein` : ''}` : 'Then the app shows what 1,000 kcal and 25 g of protein cost.'; };
+  sheet(esc(x.n), `${own ? `<div class="prod">${x.pic ? `<img src="${esc(x.pic)}" alt="" width="72" height="72" referrerpolicy="no-referrer">` : ''}<p class="muted">${[esc(x.br || ''), x.pack ? howMuch(x.pack, x) : '', x.src === 'own' ? 'your own figures' : ''].filter(Boolean).join(', ').replace(/^y/, 'Y') || (x.src === 'table' ? 'Sold by weight' : 'Scanned product')}</p></div>${wrong.length ? `<p class="note">${wrong.join(' ')} Compare with the packet and <button class="link in" type="button" ${act('fill', f)}>correct it</button>.</p>` : ''}` : ''}<div id="ftot" class="${full ? 'stats four' : ''}"></div>
+${list.length > 1 ? seg('Amount', list, g, 'data-g') : ''}<form data-form="food" class="formgrid"><label for="fg"><span>Amount</span><div class="field"><input id="fg" name="g" inputmode="decimal" autocomplete="off" value="${g}"><span class="unit">${unitOfFood(x)}</span></div></label><div class="actions"><button class="btn" type="submit">${en ? 'Save' : own ? 'Log it' : 'Add'}</button>${own && canScan && !en ? '<button class="btn soft" type="button" id="next">Log, then scan more</button>' : ''}</div></form>
+<details class="nutri"${own ? ' open' : ''}${full || micro ? '' : ' hidden'}><summary>All nutrition values</summary><div><div id="fnut"></div>${factNote(f, x, micro)}</div></details>
+${own ? `<details class="nutri"><summary>Price</summary><div class="formgrid"><div class="two2"><label for="pr1"><span>Pack</span><div class="field"><input id="pr1" inputmode="decimal" autocomplete="off" value="${pre?.kr || (x.per && x.pack ? num(x.per * x.pack, 2) : '')}"><span class="unit">kr</span></div></label><label for="pr2"><span>Size</span><div class="field"><input id="pr2" inputmode="decimal" autocomplete="off" value="${x.pack || pre?.g || ''}"><span class="unit">${unitOfFood(x)}</span></div></label></div><p class="small num" id="prSay"></p></div></details><div class="row"><button class="link" ${act('fill', f)}>Correct the values</button><button class="link" ${act('forget', f)}>Delete it</button></div>` : ''}`, {
+    input: e => { const v = numIn(e.target.value); if (e.target.id === 'fg') { if (v > 0 && v < 5000) { g = v; out(); } } else if (own && /^pr[12]$/.test(e.target.id)) { const a = numIn($('#pr1').value), b = numIn($('#pr2').value); per = a > 0 && a < 5000 && b > 0 && b < 30000 ? a / b : 0; S.foods[f] = { ...S.foods[f], per: +per.toPrecision(5) }; if (!per) delete S.foods[f].per; save(); sayKr(); out(); } },
+    submit: () => { close(); put1(); }, after: () => { out(); sayKr(); } });
+  const im = $('.prod img'); if (im) im.onerror = () => im.remove(); if ($('#next')) $('#next').onclick = () => { put1(); scanSheet(); };
+  $('#sheetIn').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { g = +b.dataset.g; $('#fg').value = g; out(); } };
+}
+/* where the figures of a product come from */
+function factNote(f, x, micro) {
+  if (!S.foods[f]) return micro ? '<p class="small">Typical values for this food, not for one brand.</p>' : ''; const n = (x.est || []).length;
+  const from = x.src === 'own' ? 'Entered by you from the packet.' : x.src === 'table' ? 'Typical values for this food, not for one brand.' : 'From the label, as entered in Open Food Facts. Anyone can edit that database, so compare with the packet the first time.';
+  return `<p class="small">${from}${n ? ` ≈ marks ${plural(n, 'estimate')}, ${x.by === 'ing' ? 'worked out from the ingredient list' : `taken from ordinary ${esc(low(x.by || 'food'))}`}, because the label doesn’t give them.` : ''}${micro ? '' : ' The label gives no vitamins or minerals, so none are counted.'}</p>${/^b\d/.test(f) && x.src === 'off' ? `<p class="srcs">${src(`${OFFS}product/${f.slice(1)}`, 'See its page')}${src('https://opendatacommons.org/licenses/odbl/1-0/', 'Licence, ODbL')}</p>` : ''}`;
+}
+
+/* ---------- the table on the packet, by hand or from scanned text ---------- */
+const BIG = [['kcal', 'Energy', 'Energi', 'kcal'], ['p', 'Protein', 'Protein', 'g'], ['f', 'Fat', 'Fett', 'g'], ['s', 'Saturated', 'Mättat fett', 'g'], ['c', 'Carbs', 'Kolhydrat', 'g'], ['sug', 'Sugars', 'Sockerarter', 'g'], ['fib', 'Fibre', 'Fiber', 'g'], ['salt', 'Salt', 'Salt', 'g']];
+const SMALL = [['vd', 'Vitamin D', 'µg'], ['va', 'Vitamin A', 'µg'], ['ve', 'Vitamin E', 'mg'], ['vk', 'Vitamin K', 'µg'], ['vc', 'Vitamin C', 'mg'], ['b1', 'B1, tiamin', 'mg'], ['b2', 'B2, riboflavin', 'mg'], ['b3', 'B3, niacin', 'mg'], ['b6', 'B6', 'mg'], ['b9', 'Folate, folsyra', 'µg'], ['b12', 'B12', 'µg'], ['ca', 'Calcium, kalcium', 'mg'], ['fe', 'Iron, järn', 'mg'], ['mg', 'Magnesium', 'mg'], ['k', 'Potassium, kalium', 'mg'], ['ph', 'Phosphorus, fosfor', 'mg'], ['zn', 'Zinc, zink', 'mg'], ['cu', 'Copper, koppar', 'mg'], ['se', 'Selenium, selen', 'µg'], ['epa', 'EPA + DHA', 'mg'], ['mono', 'Monounsaturated', 'g'], ['poly', 'Polyunsaturated', 'g']];
+function ownSheet(f, from, why = '') {
+  const o = from || S.foods[f] || {}, v = { ...(o.v || {}) }, est = new Set(o.est || []); let ml = !!o.ml, more = { ...(o.more || {}) }, warned = false; if (o.p !== undefined) v.p = o.p;
+  const says = k => { const z = k === 'kcal' ? o.kcal : k === 'salt' ? v.na === undefined ? undefined : v.na / 400 : k === 'b3' && v.b3 !== undefined ? v.b3 + (v.p || 0) / 6 : v[k]; return z === undefined ? '' : String(+(+z).toPrecision(3)); }, first = {};   // niacin as labels count it
+  const box = (k, l, u, sv) => { const z = first[k] = est.has(k) ? '' : says(k); return `<label for="w-${k}"><span>${l}${sv && sv !== l ? ` <em>${sv}</em>` : ''}</span><div class="field"><input id="w-${k}" data-w="${k}" inputmode="decimal" autocomplete="off" value="${z}"${est.has(k) ? ` placeholder="≈ ${says(k)}"` : ''}><span class="unit">${u}</span></div></label>`; };
+  const got = SMALL.filter(([k]) => v[k] !== undefined && !est.has(k)).length;
+  sheet(S.foods[f] ? 'Correct the values' : 'Values from the packet', `${why ? `<p class="muted">${why}</p>` : ''}<form data-form="own2" class="formgrid"><label for="lt"><span>Read the table from the packet</span><textarea id="lt" class="short" spellcheck="false" autocapitalize="off" placeholder="Energi 1459 kJ/334 kcal, fett 1,5 g…"></textarea><span class="hint" id="ltMsg" role="status">On an iPhone, hold your finger in the box, choose Scan Text (it can be under AutoFill) and point at the table. Or paste text copied from a photo.</span></label>
+<label for="w-n">Name<input id="w-n" autocomplete="off" maxlength="70" value="${esc(o.n || '')}" placeholder="Protein bar"></label><div class="label">Figures for${seg('Figures for', [['g', '100 g'], ['ml', '100 ml']], ml ? 'ml' : 'g', 'data-ml')}</div>
+<div class="two2">${BIG.map(([k, l, sv, u]) => box(k, l, u, sv)).join('')}<label for="w-portion"><span>Portion</span><div class="field"><input id="w-portion" inputmode="decimal" autocomplete="off" value="${o.portion || ''}"><span class="unit wu">${ml ? 'ml' : 'g'}</span></div></label><label for="w-pack"><span>Whole pack</span><div class="field"><input id="w-pack" inputmode="decimal" autocomplete="off" value="${o.pack || ''}"><span class="unit wu">${ml ? 'ml' : 'g'}</span></div></label></div>
+<details class="nutri"><summary><span id="smT">Vitamins and minerals${got ? `, ${got} filled in` : ''}</span></summary><div class="two2">${SMALL.map(([k, l, u]) => box(k, l, u)).join('')}</div></details><span class="hint err" id="wErr" role="alert"></span><div class="actions"><button class="btn" type="submit">Save</button></div></form>`, {
+    input: e => { if (e.target.id !== 'lt') return; const r = PD.fromLabel(e.target.value), m = $('#ltMsg'); if (!r) { if (e.target.value.trim().length > 40) m.textContent = 'No nutrition table was found in that text yet.'; return; }
+      const fill = (k, z) => { const b = $('#w-' + k); if (b && z !== undefined) b.value = String(+(+z).toPrecision(4)); }; fill('kcal', r.kcal); for (const k in r.v) fill(k === 'na' ? 'salt' : k, k === 'na' ? r.v.na / 400 : k === 'b3' ? r.v.b3 + (r.v.p || 0) / 6 : r.v[k]); if (r.portion) fill('portion', r.portion); more = { ...more, ...(r.more || {}) }; if (r.ml !== +ml) unit1(!!r.ml);
+      const s = SMALL.filter(([k]) => $('#w-' + k).value).length; $('#smT').textContent = `Vitamins and minerals${s ? `, ${s} filled in` : ''}`; m.textContent = `Read ${plural(r.n, 'value')}. Compare them with the packet before you save.`; },
+    submit: () => {
+      const read = k => { const t = $('#w-' + k).value.trim(); return t === '' ? undefined : numIn(t); }, err = t => { $('#wErr').textContent = t; }, n = $('#w-n').value.trim(), nv = {}, ne = []; let kcal = read('kcal');
+      for (const [k] of [...BIG.slice(1), ...SMALL]) { const z = read(k), q = k === 'salt' ? 'na' : k; if (z === undefined) { if (est.has(q) && v[q] !== undefined) { nv[q] = v[q]; ne.push(q); } continue; } const y = first[k] === $('#w-' + k).value ? v[q] : k === 'salt' ? z * 400 : z; if (!PD.fits(q, y)) return err(`Check ${(BIG.find(b => b[0] === k) || SMALL.find(b => b[0] === k))[1].toLowerCase()}: that is more than 100 g can hold.`); nv[q] = PD.tidyNum(y); }
+      if (nv.b3 !== undefined && first.b3 !== $('#w-b3').value) nv.b3 = PD.tidyNum(Math.max(0, nv.b3 - (nv.p || 0) / 6));
+      if (kcal === undefined && ['p', 'c', 'f'].every(k => nv[k] !== undefined)) kcal = Math.round(PD.calc(nv)); if (!(kcal >= 0 && kcal <= 905)) return err('Enter the calories for 100, between 0 and 900.'); if (nv.p === undefined) return err('Enter the protein too, 0 if there is none.');
+      const w = PD.odd({ kcal, v: nv, more }); if (w.length && !warned) { warned = true; return err(w.join(' ') + ' Check the numbers, or tap Save again to keep them.'); }
+      const a = numIn($('#w-portion').value), b = numIn($('#w-pack').value), old = S.foods[f] || {}, x = asFood({ ...old, ...o, n: n || o.n || 'My product', kcal: Math.round(kcal * 10) / 10, v: nv, est: ne, by: ne.length ? o.by : '', more: Object.keys(more).length ? more : 0, ml: ml ? 1 : 0, portion: a > 0 && a <= 5000 ? a : 0, pack: b > 0 && b <= 30000 ? b : 0, src: 'own' }, f); S.foods[f] = PD.clean({ [f]: x })[f] || x; save(); foodSheet(f);
+    } });
+  const unit1 = z => { ml = z; $$('.wu').forEach(q => { q.textContent = z ? 'ml' : 'g'; }); $$('[data-ml]').forEach(q => q.setAttribute('aria-pressed', (q.dataset.ml === 'ml') === z)); };
+  $('#sheetIn').onclick = e => { const b = e.target.closest('[data-ml]'); if (b) unit1(b.dataset.ml === 'ml'); };
+}
+
+/* ---------- everything eaten in a day ---------- */
+function dayNut(d) {
+  const log = S.log[d] || [], t = { kcal: 0 }, thin = [], bare = [], est = []; for (const c of R.COL) t[c] = 0;
+  for (const e of log) { let v = null; if (e.m) { const o = dishVec(e.m, e.sc > .2 && e.sc < 5 ? e.sc : 1); if (o && o.kcal > 0) v = times(o, e.k / o.kcal); } else if (e.f && e.g > 0) { const o = foodVec(e.f); if (o && o.c !== undefined) v = times(o, e.g / 100); } if (!v) { thin.push(e.n); continue; } if (!PD.MICRO.some(k => v[k] !== undefined) && e.k > 25) bare.push(e.n); if (e.f && S.foods[e.f]?.est?.length) est.push(e.n); for (const c of R.COL) t[c] += v[c] || 0; }
+  const s = sum(log), pill = {}; t.kcal = s.k; t.p = s.p; for (const id in S.supp) { const a = eaten(d, id); if (!a) continue; if (id === 'zinc') pill.zn = a; if (id === 'vitd') pill.vd = a; if (id === 'magnesium') pill.mg = a; if (id === 'omega3') pill.epa = a * (S.supp[id].mg || 550); }
+  for (const k in pill) t[k] += pill[k]; return { t, thin, bare, est, pill, n: log.length };
+}
+const PILL = { zn: ['zinc', 'mg'], vd: ['vitamin D', 'µg'], mg: ['magnesium', 'mg'], epa: ['EPA and DHA', 'mg'] };
+function daySheet() {
+  const x = dayNut(day), lines = l => esc(and([...new Set(l)].map(n => low(short(n)))));
+  sheet(day === today() ? 'All nutrition today' : `All nutrition, ${fmtD(day)}`, `${x.thin.length ? `<p class="note">Only calories and protein are known for ${lines(x.thin)}, so the rest is a bit higher than shown.</p>` : ''}${nutHTML(x.t, day === today() ? 'So far' : 'That day')}<p class="small">${x.bare.length ? `No vitamins or minerals are known for ${lines(x.bare)}. ` : ''}${x.est.length ? `Some are estimates for ${lines(x.est)}. ` : ''}${Object.keys(x.pill).length ? `With your supplements: ${and(Object.entries(x.pill).map(([k, z]) => `${num(z, z % 1 ? 1 : 0)}${NB}${PILL[k][1]} ${PILL[k][0]}`))}. ` : ''}Saturated fat and salt are shown against the most a day should hold, the rest against what a day needs. Salt you add yourself isn’t counted, and cooking takes some vitamins.</p>`);
+}
+/* the tile on Today: what is furthest from a day's need */
+function dayTile() {
+  const x = dayNut(day); if (!x.n) return ''; const g = goal(), r = R.rows(x.t, { kcal: S.plan?.kcal || g.kcal, protein: S.plan?.protein || g.protein, sex: S.p.sex }), all = [...r.vit, ...r.min, r.main.find(y => y.k === 'fib')].filter(y => y.of), ok = all.filter(y => y.v >= y.of * .995), l = all.filter(y => y.v < y.of * .995).sort((a, b) => a.v / a.of - b.v / b.of).slice(0, 4);
+  return `<article class="tile short span2 nday"><h3>${ok.length === all.length ? 'Every vitamin and mineral covered' : `${ok.length} of ${all.length} daily needs covered`}</h3><p class="muted">Vitamins, minerals and fibre in what you logged${Object.keys(x.pill).length ? ' and took' : ''}. ${l.length ? 'Furthest away:' : ''}</p>${l.length ? `<div class="bars nbars">${l.map(y => bar(y.n.replace(/,.*/, ''), y.v, y.of, num(y.v / y.of * 100) + '%')).join('')}</div>` : ''}<p class="end"><button class="btn soft" ${act('dayall')}>See all values</button></p></article>`;
+}
+const SCANACT = {
+  scan: scanSheet, code: lookup, fill: f => ownSheet(f, S.foods[f] ? null : {}), ownfood: () => { stopCam(); ownSheet('o' + Date.now().toString(36)); }, dayall: daySheet,
+  forget: f => { const n = nameOf(S.foods[f]); close(); change(() => { delete S.foods[f]; S.recent = S.recent.filter(q => q !== f); }, `${n} deleted`); }
+};
+
 
 /* price of one food */
 function priceSheet(f) {
@@ -2837,7 +3281,7 @@ async function copy(text, ok) { try { await navigator.clipboard.writeText(text);
 
 /* ---------- actions ---------- */
 const ACT = {
-  close, setup: setupSheet, add: () => { tab = 'foods'; addSheet(); }, cam: startCam, restore: restoreSheet,
+  close, setup: setupSheet, add: () => { tab = 'foods'; addSheet(); }, restore: restoreSheet,
   day: x => { const d = plus(day, +x); if (d <= today()) { day = d; render(); } },
   tick: x => { const i = +x, on = (S.log[day] || []).some(e => e.slot === i); change(() => { if (on) S.log[day] = S.log[day].filter(e => e.slot !== i); else logSlot(i); }); },
   meal: mealSheet, recipe: x => mealSheet('=' + x), swap: swapSheet, food: x => foodSheet(x), entry: entrySheet, price: priceSheet,
@@ -2875,7 +3319,7 @@ const ACT = {
   resttoday: () => { close(); change(() => { S.gym[today()] = 'rest'; }, 'Rest day'); }, traintoday: () => change(() => { S.gym[today()] = 'go'; }, 'Training day'),
   usedays: n => change(() => { S.p.days = +n; retarget(); }, `Calories now count ${plural(+n, 'workout')} a week`),
   install: async () => { if (!installer) return; installer.prompt(); await installer.userChoice; installer = null; if (view === 'settings') render(); },
-  ...BOOKACT,
+  ...BOOKACT, ...SCANACT,
   wipe: () => change(() => { S = fresh(); day = today(); roll(); }, 'Everything deleted')
 };
 document.addEventListener('click', e => {
@@ -2904,7 +3348,7 @@ function render() {
   DRAW[view]?.[1](); if (view === 'week') setTimeout(styleCosts, 60);
   if (view === 'today') { const T = S.plan?.sel && dayIx(day) >= 0 && dayIx(day) < 7 ? S.plan.kcal : goal().kcal, lv = clamp(sum(S.log[day]).k / (T * 1.2), 0, 1); requestAnimationFrame(() => requestAnimationFrame(() => { const s = $('.pot .stew'); if (s) s.style.transform = `translateY(${lift(lv).toFixed(1)}px)`; })); lastLevel = lv; }
 }
-function route() { const k = location.hash.slice(1), h = ALIAS[k] || k; if (h !== 'goal') tryDays = null; view = Object.hasOwn(V, h) ? h : 'today'; if (view !== 'today') day = today(); close(); render(); scrollTo(0, 0); }
+function route() { const k = location.hash.slice(1), h = k === 'scan' ? 'today' : ALIAS[k] || k; if (h !== 'goal') tryDays = null; view = Object.hasOwn(V, h) ? h : 'today'; if (view !== 'today') day = today(); close(); render(); scrollTo(0, 0); if (k === 'scan') { history.replaceState(null, '', location.pathname + '#today'); if (canScan) scanSheet(); else { tab = 'foods'; addSheet(); } } }
 addEventListener('hashchange', route);
 new ResizeObserver(() => { const [q, , again] = DRAW[view] || [], b = q && $(q), s = b && $('svg', b); if (s && Math.abs(s.width.baseVal.value - b.clientWidth) > 2) again(); }).observe($('#main'));
 /* coming back from Workout coach, in this window or another one */

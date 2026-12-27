@@ -1,5 +1,5 @@
 /* Keeps a copy of Storkok for when there is no connection. The network always comes first, so an update is never held back. */
-const NAME = 'storkok-0dc2791dca', FILES = ['./', 'prices.json', 'manifest.webmanifest', 'icon-192.png'];
+const NAME = 'storkok-002cda57e5', FILES = ['./', 'prices.json', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('storkok-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

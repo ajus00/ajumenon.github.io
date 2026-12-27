@@ -17,6 +17,7 @@
   ],
   "share_target": { "action": "/storkok/", "method": "GET", "enctype": "application/x-www-form-urlencoded", "params": { "title": "title", "text": "text", "url": "url" } },
   "shortcuts": [
+    { "name": "Scan food", "url": "/storkok/#scan", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Shopping list", "url": "/storkok/#shop", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Supplements", "url": "/storkok/#supplements", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Workout coach", "url": "/workout-coach/", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
