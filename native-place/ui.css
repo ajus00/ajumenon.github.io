@@ -42,10 +42,10 @@ html.narrow.touch #drive{left:calc(16px + var(--sl,0px));transform:none}html:not
 #osm{position:absolute;right:calc(10px + var(--sr));bottom:calc(8px + var(--sb));font-size:13px;color:#2b3a44;background:rgb(255 255 255/.8);border-radius:8px;padding:2px 8px}
 .dlg{margin:auto;width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border-radius:28px;background:var(--pan2);padding:24px;display:grid;gap:14px;box-shadow:0 0 0 1px var(--line),0 30px 80px rgb(0 0 0/.6)}.dlg h2{font-size:25px;font-weight:700;letter-spacing:-.035em;line-height:1.15}.dlg p{color:var(--ink2);font-size:16px}.opts{display:grid;gap:9px}.opts .btn{width:100%;justify-content:space-between;text-align:left;padding:11px 20px;line-height:1.25;border-radius:18px;min-height:52px}.opts.two{grid-template-columns:1fr 1fr}.dlg:has(.two){width:min(640px,calc(100% - 32px))}.opts.two .btn{padding:9px 16px}.opts small{font-size:14px;font-weight:500;opacity:.8;text-align:right}
 /* start */
-#start{position:fixed;inset:0;z-index:4;display:flex;align-items:flex-end;padding:calc(28px + var(--st)) calc(24px + var(--sr)) calc(34px + var(--sb)) calc(24px + var(--sl));background:linear-gradient(0deg,rgb(4 8 14/.88),rgb(4 8 14/.30) 55%,rgb(4 8 14/.10));transition:opacity .4s}#start .in{width:min(560px,100%);display:grid;gap:16px}html:not(.short) #start{padding:calc(48px + var(--st)) calc(64px + var(--sr)) calc(48px + var(--sb)) calc(64px + var(--sl))}html #start{background:linear-gradient(70deg,rgb(4 8 14/.86),rgb(4 8 14/.28) 52%,transparent)}
+#start{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:flex-start;overflow-y:auto;padding:calc(28px + var(--st)) calc(24px + var(--sr)) calc(34px + var(--sb)) calc(24px + var(--sl));background:linear-gradient(0deg,rgb(4 8 14/.88),rgb(4 8 14/.30) 55%,rgb(4 8 14/.10));transition:opacity .4s}#start .in{width:min(560px,100%);display:grid;gap:16px;margin-top:auto;flex:none}html:not(.short) #start{padding:calc(48px + var(--st)) calc(64px + var(--sr)) calc(48px + var(--sb)) calc(64px + var(--sl))}html #start{background:linear-gradient(70deg,rgb(4 8 14/.86),rgb(4 8 14/.28) 52%,transparent)}
 #start h1{font-size:clamp(52px,calc(var(--vw)*12.5),104px);line-height:.93;font-weight:800;letter-spacing:-.055em}#start .ml{font-size:clamp(20px,calc(var(--vw)*5),28px);font-weight:650;color:var(--ac)}#start .ld{font-size:19px;line-height:1.4;color:#eceef2;max-width:34ch}#start .act{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}#start .btn{min-height:54px;padding:0 28px;font-size:18px}#start .sm2{font-size:14px;color:var(--ink2)}#load{height:8px;border-radius:9px;background:rgb(255 255 255/.18);overflow:hidden;max-width:360px}#load i{display:block;height:100%;width:0;background:var(--ac);border-radius:9px;transition:width .25s}
 #make{position:fixed;inset:0;z-index:5;pointer-events:none;display:flex}#make .dlg{pointer-events:auto;margin:auto calc(26px + var(--sr)) auto auto;width:min(390px,calc(100% - 28px))}
-html.short{--map:104px;--e:10px}html.short #say{font-size:16px;max-width:calc(var(--vw)*46)}html.short.touch #say{bottom:calc(10px + var(--sb))}html.short #goal{font-size:14px;padding:7px 13px}html.short #money{font-size:21px}html.short #stars svg{width:17px;height:17px}html.short #pbtn{width:44px;height:44px}html.short.touch #where{top:auto;bottom:calc(12px + var(--sb));right:auto;left:50%;transform:translateX(-50%);text-align:center}html.short #start h1{font-size:54px}html.short #start .ld{font-size:16px}html.short #start .in{gap:10px}html.short #start{padding-bottom:20px}html.short .ph{height:calc(100% - 12px);border-radius:24px;box-shadow:0 0 0 4px #2b303a}html.short .dlg{padding:18px;gap:10px}html.short #gauge{bottom:calc(20px + var(--sb))}html.short .apps{grid-template-columns:repeat(4,1fr)}
+html.short{--map:104px;--e:10px}html.short #say{font-size:16px;max-width:calc(var(--vw)*46)}html.short.touch #say{bottom:calc(10px + var(--sb))}html.short #goal{font-size:14px;padding:7px 13px}html.short #money{font-size:21px}html.short #stars svg{width:17px;height:17px}html.short #pbtn{width:44px;height:44px}html.short.touch #where{top:auto;bottom:calc(12px + var(--sb));right:auto;left:50%;transform:translateX(-50%);text-align:center}html.short #start h1{font-size:54px}html.short #start .ld{font-size:16px}html.short #start .in{gap:10px}html.short #start{padding-bottom:calc(16px + var(--sb));padding-top:calc(12px + var(--st))}html.short #start .in{width:min(640px,100%)}html.short #start .btn{min-height:46px;padding:0 18px;font-size:16px}html.short #start .act{gap:8px}html.short .ph{height:calc(100% - 12px);border-radius:24px;box-shadow:0 0 0 4px #2b303a}html.short .dlg{padding:18px;gap:10px}html.short #gauge{bottom:calc(20px + var(--sb))}html.short .apps{grid-template-columns:repeat(4,1fr)}
 html.wide{--map:188px;--e:24px}html.wide:not(.touch) #mm{top:auto;bottom:calc(var(--e) + var(--sb))}html.wide:not(.touch) #toasts{top:var(--e)}html.wide #money{font-size:32px}html.wide #stars svg{width:25px;height:25px}html.wide #clock{font-size:16px}html.wide #goal{font-size:17px}html.wide #say{font-size:20px;bottom:44px}html.wide #where b{font-size:32px}html.wide #where span{font-size:17px}html.wide #prompt{bottom:120px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .lost{position:fixed;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;background:#0e1319;color:#eceef2;font-size:19px;text-align:center}
@@ -65,3 +65,38 @@ html.short .ph{width:min(720px,calc(100% - 28px - var(--sl) - var(--sr)));margin
 .mv{gap:9px}.ht{color:#ff8a80;letter-spacing:1px}@media(min-width:0){html:not(.short) .apps{grid-template-columns:repeat(3,1fr)}}html.short .opts.two{grid-template-columns:repeat(2,1fr)}html.short .dlg .opts .btn{min-height:46px;padding-block:7px}
 
 .dlg>[data-ok]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 8px var(--pan2),0 -18px 18px 6px var(--pan2)}
+/* Sweden: the dashboard line, the teacher's words */
+html.se #drive{display:none}
+#sedash{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--sb));display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:20px;background:rgb(12 15 20/.5);pointer-events:none}
+#sedash[hidden]{display:none}
+#sedash .ind{pointer-events:auto;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:rgb(255 255 255/.55);background:rgb(255 255 255/.08);touch-action:none}
+#sedash .ind[aria-pressed=true]{color:#fff;box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.5)}
+#sedash .ind.on{color:#0b1a0e;background:#58e07a;box-shadow:0 0 18px rgb(88 224 122/.7)}
+#selim{width:46px;height:46px;flex:none}
+#sedash .spd{display:grid;justify-items:center;min-width:64px;line-height:1}
+#sedash .spd b{font-size:30px;font-weight:750;letter-spacing:-.02em}
+#sedash .spd small{font-size:12px;font-weight:600;color:var(--ink2)}
+#sedash.over .spd b{color:#ff8a80}
+#goal .nav{display:flex;align-items:center;gap:10px;justify-content:center;font-size:17px}
+#goal .nav b{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#goal .nav svg{flex:none;color:#7fb4ff}
+#goal .row i{font-style:normal;font-weight:500;color:var(--ink2)}
+.toast .bad{color:#ffb1a8}
+.toast .sgn{float:left;width:40px;height:40px;margin:1px 10px 2px 0}
+.toast small{display:block}
+.li.flt.s2 b,.li.flt.s3 b,.li.flt.s4 b{color:#ffb1a8}
+.li.sig{grid-template-columns:56px 1fr}
+.li.sig img{width:56px;height:56px;grid-row:span 2}
+.li:disabled{opacity:.5}
+.li small i,.li small [lang=sv]{font-style:normal;color:var(--ac)}
+.dlg.rep{max-height:calc(100% - 24px)}
+.dlg.quiz{justify-items:center;text-align:center}
+.dlg.quiz img{width:132px;height:132px}
+.dlg.quiz .opts{display:grid;gap:8px;width:100%}
+.pg h3{font-size:14px;font-weight:650;color:var(--ink2);margin:8px 2px 0}
+.pg .sm{font-size:13px;color:var(--ink2);line-height:1.4}
+html.short #sedash{bottom:calc(4px + var(--sb));padding:3px 8px}
+html.short #sedash .ind{width:46px;height:46px}
+html.touch #sedash{bottom:calc(8px + var(--sb))}
+html.se.practice #money,html.se.practice #stars{display:none}
+@media (max-height:350px){html.short #start h1{font-size:44px}html.short #start .ld{display:none}}

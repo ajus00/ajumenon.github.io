@@ -17,6 +17,7 @@ function dials(c, W, H, v) {
   f(22, 700); ['P', 'R', 'D'].forEach((l, i) => { const on = i === (v.v < -.2 ? 1 : Math.abs(v.v) <= .2 ? 0 : 2); c.fillStyle = on ? '#fff' : '#4a5866'; c.fillText(l, 274 + i * 32, 114); });
 }
 export const on = () => !!(A && A.m.visible);
+export function flip() { for (const k in AT) AT[k][0][0] = -AT[k][0][0]; }   // the wheel on the other side
 export function draw() {
   const v = G.p && G.p.veh, k = v && cam.inside && AT[v.kind]; if (!k) { if (A && A.m.visible) A.m.visible = B.m.visible = false; return; } if (!A) { A = make(384, 132); B = make(384, 188); }
   for (const [o, p, R] of [[A, k[0], LEAN], [B, k[1], TURN]]) { o.m.visible = true; o.m.matrix.copy(v.m).multiply(M.makeTranslation(p[0], p[1], p[2])).multiply(R).multiply(M.makeScale(p[3], p[4], 1)); o.m.matrixWorldNeedsUpdate = true; o.m.material.color.setScalar(1 - .42 * S.uNight.value); }

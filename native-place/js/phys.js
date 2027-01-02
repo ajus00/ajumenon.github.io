@@ -2,12 +2,14 @@
 import { W, U, ground, clamp, inside, isFar, far } from './data.js';
 import { wallStyle } from './world.js';
 const C = 8, grid = new Map(), key = (i, j) => (i + 512) * 2048 + (j + 512);
-let stamp = 0;
+let stamp = 0; export const env = { mu: null, slip: null, floor: null };       // places with their own weather say how slippery it is
 const put = (o, x0, z0, x1, z1) => { for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(o); } };
 export function seg(x0, z0, x1, z1, top, r = .06, o = {}) { const s = { k: 0, x0, z0, x1, z1, top, r, q: 0, ...o }; put(s, Math.min(x0, x1) - r, Math.min(z0, z1) - r, Math.max(x0, x1) + r, Math.max(z0, z1) + r); return s; }
 export function disc(x, z, r, top = 9, o = {}) { const s = { k: 1, x, z, r, top, q: 0, ...o }; put(s, x - r, z - r, x + r, z + r); return s; }
 export function block(x, z, hx, hz, a, top, o = {}) { const R = Math.hypot(hx, hz), s = { k: 2, x, z, hx, hz, c: Math.cos(a), s: Math.sin(a), top, q: 0, ...o }; put(s, x - R, z - R, x + R, z + R); return s; }
 export function drop(s) { s.off = true; }
+// takes something out for good (land that comes and goes as you travel)
+export function take(s) { s.off = true; const r = s.k === 2 ? Math.hypot(s.hx, s.hz) : s.r, a = s.k === 0 ? [Math.min(s.x0, s.x1) - r, Math.min(s.z0, s.z1) - r, Math.max(s.x0, s.x1) + r, Math.max(s.z0, s.z1) + r] : [s.x - r, s.z - r, s.x + r, s.z + r]; for (let i = Math.floor(a[0] / C); i <= Math.floor(a[2] / C); i++) for (let j = Math.floor(a[1] / C); j <= Math.floor(a[3] / C); j++) { const k = key(i, j), l = grid.get(k); if (!l) continue; const q = l.indexOf(s); if (q >= 0) { l[q] = l[l.length - 1]; l.pop(); if (!l.length) grid.delete(k); } } }
 export function near(x, z, r, fn) { const st = ++stamp; for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const a = grid.get(key(i, j)); if (a) for (const s of a) if (s.q !== st) { s.q = st; if (!s.off) fn(s); } } }
 /* ---------- what is under the feet ---------- */
 export const SURFACE = ['earth', 'asphalt', 'paver', 'stone', 'path', 'footpath'];
@@ -22,7 +24,7 @@ export function init() {
   for (const t of W.trees) if (t.t < 4) t.col = disc(t.x, t.z, [.24, .62, .24, .55][t.t] * t.s, 9, { tree: 1 }); for (const p of W.poles) disc(p.x, p.z, .17, 8 + (p.gy || 0), { pole: 1 });
 }
 export const surf = (x, z) => { if (isFar(x, z)) return far.s(x, z); const i = ((x - W.x0) * 2) | 0, j = ((z - W.z0) * 2) | 0; return i < 0 || j < 0 || i >= sw || j >= sh ? 0 : sm[j * sw + i]; };
-export function floor(x, z, y = 0) { let h = ground(x, z); if (h > -.03 && !isFar(x, z)) h += HGT[surf(x, z)]; near(x, z, .05, s => { if (s.k === 2 && s.top <= y + .42 && s.top > h) { const dx = x - s.x, dz = z - s.z; if (Math.abs(dx * s.c + dz * s.s) <= s.hx + .1 && Math.abs(-dx * s.s + dz * s.c) <= s.hz + .1) h = s.top; } }); return h; }
+export function floor(x, z, y = 0) { let h = ground(x, z); if (h > -.03 && !isFar(x, z)) h += HGT[surf(x, z)]; if (env.floor) h = env.floor(x, z, y, h); near(x, z, .05, s => { if (s.k === 2 && s.top <= y + .42 && s.top > h) { const dx = x - s.x, dz = z - s.z; if (Math.abs(dx * s.c + dz * s.s) <= s.hx + .1 && Math.abs(-dx * s.s + dz * s.c) <= s.hz + .1) h = s.top; } }); return h; }
 // push a round body out of everything solid; gives back the new place and the sum of the pushes
 export const hit = { x: 0, z: 0, nx: 0, nz: 0, n: 0, s: null };
 export function solve(x, z, r, y, h = 1.6, skip) {
@@ -35,3 +37,10 @@ export function ray(x0, y0, z0, x1, y1, z1, pad = .15, skip) {
   return best < 1 ? Math.max(0, best - pad / Math.max(.01, L)) : 1;
 }
 export function houseAt(x, z) { let f = null; near(x, z, 14, s => { if (!f && s.b != null && inside(W.B[s.b].p, x, z)) f = W.B[s.b]; }); return f; }
+
+// what stands in front: how far, how high above the feet, how deep, which way it faces. stop: cannot be crossed
+const A_ = {}; export function ahead(x, z, dx, dz, y, reach) {
+  let d0 = -1, d1 = 0, top = -9, o = null, bar = false; for (let d = .18; d < reach + 2.6; d += .07) { const px = x + dx * d, pz = z + dz * d; let t = -9, q = null, b = false; near(px, pz, .2, s => { if (s.bot && s.bot > y + 1) return; const r = .03 + (s.r || 0); let h = s.low != null ? y * 0 + (s.low || 0) + Math.min(y, ground(x, z)) : s.top; if (s.low === 0 || s.top - y > 2.9 && s.low == null) { if (covers(s, px, pz, r)) b = true; return; } if (h - y < .42) return; if (covers(s, px, pz, r) && h > t) { t = h; q = s; } }); if (b) { if (d0 < 0 && d > reach) break; bar = d0 < 0 || d - d1 < .5; if (bar) break; } if (t > -9) { if (d0 < 0) { if (d > reach) break; d0 = d; o = q; } top = Math.max(top, t); d1 = d; } else if (d0 >= 0 && d - d1 > .14) break; }
+  if (d0 < 0) return null; A_.d = d0; A_.h = top - y; A_.wide = Math.max(.06, d1 - d0); A_.stop = bar; A_.s = o; let nx = -dx, nz = -dz; if (o.k === 0) { const ex = o.x1 - o.x0, ez = o.z1 - o.z0, l = Math.hypot(ex, ez) || 1; nx = ez / l; nz = -ex / l; } else if (o.k === 2) { const px = x - o.x, pz = z - o.z, u = px * o.c + pz * o.s, v = -px * o.s + pz * o.c, a = Math.abs(u) - o.hx, b = Math.abs(v) - o.hz; if (a > b) { const g = Math.sign(u); nx = o.c * g; nz = o.s * g; } else { const g = Math.sign(v); nx = -o.s * g; nz = o.c * g; } } if (nx * dx + nz * dz > 0) { nx = -nx; nz = -nz; } A_.nx = nx; A_.nz = nz; return A_;
+}
+function covers(s, px, pz, r) { if (s.k === 0) { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, t = clamp(((px - s.x0) * dx + (pz - s.z0) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(px - s.x0 - dx * t, pz - s.z0 - dz * t) < r + .04; } if (s.k === 1) return Math.hypot(px - s.x, pz - s.z) < r; const dx = px - s.x, dz = pz - s.z; return Math.abs(dx * s.c + dz * s.s) <= s.hx + .02 && Math.abs(-dx * s.s + dz * s.c) <= s.hz + .02; }

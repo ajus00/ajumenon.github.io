@@ -1,0 +1,88 @@
+// part two and the door to part three: what you build on your ground by the canal (a tea shop, a reading room, a house of your own)
+// and the people you hire for them; the money you send home from Sweden builds here too. And: the letter, the ticket, the flight
+import { W, ground, clamp } from './data.js';
+import * as gfx from './gfx.js';
+import * as phys from './phys.js';
+import * as ui from './ui.js';
+import * as snd from './sound.js';
+import * as g from './game.js';
+import * as life from './life.js';
+import * as save from './save.js';
+import { P as MP } from './missions.js';
+const G = window.G, T = window.THREE, esc = ui.esc, TICKET = 2500;
+export const SITES = [
+  { id: 'tea', name: 'Tea shop', ml: 'Chaya kada', u: 60, o: 7.2, w: 5.6, d: 4.2, h: 2.7, cost: [900, 1600, 1300], wall: '#e9dec3', roof: '#a5482e', sign: 'CHAYA KADA', keeper: ['Unni', 0, 23], wage: 220, take: 560, open: 'Tea, snacks and the news of the street, from six in the morning' },
+  { id: 'lib', name: 'Reading room', ml: 'Vayanasala', u: 77, o: 7.6, w: 8.4, d: 5.2, h: 3.1, cost: [1800, 3200, 2600], wall: '#dfe9e6', roof: '#8f3f2a', sign: 'VAYANASALA', keeper: ['Sheeba teacher', 1, 42], wage: 260, take: 90, trust: 2, open: 'Newspapers in the morning, homework in the afternoon' },
+  { id: 'house', name: 'A house of your own', ml: 'Veedu', u: 98, o: 8, w: 9, d: 6.2, h: 3, cost: [3000, 5200, 4200], wall: '#f2ead8', roof: '#9c442b', sign: '', open: 'Three rooms, a veranda, and nobody who can ask you to leave' }];
+const STAGE = ['the foundation', 'the walls', 'the roof, doors and paint'], byId = {}; let L = null, lastDay = -1, mats = {};
+const st = () => (g.s.b ||= {}), of = k => (st()[k] ||= { st: 0, hired: 0, till: 0, last: g.s.day });
+const inside = (x, z) => { const p = W.plot; let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if (zi > z !== zj > z && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+const at = (u, o) => [L.a[0] + L.ux * u - L.uz * o, L.a[1] + L.uz * u + L.ux * o];
+const mat = (c, o) => mats[c + (o ? JSON.stringify(o) : '')] ||= new T.MeshStandardMaterial({ color: c, roughness: .9, metalness: 0, ...(o || {}) });
+function box(gr, w, h, d, x, y, z, c, o = {}) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c, o.m)); m.position.set(x, y, z); if (o.rz) m.rotation.z = o.rz; if (o.rx) m.rotation.x = o.rx; m.castShadow = !o.flat; m.receiveShadow = true; gr.add(m); return m; }
+function board(text, w, h, bg = '#1f4d3a', fg = '#f4ecd2') { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(9, 9, c.width - 18, c.height - 18); x.fillStyle = fg; x.font = `700 ${Math.round(c.height * .46)}px Inter, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, c.height / 2 + 2); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: .8 })); }
+// one site as it stands now: local x along the ground, local z towards its front
+function raise(q) {
+  const b = of(q.id), k = b.st; if (q.g) { gfx.scene.remove(q.g); q.g.traverse(m => m.geometry && m.geometry.dispose()); } for (const c of q.col || []) phys.drop(c); q.col = []; const gr = q.g = new T.Group(), [cx, cz] = q.c, y0 = ground(cx, cz) + .02, w = q.w, d = q.d, h = q.h, th = .22, PL = .42; gr.position.set(cx, y0, cz); gr.rotation.y = Math.atan2(L.uz, -L.ux); gfx.scene.add(gr); if (!k) { for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(gr, .07, .9, .07, sx * (w / 2 + .3), .45, sz * (d / 2 + .3), '#c9b27a'); box(gr, .5, .34, .03, 0, .75, d / 2 + .3, '#f1e6c4'); return; }
+  const ang = Math.atan2(L.uz, L.ux); box(gr, w + .8, PL, d + .8, 0, PL / 2, 0, '#8d8579'); q.col.push(phys.block(cx, cz, w / 2 + .4, d / 2 + .4, ang, k > 1 ? PL + h : PL));
+  if (k === 1) { const s = new T.Mesh(new T.ConeGeometry(1.15, .75, 14), mat('#d9c08a')); s.position.set(-w / 2 - 1.6, .37, d / 2 + .2); s.castShadow = true; gr.add(s); for (let i = 0; i < 5; i++) for (let j = 0; j < 3 - (i > 2 ? 1 : 0); j++) box(gr, .58, .24, .3, w / 2 + 1.1 + (j % 2) * .06, .12 + j * .25, -d / 2 + .4 + i * .36, '#9a4a2c'); return; }
+  const wc = k > 2 ? q.wall : '#a4563a', open = q.id === 'tea' ? 2.8 : 1.15, side = (w - open) / 2, base = PL;   // bare laterite until the paint
+  box(gr, w, h, th, 0, base + h / 2, -d / 2 + th / 2, wc); box(gr, th, h, d, -w / 2 + th / 2, base + h / 2, 0, wc); box(gr, th, h, d, w / 2 - th / 2, base + h / 2, 0, wc); box(gr, side, h, th, -w / 2 + side / 2, base + h / 2, d / 2 - th / 2, wc); box(gr, side, h, th, w / 2 - side / 2, base + h / 2, d / 2 - th / 2, wc); box(gr, open, h - 2.1, th, 0, base + 2.1 + (h - 2.1) / 2, d / 2 - th / 2, wc); if (q.id === 'tea') box(gr, open, 1, th + .5, 0, base + .5, d / 2 - th / 2, k > 2 ? '#7a4a2c' : wc);
+  if (k === 2) { for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) { const p = new T.Mesh(new T.CylinderGeometry(.035, .04, h + 1.3, 6), mat('#b59a57')); p.position.set(sx * (w / 2 + .45), (h + 1.3) / 2, sz * (d / 2 + .45)); gr.add(p); } for (const sz of [-1, 1]) box(gr, w + 1.1, .05, .05, 0, h * .62 + PL, sz * (d / 2 + .45), '#b59a57', { flat: 1 }); return; }
+  // the roof: four slopes of tile, a veranda in front, the board over the door
+  const rg = new T.ConeGeometry(Math.SQRT2, 1, 4, 1); rg.rotateY(Math.PI / 4); const rf = new T.Mesh(rg, mat(q.roof, { roughness: .75 })); rf.scale.set(w / 2 + .75, 1.35, d / 2 + .75); rf.position.set(0, base + h + .675, 0); rf.castShadow = true; gr.add(rf); box(gr, w + 1.5, .07, d + 1.5, 0, base + h + .02, 0, '#5b3a26');
+  const vd = 1.7; box(gr, w + .6, .06, vd + .2, 0, base + 2.32, d / 2 + vd / 2, q.roof, { rx: .2 }); for (const sx of [-1, 1]) box(gr, .1, 2.3 + PL, .1, sx * (w / 2 + .1), (2.3 + PL) / 2, d / 2 + vd - .1, '#4c3122'); box(gr, w + .8, .12, vd + .3, 0, .06, d / 2 + vd / 2 + .4, '#8d8579');
+  if (q.sign) { const sg = board(q.sign, Math.min(3.2, w - 1.4), .5); sg.position.set(0, base + 2.62, d / 2 + .02); gr.add(sg); }
+  if (q.id === 'tea') { box(gr, 2.2, .06, .36, 0, base + 1.03, d / 2 + .2, '#3b2417'); for (const x of [-.8, -.4, 0]) { const j = new T.Mesh(new T.CylinderGeometry(.09, .09, .26, 10), mat('#d8c9a0', { roughness: .3 })); j.position.set(x, base + 1.19, d / 2 + .2); gr.add(j); } box(gr, 1.9, .06, .36, w / 2 - 1.1, .55, d / 2 + vd + .2, '#6a4a2e'); for (const sx of [-1, 1]) box(gr, .08, .5, .3, w / 2 - 1.1 + sx * .8, .27, d / 2 + vd + .2, '#6a4a2e'); }
+  else { box(gr, open - .1, 2.05, .06, 0, base + 1.03, d / 2 - th / 2 + .02, '#5a3a22'); for (const sx of [-1, 1]) { box(gr, 1.05, 1.05, .06, sx * (open / 2 + side / 2), base + 1.45, d / 2 + .01, '#3b4a52', { m: { roughness: .3 } }); box(gr, 1.2, .07, .1, sx * (open / 2 + side / 2), base + .9, d / 2 + .04, '#5b3a26'); } if (q.id === 'lib') { const nb = board('OPEN 7 TO 7', 1.1, .34, '#f1e6c4', '#3b2417'); nb.position.set(-w / 2 + .75, base + 2.25, d / 2 + .02); gr.add(nb); } }
+}
+const next = q => { const b = of(q.id); return b.st < 3 ? q.cost[b.st] : 0; };
+function keeper(q) { const b = of(q.id); if (!q.keeper || !b.hired || q.n) return; const [fx, fz] = [L.uz, -L.ux], x = q.c[0] + fx * (q.id === 'tea' ? q.d / 2 - .55 : q.d / 2 + 1), z = q.c[1] + fz * (q.id === 'tea' ? q.d / 2 - .55 : q.d / 2 + 1); let sd = q.keeper[2] * 7919; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; q.n = new g.Npc('kp_' + q.id, q.keeper[0], '', { ...life.look(R, { fem: q.keeper[1], age: q.keeper[2] }), lod: 0 }, x, z, Math.atan2(fx, fz), { still: true, day: 1, yy: q.id === 'tea' ? ground(x, z) + .44 : undefined }); }
+async function build(q) {
+  const s = g.s, b = of(q.id), n = next(q), fund = Math.min(s.fund || 0, n), rest = n - fund; if (s.money < rest) { ui.toast(`<b>${ui.rs(n)} for ${STAGE[b.st]}</b><small>${fund ? `The money you sent home covers ${ui.rs(fund)}. ` : ''}You have ${ui.rs(s.money)}.</small>`, 6500); snd.play('bad'); return; }
+  const i = await ui.ask(`${q.name}: ${STAGE[b.st]}`, `${ui.rs(n)}${fund ? `, of which ${ui.rs(fund)} from the money you sent home` : ''}. Selvan brings the stone, and the masons start at seven tomorrow.`, [{ t: 'Build it' }, { t: 'Not yet' }]); if (i !== 0) return;
+  if (fund) s.fund -= fund; if (rest) g.pay(-rest, `${q.name}: ${STAGE[b.st]}`); await ui.fade(true, b.st === 2 ? 'Tiles on the roof, lime on the walls' : b.st === 1 ? 'Laterite, row on row' : 'A trench, stone, and a coconut broken for luck', 1100); b.st++; if (s.hour > 7) s.day++; s.hour = 7.1; raise(q); await g.nap(.6); ui.fade(false); g.trust(b.st === 3 ? 12 : 4);
+  if (b.st === 3) { b.last = s.day; ui.big(q.name, q.ml, [q.open, q.keeper ? 'It needs somebody to run it' : 'The key is yours'], 5200); snd.play('pass'); } else ui.toast(`<b>${q.name}</b><small>${STAGE[b.st - 1][0].toUpperCase() + STAGE[b.st - 1].slice(1)} done. Next: ${STAGE[b.st]}, ${ui.rs(q.cost[b.st])}.</small>`, 6500); G.save();
+}
+async function use(q) {
+  const s = g.s, b = of(q.id); if (b.st < 3) return build(q);
+  if (q.keeper && !b.hired) { const i = await ui.ask(`${q.keeper[0]} would run it`, `${ui.rs(q.wage)} a day. ${q.id === 'tea' ? `A good day brings about ${ui.rs(q.take)} into the till.` : `The parents give what they can, about ${ui.rs(q.take)} a day: the rest is yours to carry, and the street thanks you for it.`}`, [{ t: 'Hire' }, { t: 'Not yet' }]); if (i !== 0) return; b.hired = 1; b.last = s.day; keeper(q); ui.toast(`<b>${esc(q.keeper[0])} starts tomorrow</b><small>Come by for the till now and then.</small>`, 6000); snd.play('star'); return G.save(); }
+  if (b.till) { const n = b.till; b.till = 0; if (n > 0) { g.pay(n, `The till of the ${q.name.toLowerCase()}`); } else { g.pay(n, `Wages at the ${q.name.toLowerCase()}`); ui.toast(`<b>${ui.rs(-n)} of wages were open</b><small>A reading room does not earn. It gives.</small>`, 6000); } return G.save(); }
+  if (q.id === 'tea') { if (s.money < 10) return ui.toast('A glass is ten rupees.'); g.pay(-10, 'A glass of tea'); s.food = Math.min(100, s.food + 9); s.energy = Math.min(100, s.energy + 6); return ui.toast('<b>Your own tea</b><small>Pulled long, with foam on top.</small>'); }
+  if (q.id === 'lib') { await ui.fade(true, 'An hour with the newspapers', 900); s.hour += 1; await g.nap(.4); ui.fade(false); return g.trust(1); }
+  const i = await ui.ask('Your house', 'The fan turns, the canal smells of rain, and the key is in your pocket.', [{ t: s.hour > 19 || s.hour < 5 ? 'Sleep until morning' : 'Rest an hour' }, { t: 'Go out' }]); if (i !== 0) return; if (s.hour > 19 || s.hour < 5) { await ui.fade(true, 'Night', 900); if (s.hour > 7) s.day++; s.hour = 6.6; s.energy = 100; } else { await ui.fade(true, 'The fan turns', 700); s.hour += 1; s.energy = Math.min(100, s.energy + 25); } await g.nap(.4); ui.fade(false); G.save();
+}
+const label = q => { const b = of(q.id); if (!g.s.done.ground) return ''; if (b.st < 3) return `${b.st ? 'Go on building' : 'Build'}: ${q.name} · ${ui.rs(next(q))}`; if (q.keeper && !b.hired) return `Hire ${q.keeper[0]} · ${ui.rs(q.wage)} a day`; if (b.till) return b.till > 0 ? `Take the till · ${ui.rs(b.till)}` : `Pay the wages · ${ui.rs(-b.till)}`; return q.id === 'tea' ? 'A glass of tea · ₹10' : q.id === 'lib' ? 'Read the newspapers' : 'Your house'; };
+// days that went by, here or far away: tills fill, wages fall due
+function settle() { const s = g.s; for (const q of SITES) { const b = of(q.id); if (b.st < 3 || !q.keeper || !b.hired) { b.last = s.day; continue; } const n = Math.min(40, s.day - b.last); if (n <= 0) continue; b.last = s.day; b.till += (q.take - q.wage) * n; if (q.trust) s.trust += q.trust * Math.min(n, 6); } }
+/* ---------- the letter, the ticket, the flight ---------- */
+async function letter() {
+  const s = g.s; const i = await ui.ask('A letter from Sweden', `“Dear ${esc(s.name || 'friend')}, a friend of Leela teacher showed us what you did with a rubbish dump. We are a small tool workshop in Jönköping and we need hands that finish things. There is a room, and work from the first Monday. The ticket you must pay yourself: we have learnt that people who pay their own ticket stay. Come in winter. Bring a coat.”`, [{ t: 'I will go' }, { t: 'Not yet' }]); if (i === 0) { s.letter = 2; ui.toast(`<b>The ticket costs ${ui.rs(TICKET)}</b><small>Phone → Places → Sweden, when you have it. Your ground and everybody here stay.</small>`, 9000); snd.play('star'); } else s.letter = 1; G.save();
+}
+async function fly() {
+  const s = g.s, been = !!(s.se && s.se.st && s.se.st.k > 0); if (G.p.veh) return ui.toast('Get out first.'); if (!save.safe()) return ui.toast('<b>This browser keeps nothing for the game</b><small>The journey loads the game again, and it would be lost on the way. Allow storage for this page, or play in another browser.</small>', 9000); if (s.money < TICKET) return ui.toast(`<b>The ticket costs ${ui.rs(TICKET)}</b><small>You have ${ui.rs(s.money)}.</small>`);
+  const i = await ui.ask(been ? 'Back to Jönköping?' : 'Kochi → Doha → Stockholm → Jönköping', been ? `The ticket costs ${ui.rs(TICKET)}. Your room and the workshop wait.` : `The ticket costs ${ui.rs(TICKET)}. What you have built here stays and goes on working; you can fly home again.`, [{ t: 'Fly' }, { t: 'Not yet' }]); if (i !== 0) return;
+  g.pay(-TICKET, 'Ticket to Sweden'); if (!been) g.call('Amma', 'Call when you land. And wear the sweater under the coat, not over it.'); await g.nap(been ? .2 : 3.2); await ui.fade(true, 'Fourteen hours, two airports, one window seat', 2600); s.se ||= { kr: 0, pos: {}, car: {} }; s.land = 'jkp'; s.back2 = been ? 1 : 0; s.hour = 7.2; s.day += 1; G.save(); G.save = () => { }; save.write(s); save.hop('sweden-jkp');
+}
+/* ---------- the phone ---------- */
+export function rows(li, ic) {
+  const s = g.s, gd = !!s.done.ground, been = !!(s.se && s.se.st && s.se.st.k > 0); let h = li({ av: ic(gd ? 'town' : 'lock', 22), ac: gd, t: 'Your ground by the canal', s: gd ? `A playground, and what you build beside it${s.fund ? ` · ${ui.rs(s.fund)} sent home wait here` : ''}` : 'Clear it in the story “Our ground”. Then you build on it', r: gd ? 'Open' : '' });
+  if (gd) for (const q of SITES) { const b = of(q.id); h += li({ a: 'site:' + q.id, av: b.st === 3 ? ic('house', 22) : String(b.st), ac: b.st === 3, t: `${q.name} · ${q.ml}`, s: b.st === 3 ? (q.keeper ? (b.hired ? `${esc(q.keeper[0])} runs it · till ${ui.rs(b.till)}` : 'Built. It needs somebody to run it') : 'Built. Yours') : b.st ? `Next: ${STAGE[b.st]}, ${ui.rs(q.cost[b.st])}` : `Begin with ${STAGE[0]}, ${ui.rs(q.cost[0])}`, r: ic('place', 22) }); }
+  h += li({ av: ic('lock', 22), t: 'More of Kerala', s: 'Houseboats on the backwaters, the tea hills', r: 'Later' });
+  h += !s.letter ? li({ av: ic('plane', 22), t: 'Sweden', s: gd ? 'Nothing yet. Sometimes a letter comes' : 'A letter with a job, a ticket you pay yourself, and snow', r: '' }) : s.letter === 1 ? li({ a: 'letter', av: ic('plane', 22), ac: 1, t: 'Sweden', s: 'A letter lies at home, unread or unanswered', r: 'Read' }) : li({ a: 'fly', av: ic('plane', 22), ac: 1, t: been ? 'Sweden: Jönköping' : 'Sweden', s: been ? 'Your room and the workshop wait' : 'The workshop in Jönköping expects you', r: ui.rs(TICKET), off: s.money < TICKET });
+  return h;
+}
+export function act(a, v) { if (a === 'site') { const q = byId[v]; if (q) g.setTarget(q.f[0], q.f[1], { own: 1 }); ui.close(); return true; } if (a === 'letter') { ui.close(); letter(); return true; } if (a === 'fly') { ui.close(); fly(); return true; } return false; }
+export const pins = () => { const s = g.s, o = []; if (s && s.letter === 1 && G.homeAt) o.push({ t: 'letter', x: G.homeAt[0], z: G.homeAt[1], l: '✉', n: 'A letter', edge: 1 }); return o; };
+let ready = false; export function init() {
+  if (ready) return; L = MP.pl; if (!L || !W.plot) return; ready = true; for (const q of SITES) { byId[q.id] = q; let u = q.u; for (let k = 0; k < 30; k++) { const c = at(u, q.o), a = at(u - q.w / 2, q.o + q.d / 2), b = at(u + q.w / 2, q.o - q.d / 2); if (inside(c[0], c[1]) && inside(a[0], a[1]) && inside(b[0], b[1])) break; u += 2; } q.c = at(u, q.o); q.f = [q.c[0] + L.uz * (q.d / 2 + 1.5), q.c[1] - L.ux * (q.d / 2 + 1.5)]; g.spot(q.f[0], q.f[1], 2.6, () => label(q), () => use(q)); }
+  if (G.homeAt) g.spot(G.homeAt[0], G.homeAt[1], 3, () => g.s.letter === 1 ? 'Read the letter' : '', letter, { pri: 1 });
+}
+export function begin() {
+  init(); const s = g.s; if (!L) return; settle(); lastDay = s.day; for (const q of SITES) { if (s.done.ground) raise(q); keeper(q); }
+  if (s.back) { s.back = 0; let told = ''; for (const q of SITES) { const b = of(q.id); while (b.st < 3 && (s.fund || 0) >= q.cost[b.st]) { s.fund -= q.cost[b.st]; b.st++; told = `${q.name}: ${STAGE[b.st - 1]}`; if (b.st === 3) b.last = s.day; } raise(q); } setTimeout(() => ui.toast(`<b>Home</b><small>${told ? `The money you sent has been at work. Last done: ${esc(told)}.` : 'The air is warm and wet, and everybody asks how cold it was.'}</small>`, 9000), 2500); G.save(); }
+}
+export function step() {
+  const s = g.s; if (!s || !L) return; if (s.day !== lastDay) { lastDay = s.day; settle(); if (s.done.ground && !s.letter && s.day > s.done.ground) { s.letter = 1; ui.toast('<b>A letter has come</b><small>With foreign stamps. It lies at home: the ✉ on your map.</small>', 9000); snd.play('star'); } }
+  if (s.done.ground && !SITES[0].g) for (const q of SITES) raise(q);
+}
